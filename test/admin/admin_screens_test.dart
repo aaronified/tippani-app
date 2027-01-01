@@ -15,6 +15,7 @@ import 'package:tippani/screens/admin_update_screen.dart';
 import 'package:tippani/screens/admin_users_screen.dart';
 
 import '../support/fake_admin.dart';
+import '../support/tick.dart';
 
 Future<void> open(WidgetTester tester, Widget screen) async {
   tester.view.physicalSize = const Size(800, 2400);
@@ -205,8 +206,18 @@ void main() {
       expect(find.text('The server has no backup yet.'), findsOneWidget);
       await tester.tap(find.text('Back up now'));
       await tester.pumpAndSettle();
+      // the box ends in the tick and the cross; the tick is lit once a password is typed, and the cross asks nothing
+      expect(find.widgetWithText(FilledButton, 'Back up'), findsNothing);
+      expect(tickLit(tester, find.byTooltip('Back up')), isFalse);
       await typeInDialog(tester, 'wrong');
-      await tapButton(tester, 'Back up');
+      expect(tickLit(tester, find.byTooltip('Back up')), isTrue);
+      await tapTick(tester, 'Cancel');
+      expect(find.byTooltip('Back up'), findsNothing);
+      expect(find.text('That password is not right.'), findsNothing);
+      await tester.tap(find.text('Back up now'));
+      await tester.pumpAndSettle();
+      await typeInDialog(tester, 'wrong');
+      await tapTick(tester, 'Back up');
       expect(find.text('That password is not right.'), findsOneWidget);
       expect(admin.kept, isNull);
     });
@@ -225,7 +236,7 @@ void main() {
       await tester.tap(find.text('Back up now'));
       await tester.pumpAndSettle();
       await typeInDialog(tester, 'secret');
-      await tapButton(tester, 'Back up');
+      await tapTick(tester, 'Back up');
       expect(admin.kept, isNotNull);
       expect(
         find.textContaining('Encrypted with the password of alice'),
@@ -295,10 +306,10 @@ void main() {
         await tapButton(tester, 'Continue');
         // the safety copy's password, then the backup's own
         await typeInDialog(tester, 'secret');
-        await tapButton(tester, 'Make the copy');
+        await tapTick(tester, 'Make the copy');
         expect(files.saved.keys, ['safety.tippani']);
         await typeInDialog(tester, 'secret');
-        await tapButton(tester, 'Restore');
+        await tapTick(tester, 'Restore');
         expect(
           admin.calls.where(
             (c) => c == 'safety' || c == 'downloadSafety' || c == 'restoreKept',
@@ -327,7 +338,7 @@ void main() {
       await tester.pumpAndSettle();
       await tapButton(tester, 'Continue');
       await typeInDialog(tester, 'secret');
-      await tapButton(tester, 'Make the copy');
+      await tapTick(tester, 'Make the copy');
       expect(admin.calls, isNot(contains('restoreKept')));
       expect(find.textContaining('nothing was restored'), findsOneWidget);
     });
@@ -350,9 +361,9 @@ void main() {
         await tester.pumpAndSettle();
         await tapButton(tester, 'Continue');
         await typeInDialog(tester, 'secret');
-        await tapButton(tester, 'Make the copy');
+        await tapTick(tester, 'Make the copy');
         await typeInDialog(tester, 'whatever');
-        await tapButton(tester, 'Restore');
+        await tapTick(tester, 'Restore');
         expect(admin.calls, contains('restoreUpload other.tippani'));
       },
     );

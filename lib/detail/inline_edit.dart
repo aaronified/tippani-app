@@ -152,6 +152,10 @@ class EditKeys extends StatelessWidget {
                 backgroundColor: armed ? scheme.primary : null,
                 foregroundColor: armed ? scheme.onPrimary : null,
                 side: armed ? BorderSide.none : null,
+                // a reader who asked for no motion sees the tick lit at once: its fill does not fade in
+                animationDuration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : null,
               ),
               icon: const Icon(Ti.check, size: IconSizes.inline),
               onPressed: onSave,

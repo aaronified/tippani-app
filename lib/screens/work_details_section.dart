@@ -22,6 +22,7 @@ import '../theme/tabler.dart';
 import '../theme/elevation.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/form_keys.dart';
 import '../widgets/app_field.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/message_bar.dart';
@@ -698,12 +699,11 @@ class _CastRowDialogState extends State<_CastRowDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final title = context.tr(
+      widget.row == null ? 'app.cast.add_title' : 'app.cast.edit_title',
+    );
     return AlertDialog(
-      title: Text(
-        context.tr(
-          widget.row == null ? 'app.cast.add_title' : 'app.cast.edit_title',
-        ),
-      ),
+      title: Text(title),
       content: DialogFields(
         children: [
           AppTextField(
@@ -718,23 +718,25 @@ class _CastRowDialogState extends State<_CastRowDialog> {
               controller: _actor,
               textCapitalization: TextCapitalization.words,
               label: context.tr('common.field.actor.label'),
+              onChanged: (_) => setState(() {}),
             ),
         ],
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
+        DialogKeys(
+          label: title,
+          action: context.tr('common.action.save.label'),
+          // lit once the row differs from the one it opened on
+          armed:
+              _character.text.trim() != (widget.row?.character ?? '').trim() ||
+              _actor.text.trim() != (widget.row?.actor ?? '').trim(),
           // the server refuses a row with no character
-          onPressed: _character.text.trim().isEmpty
+          onSave: _character.text.trim().isEmpty
               ? null
               : () => Navigator.of(context).pop((
                   character: _character.text.trim(),
                   actor: _actor.text.trim(),
                 )),
-          child: Text(context.tr('common.action.save.label')),
         ),
       ],
     );
@@ -771,15 +773,13 @@ class _ImdbDialogState extends State<_ImdbDialog> {
         onChanged: (_) => setState(() {}),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
-          onPressed: _link.text.trim().isEmpty
+        DialogKeys(
+          label: context.tr('app.cast.fetch_imdb'),
+          action: context.tr('app.cast.fetch'),
+          armed: true,
+          onSave: _link.text.trim().isEmpty
               ? null
               : () => Navigator.of(context).pop(_link.text.trim()),
-          child: Text(context.tr('app.cast.fetch')),
         ),
       ],
     );

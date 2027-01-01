@@ -21,6 +21,7 @@ import '../theme/tabler.dart';
 import 'dialogs.dart';
 import 'edge_fade_row.dart';
 import 'fitting_segments.dart';
+import 'form_keys.dart';
 import 'app_field.dart';
 import 'app_chip.dart';
 
@@ -568,6 +569,20 @@ class _PickerState extends State<_Picker> {
 
   DateSpec get _spec => widget.spec;
 
+  /// The date the box held when the picker opened; null when it held none it could keep.
+  late final PartialDate? _held = _spec
+      .reading(widget.typed, bce: widget.bce && _spec.era)
+      .date
+      ?.copyWith(circa: widget.circa);
+
+  /// Whether the wheels say something the box does not hold: there is then a date to use.
+  bool get _differs {
+    final held = _held, chosen = _chosen;
+    return held == null ||
+        chosen.stored != held.stored ||
+        (_spec.circa && chosen.circa != held.circa);
+  }
+
   /// The last day a field that holds only the past may hold: tomorrow, for a phone's clock a time zone behind.
   late final DateTime? _limit = () {
     if (!_spec.past) return null;
@@ -832,7 +847,7 @@ class _PickerState extends State<_Picker> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // one line, so that the switches under it keep their room: "Use" says it again in full size
+                          // one line, so that the switches under it keep their room: the tick's name says it again
                           Semantics(
                             liveRegion: true,
                             child: FittedBox(
@@ -872,7 +887,7 @@ class _PickerState extends State<_Picker> {
                     extent,
                   ),
                 ),
-                // Cancel and Use stay in sight; they scroll only on a screen too short to hold them at all
+                // the tick and the cross stay in sight; they scroll only on a screen too short to hold them at all
                 ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: box.maxHeight * 0.45),
                   child: VerticalEdgeFade(
@@ -896,20 +911,13 @@ class _PickerState extends State<_Picker> {
     spacing: 8,
     runSpacing: 4,
     children: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: Text(context.tr('common.action.cancel.label')),
-      ),
-      FilledButton(
-        // room above and below a date that takes two lines
-        style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-        ),
-        onPressed: _use,
-        child: Text(
-          context.tr('app.date.use', {'date': dateWords(_chosen)}),
-          textAlign: TextAlign.center,
-        ),
+      // the pair every box that asks for a value ends in (ADR-0170): the tick is named "Use" and the date, and is
+      // lit while the wheels say something the box does not hold
+      DialogKeys(
+        label: widget.label,
+        action: context.tr('app.date.use', {'date': dateWords(_chosen)}),
+        armed: _differs,
+        onSave: _use,
       ),
     ],
   );

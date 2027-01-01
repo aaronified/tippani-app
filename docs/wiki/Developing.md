@@ -382,7 +382,8 @@ last row, or as a top of its own on Home (ADR-0122), and a popup (`DetailFrame`)
 key in `PasswordField` (`lib/widgets/dialogs.dart`); a dialog that lays itself out (a date picker, a page opened as a card) takes
 `ownDialogWidth` or `ownWidthDialog`. It ends in words: a text button to leave, a filled button naming the act. The exception is a
 dialog that asks for one typed value (`askText`), which ends in `EditKeys`, the tick and the cross of an inline edit, as the quote,
-work and work details forms end their bar (`FormKeys`, ADR-0170). A page or a sheet takes the same `PasswordField` for a password or a key.
+work and work details forms end their bar (`FormKeys`, ADR-0170). A cast member, the IMDb link, a board, a password and the date
+wheel end in it too; all of them draw it with `DialogKeys` (`lib/widgets/form_keys.dart`). A page or a sheet takes the same `PasswordField` for a password or a key.
 
 **A date or a year is taken by one field** (ADR-0158, `lib/widgets/date_field.dart`): `DateBox` with a `DateController` in a form or a
 dialog, `InlineDate` in a page's row. Where one field differs from another (how fine, BCE, Circa, the range) it is a `DateSpec`, never a second

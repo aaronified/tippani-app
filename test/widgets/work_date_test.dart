@@ -203,7 +203,7 @@ void main() {
       find.descendant(of: find.byType(Dialog), matching: find.text('—')),
       findsNWidgets(2),
     );
-    expect(find.text('Use 1938'), findsOneWidget);
+    expect(find.byTooltip('Use 1938'), findsOneWidget);
     Future<void> spin(String name, int rows) async {
       final wheel = find.descendant(
         of: find
@@ -224,7 +224,7 @@ void main() {
 
     await spin('Month', 11);
     await spin('Day', 10);
-    await press(t, find.text('Use 10 November 1938'));
+    await press(t, find.byTooltip('Use 10 November 1938'));
     await press(t, find.byTooltip('Save Year'));
     expect(find.text('10 November 1938'), findsOneWidget);
     expect((await only(t)).monthDay, '11-10');

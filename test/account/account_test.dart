@@ -632,6 +632,21 @@ void main() {
 
       await tester.tap(find.text('Change password'));
       await tester.pumpAndSettle();
+      // the box ends in the tick and the cross; the tick is lit once each of its three boxes holds something
+      expect(find.widgetWithText(FilledButton, 'Change'), findsNothing);
+      expect(tickLit(tester, find.byTooltip('Change')), isFalse);
+      await tester.enterText(
+        find.byKey(const ValueKey('password-new')),
+        'brandnewpass',
+      );
+      await tester.pump();
+      expect(tickLit(tester, find.byTooltip('Change')), isFalse);
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('password-new')), findsNothing);
+      expect(r.server.password, isNot('brandnewpass'));
+      await tester.tap(find.text('Change password'));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('password-current')),
         'wrong',
@@ -644,7 +659,9 @@ void main() {
         find.byKey(const ValueKey('password-again')),
         'brandnewpass',
       );
-      await tester.tap(find.text('Change'));
+      await tester.pump();
+      expect(tickLit(tester, find.byTooltip('Change')), isTrue);
+      await tester.tap(find.byTooltip('Change'));
       await tester.pumpAndSettle();
       // the dialog stays, says why, and the phone is still paired
       expect(find.textContaining('current password'), findsOneWidget);
@@ -654,7 +671,7 @@ void main() {
         find.byKey(const ValueKey('password-current')),
         'oldpassword',
       );
-      await tester.tap(find.text('Change'));
+      await tester.tap(find.byTooltip('Change'));
       await tester.pumpAndSettle();
       expect(r.server.password, 'brandnewpass');
       expect(find.text('Password changed.'), findsOneWidget);

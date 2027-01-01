@@ -22,6 +22,7 @@ import '../widgets/colour_swatch.dart';
 import '../widgets/app_field.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/form_keys.dart';
 import 'library_widgets.dart';
 import '../widgets/message_bar.dart';
 
@@ -168,6 +169,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
                     minLines: 1,
                     maxLines: 4,
                     textCapitalization: TextCapitalization.sentences,
+                    onChanged: (_) => setState(() {}),
                     label: context.tr('quotes.board.form.description.label'),
                   ),
                 ],
@@ -210,6 +212,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
                     AppTextField(
                       textCapitalization: TextCapitalization.none,
                       controller: languages,
+                      onChanged: (_) => setState(() {}),
                       label: context.tr('metadata.section.languages.label'),
                       helper: context.tr(
                         'app.boards.separate_with_commas_bengali_hindi',
@@ -221,15 +224,25 @@ class _BoardsScreenState extends State<BoardsScreen> {
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(context.tr('common.action.cancel.label')),
-            ),
-            FilledButton(
-              onPressed: name.text.trim().isEmpty
+            DialogKeys(
+              label: context.tr(
+                board == null
+                    ? 'app.boards.new_board'
+                    : 'app.boards.edit_board',
+              ),
+              action: context.tr('common.action.save.label'),
+              // lit once the board differs from the one the dialog opened on
+              armed:
+                  name.text.trim() != (board?.name ?? '') ||
+                  colour != (board?.color ?? '') ||
+                  (onServer &&
+                      (description.text.trim() != board?.description ||
+                          kind != board?.kind ||
+                          languages.text != board?.languages.join(', '))),
+              onSave: name.text.trim().isEmpty
                   ? null
                   : () => Navigator.of(context).pop(true),
-              child: Text(context.tr('common.action.save.label')),
+              onDiscard: () => Navigator.of(context).pop(false),
             ),
           ],
         ),

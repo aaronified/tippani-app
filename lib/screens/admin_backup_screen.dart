@@ -13,6 +13,7 @@ import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/form_keys.dart';
 import '../widgets/fitting_segments.dart';
 import '../widgets/problem_note.dart';
 
@@ -54,6 +55,7 @@ Future<BackupSecret?> askBackupSecret(
               PasswordField(
                 controller: c,
                 autofocus: true,
+                onChanged: (_) => set(() {}),
                 label: passphrase
                     ? context.tr('common.field.passphrase.label')
                     : account.isEmpty
@@ -65,16 +67,15 @@ Future<BackupSecret?> askBackupSecret(
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(context.tr('common.action.cancel.label')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, (
+            DialogKeys(
+              label: title,
+              action: context.tr(yes),
+              // lit once a password or a passphrase is typed
+              armed: c.text.isNotEmpty,
+              onSave: () => Navigator.pop(context, (
                 password: passphrase ? '' : c.text,
                 passphrase: passphrase ? c.text : '',
               )),
-              child: Text(context.tr(yes)),
             ),
           ],
         ),

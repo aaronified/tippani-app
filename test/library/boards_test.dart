@@ -11,6 +11,7 @@ import 'package:tippani/screens/library_screen.dart';
 import 'package:tippani/screens/quote_form_screen.dart';
 
 import '../support/memory_library.dart';
+import '../support/tick.dart';
 
 class _Picker implements BackupPicker {
   @override
@@ -171,17 +172,17 @@ void main() {
       await open(tester);
       await tester.tap(find.byTooltip('New board'));
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
-            .onPressed,
-        isNull,
-      );
+      // with no name the tick is plain and pressing it keeps nothing
+      expect(tickLit(tester, find.byTooltip('Save')), isFalse);
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('New board'), findsOneWidget);
+      expect(await lib.boards(), isEmpty);
       await tester.enterText(find.byType(TextField), 'Proverbs');
       await tester.pump();
       await tester.tap(find.byTooltip('Funny'));
       await tester.pump();
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.byTooltip('Save'));
       await tester.pumpAndSettle();
       expect(find.text('Proverbs'), findsOneWidget);
       expect((await lib.boards()).single.color, 'green');
@@ -194,7 +195,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'proverbs');
       await tester.pump();
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.byTooltip('Save'));
       await tester.pumpAndSettle();
       expect(find.textContaining('already exists'), findsOneWidget);
     });
@@ -211,9 +212,41 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'New');
       await tester.pump();
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.byTooltip('Save'));
       await tester.pumpAndSettle();
       expect((await lib.boards()).single.name, 'New');
+    });
+
+    testWidgets('a board ends in the tick and the cross: the tick lights once '
+        'the board differs, and the cross keeps nothing', (tester) async {
+      await open(tester);
+      await lib.addBoard('Old');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(MaterialApp(home: BoardsScreen(store: lib)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('More for Old'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, 'Save'), findsNothing);
+      expect(find.text('Cancel'), findsNothing);
+      final save = find.byTooltip('Save');
+      expect(tickLit(tester, save), isFalse);
+      await tester.tap(find.byTooltip('Funny'));
+      await tester.pump();
+      expect(tickLit(tester, save), isTrue);
+      await tester.tap(find.text('None'));
+      await tester.pump();
+      expect(tickLit(tester, save), isFalse);
+      await tester.enterText(find.byType(TextField), 'New');
+      await tester.pump();
+      expect(tickLit(tester, save), isTrue);
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit board'), findsNothing);
+      final kept = (await lib.boards()).single;
+      expect(kept.name, 'Old');
+      expect(kept.color, '');
     });
 
     testWidgets('deleting asks first and says the quotes stay', (tester) async {

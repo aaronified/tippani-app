@@ -119,7 +119,7 @@ void main() {
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField).first, 'Proverbs');
       await t.pump();
-      await t.tap(find.byType(FilledButton).last);
+      await t.tap(find.byTooltip('সেভ'));
       await t.pumpAndSettle();
       expect(find.text('এই নামে আগে থেকেই একটা বোর্ড আছে।'), findsOneWidget);
     });

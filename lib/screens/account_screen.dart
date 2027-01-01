@@ -10,6 +10,7 @@ import 'prefs_widgets.dart';
 import '../theme/tabler.dart';
 import '../text/soft_breaks.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/form_keys.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/text_prompt.dart';
@@ -428,28 +429,35 @@ class _PasswordDialogState extends State<_PasswordDialog> {
           controller: _current,
           autofocus: true,
           label: context.tr('app.account.current_password'),
+          onChanged: (_) => setState(() {}),
         ),
         PasswordField(
           key: const ValueKey('password-new'),
           controller: _next,
           label: context.tr('app.account.new_password'),
+          onChanged: (_) => setState(() {}),
         ),
         PasswordField(
           key: const ValueKey('password-again'),
           controller: _again,
           label: context.tr('app.account.new_password_again'),
           errorText: _error,
+          onChanged: (_) => setState(() {}),
         ),
       ],
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context, false),
-        child: Text(context.tr('common.action.cancel.label')),
-      ),
-      FilledButton(
-        onPressed: _busy ? null : _submit,
-        child: Text(context.tr('settings.languages.iso.change.label')),
+      DialogKeys(
+        label: context.tr('account.password.label'),
+        action: context.tr('settings.languages.iso.change.label'),
+        // lit once each box holds something: there is then a password to change to
+        armed:
+            _current.text.isNotEmpty &&
+            _next.text.isNotEmpty &&
+            _again.text.isNotEmpty,
+        // nothing to press while the server is answering
+        onSave: _busy ? null : _submit,
+        onDiscard: () => Navigator.pop(context, false),
       ),
     ],
   );

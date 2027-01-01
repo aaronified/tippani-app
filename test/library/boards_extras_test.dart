@@ -202,7 +202,7 @@ void main() {
         find.widgetWithText(TextField, 'What it is for'),
         'sayings',
       );
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.byTooltip('Save'));
       await tester.pumpAndSettle();
       final sent = service.calls.last;
       expect(sent, contains('kind: proverb'));

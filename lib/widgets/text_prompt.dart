@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../detail/inline_edit.dart';
 import '../l10n/l10n.dart';
 import 'app_field.dart';
 import 'dialogs.dart';
+import 'form_keys.dart';
 
 /// Asks for one line of text in a small dialog. Returns what was typed, or null when it was cancelled.
 ///
@@ -139,13 +139,11 @@ class _TextPromptState extends State<_TextPrompt> {
     // the pair every edit wears: the tick named for the action and lit once what is typed can be kept and differs
     // from what was there, the cross the way out
     actions: [
-      EditKeys(
+      DialogKeys(
         label: widget.title,
-        saveTip: widget.action,
-        discardTip: context.tr('common.action.cancel.label'),
-        armed: _ready && _value != widget.initial,
-        onSave: _done,
-        onDiscard: () => Navigator.of(context).pop(),
+        action: widget.action,
+        armed: _value != widget.initial,
+        onSave: _ready ? _done : null,
       ),
     ],
   );
