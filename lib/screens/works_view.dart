@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../settings/preference_scope.dart';
 
 import '../l10n/l10n.dart';
+import '../text/language_names.dart';
 import 'group_header.dart';
 import '../library/cover_cache.dart';
 import '../library/models.dart';
@@ -29,10 +30,13 @@ import '../widgets/check_item.dart';
 import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/alphabet_rail.dart';
-import '../theme/elevation.dart';
-import '../widgets/edge_fade_row.dart';
 import '../widgets/page_foot.dart';
+import '../widgets/floating_button.dart';
 import '../theme/top_bar.dart';
+import '../widgets/edge_fade_row.dart';
+import '../widgets/large_text.dart';
+import '../widgets/message_bar.dart';
+import '../theme/elevation.dart';
 
 /// How the works are ordered.
 enum WorkSort {
@@ -121,9 +125,9 @@ List<Work> sortWorks(List<Work> works, WorkSort sort) {
     for (final w in works)
       (
         work: w,
-        title: naturalKey(w.title),
+        title: naturalKey(shelfFiling(w.title)),
         creator: sort == WorkSort.creator
-            ? naturalKey(w.creator)
+            ? naturalKey(shelfFiling(w.creator))
             : const <(String, int?)>[],
       ),
   ];
@@ -179,6 +183,15 @@ List<String> authorsOf(String credit) {
 
 typedef _Keyed = ({Work work, NaturalKey title, NaturalKey creator});
 
+/// The decade of [year], counted by the figure as it is read, before the common era as after it: 375 BCE is in the 370s
+/// BCE. Before the common era the key is -(decade) - 1, which keeps the headings in order and the first decade BCE apart
+/// from the first CE. Empty for a year not known.
+String _decadeKey(int? year) {
+  if (year == null) return '';
+  final decade = year.abs() - year.abs() % 10;
+  return '${year < 0 ? -decade - 1 : decade}';
+}
+
 /// [works] gathered under headings, each group keeping the order [works] came in. Keys are tokens-free words the
 /// screen translates: [labelOf] turns an internal key into the heading's words.
 List<WorkGroupRows> groupWorks(
@@ -193,9 +206,7 @@ List<WorkGroupRows> groupWorks(
       : const <EraBand>[];
   final keysOf = switch (group) {
     WorkGroup.creator => (Work w) => authorsOf(w.creator),
-    WorkGroup.decade => (Work w) => [
-      w.year == null ? '' : '${w.year! ~/ 10 * 10}',
-    ],
+    WorkGroup.decade => (Work w) => [_decadeKey(w.year)],
     WorkGroup.era => (Work w) => [bandOf(bands, w.year)!.key],
     WorkGroup.series => (Work w) => [seriesNameOf(w)],
     WorkGroup.status => (Work w) => [w.details.status],
@@ -353,9 +364,29 @@ class _WorksViewState extends State<WorksView> {
   Map<String, int> _stops = const {};
   bool _railed = false;
 
-  /// The rail starts under the toolbar, so it never sits over the toolbar's buttons and filters.
+  /// The rail starts under the toolbar, so it never sits over the toolbar's buttons and filters, and follows it up as
+  /// it scrolls away, so that a short phone has the height for its letters. [_railHeld] keeps the rail still while a
+  /// finger is on it: the letters must not move under the finger that is choosing one.
   double _railTop = 8;
+  double? _railHeld;
   static const double _railWidth = 24;
+
+  /// The least room between the page's top and its foot in which the controls keep their own rows: under it they would
+  /// take the whole of it and no book would show, so they stand in one row (ADR-0143).
+  static const double _roomForRows = 280;
+
+  /// Whether the controls stand in one row. Kept while a message or the keyboard takes room for a while, so the rows
+  /// do not move under a reader for either.
+  bool? _short;
+
+  /// Between the rail and the screen's edge, so its letters are not jammed against it.
+  static const double _railMargin = 4;
+
+  // the last of the list's positions: while the boards' pages move, the list can be drawn twice for a frame
+  double get _railDown => math.max(
+    8,
+    _railTop - (_scroll.hasClients ? _scroll.positions.last.pixels : 0),
+  );
 
   void _measureToolbar() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -478,6 +509,23 @@ class _WorksViewState extends State<WorksView> {
     return shelfTitleOf(item);
   }
 
+  /// How many covers a line of the wall holds: the reader's choice, or [_mostColumns] where that is fewer.
+  int _wall = 3;
+
+  /// The narrowest cover a line of the wall is cut into at normal text; it grows with the text, so a title under a
+  /// cover keeps room for a word.
+  static const double _narrowestCover = 70;
+
+  /// The most covers a line holds at the reader's text: four at normal text, fewer where large text would break the
+  /// titles under them inside their words. Never fewer than two.
+  int _mostColumns(BuildContext context) {
+    if (!isLargeText(context)) return 4;
+    final cover = MediaQuery.textScalerOf(context).scale(_narrowestCover);
+    // the line's margins and the rail's strip; 12 is the room between covers
+    final room = MediaQuery.sizeOf(context).width - 32 - _railWidth;
+    return ((room + 12) ~/ (cover + 12)).clamp(2, 4);
+  }
+
   List<_Row> _rowsOf(_Arrangement shelf) {
     final have = _rows;
     if (have != null) return have;
@@ -489,12 +537,12 @@ class _WorksViewState extends State<WorksView> {
         if (_folded.contains(g.key)) continue;
       }
       if (_grid) {
-        for (var i = 0; i < g.items.length; i += _columns) {
+        for (var i = 0; i < g.items.length; i += _wall) {
           rows.add(
             _CoverRow(
-              g.items.sublist(i, math.min(i + _columns, g.items.length)),
+              g.items.sublist(i, math.min(i + _wall, g.items.length)),
               first: i == 0,
-              last: i + _columns >= g.items.length,
+              last: i + _wall >= g.items.length,
             ),
           );
         }
@@ -650,9 +698,17 @@ class _WorksViewState extends State<WorksView> {
             ? context.tr('app.shelf.not_started')
             : shelfStatusLabel(context, key);
       case WorkGroup.decade:
-        return key.isEmpty
-            ? context.tr('app.works_view.year_unknown')
-            : '${key}s';
+        if (key.isEmpty) return context.tr('app.works_view.year_unknown');
+        final k = int.parse(key);
+        final decade = k < 0 ? -k - 1 : k;
+        // there is no "0s": the first decade is said by its years
+        if (decade == 0) {
+          return k < 0 ? context.tr('app.year.bce', {'year': '1–9'}) : '1–9';
+        }
+        return context.tr(
+          k < 0 ? 'common.year.decade.bce.label' : 'common.group.decade.label',
+          {'year': decade},
+        );
       case WorkGroup.creator:
         return key.isEmpty ? context.tr('app.works_view.creator_unknown') : key;
       case WorkGroup.era:
@@ -664,7 +720,7 @@ class _WorksViewState extends State<WorksView> {
       case WorkGroup.language:
         return key.isEmpty
             ? context.tr('app.works_view.language_unknown')
-            : key;
+            : languageName(key);
       case WorkGroup.none:
         return '';
     }
@@ -677,26 +733,23 @@ class _WorksViewState extends State<WorksView> {
     required T value,
     required String Function(T) label,
     required ValueChanged<T> onPicked,
+    required ButtonStyle style,
     Key? key,
   }) {
     return PopupMenuButton<T>(
       key: key,
-      tooltip: title,
+      // the choice made is said in full here: the button is an icon
+      tooltip: context.tr('app.works_view.title_x', {
+        'title': title,
+        'x': label(value),
+      }),
+      style: style,
+      icon: Icon(icon),
       onSelected: onPicked,
       itemBuilder: (_) => [
         for (final v in values)
           CheckItem<T>(value: v, checked: v == value, child: Text(label(v))),
       ],
-      child: Chip(
-        avatar: Icon(icon, size: IconSizes.inline),
-        label: Text(
-          context.tr('app.works_view.title_x', {
-            'title': title,
-            'x': label(value),
-          }),
-        ),
-        visualDensity: VisualDensity.compact,
-      ),
     );
   }
 
@@ -747,130 +800,216 @@ class _WorksViewState extends State<WorksView> {
     ),
   );
 
+  /// Every control over the books in one row that slides sideways, for a page too short for three (ADR-0143): the
+  /// button that opens every filter, the arranging buttons, how many works there are, the lenses and each filter's own
+  /// button. With a filter on, the count and what is chosen lead, so a short list never looks like a missing library.
+  Widget _oneRow(BuildContext context, _Arrangement shelf, Widget arrange) {
+    final count = WorkCount(
+      filters: _filters,
+      shown: shelf.kept,
+      total: widget.works.length,
+      noun: widget.noun,
+    );
+    final dock = workDockButtons(
+      context,
+      catalogue: _catalogue,
+      filters: _filters,
+      onOpen: _openSheet,
+    );
+    return EdgeFadeRow(
+      // back at its start when filtering begins or ends, or what is now said first would be slid out of sight
+      key: ValueKey(_filters.isEmpty),
+      padding: Elevation.room,
+      children: [
+        if (!_filters.isEmpty) ...[
+          count,
+          ...workFilterChips(context, _catalogue, _filters, _setFilters),
+          WorkClearButton(onChanged: _setFilters),
+        ],
+        dock.first,
+        arrange,
+        if (_filters.isEmpty) count,
+        ...workLensPills(
+          context,
+          catalogue: _catalogue,
+          filters: _filters,
+          onChanged: _setFilters,
+        ),
+        ...dock.skip(1),
+      ],
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => _page(context, box.maxHeight));
+
+  Widget _page(BuildContext context, double height) {
     final theme = Theme.of(context);
+    // what is left of the page between the top that floats over it and what floats over its foot
+    final room =
+        height - PageHead.bar(context) - MediaQuery.paddingOf(context).bottom;
+    final passing =
+        MessageRoom.standing(context) || View.of(context).viewInsets.bottom > 0;
+    final short = _short = passing && _short != null
+        ? _short!
+        : room < _roomForRows;
     final shelf = _arranged();
+    // only the wall reads the text size, so a list's cards are not built again when the phone's setting changes
+    final most = _grid ? _mostColumns(context) : 4;
+    if (_wall != math.min(_columns, most)) {
+      _wall = math.min(_columns, most);
+      _rows = null;
+    }
     final rows = _rowsOf(shelf);
+
+    // how the shelf is arranged, at the end of the count's line: sorting, grouping, piling and the wall of covers are
+    // set now and then, and a row of their own was a row of books
+    final outlined = IconButton.styleFrom(
+      foregroundColor: theme.colorScheme.onSurface,
+      backgroundColor: Colors.transparent,
+      side: BorderSide(color: theme.colorScheme.outlineVariant),
+    );
+    final filled = IconButton.styleFrom(
+      foregroundColor: theme.colorScheme.onSurface,
+    );
+    final arrange = Row(
+      mainAxisSize: MainAxisSize.min,
+      // large text grows a button to its whole box, and two would touch
+      spacing: 4,
+      children: [
+        _menu<WorkSort>(
+          key: const ValueKey('works-sort'),
+          title: context.tr('common.filters.sort.aria'),
+          icon: Ti.arrowsSort,
+          values: WorkSort.values,
+          value: _sort,
+          label: (v) => context.tr(v.label),
+          style: outlined,
+          onPicked: (v) {
+            setState(() => _sort = v);
+            _keep('sort', v);
+          },
+        ),
+        _menu<WorkGroup>(
+          key: const ValueKey('works-group'),
+          title: context.tr('app.board.group'),
+          icon: Ti.layoutRows,
+          values: WorkGroup.values,
+          value: _group,
+          label: (v) => context.tr(v.label),
+          // filled while the shelf is grouped, as the stacking button is while it piles
+          style: _group == WorkGroup.none
+              ? outlined
+              : IconButton.styleFrom(
+                  foregroundColor: theme.colorScheme.onSurface,
+                  backgroundColor: theme.colorScheme.secondaryContainer,
+                ),
+          onPicked: (v) {
+            _reflow(() {
+              _group = v;
+              _folded.clear();
+            });
+            _keep('group', v);
+          },
+        ),
+        IconButton.filledTonal(
+          key: const ValueKey('works-stack'),
+          tooltip: context.tr('app.works_view.stack_series'),
+          isSelected: _stackSeries,
+          icon: const Icon(Ti.stack2),
+          selectedIcon: const Icon(Ti.stack2),
+          // the icon wears the same colour as every other glyph on the line, on or off
+          style: _stackSeries ? filled : outlined,
+          onPressed: () {
+            setState(() => _stackSeries = !_stackSeries);
+            _keep('stack', _stackSeries);
+          },
+        ),
+        IconButton.filledTonal(
+          key: const ValueKey('works-view'),
+          tooltip: _grid
+              ? context.tr('app.works_view.show_as_a_list')
+              : context.tr('app.works_view.show_as_covers'),
+          icon: Icon(_grid ? Ti.list : Ti.layoutGrid),
+          style: filled,
+          onPressed: () {
+            _reflow(() => _grid = !_grid);
+            _keep('grid', _grid);
+          },
+        ),
+      ],
+    );
+
+    // with two the most a line holds, there is no size to choose
+    final size = !_grid || most <= 2
+        ? null
+        : Row(
+            children: [
+              Icon(
+                Ti.photoScan,
+                size: IconSizes.inline,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              Expanded(
+                child: Slider(
+                  key: const ValueKey('works-size'),
+                  // fewer columns, bigger covers
+                  value: (6 - _wall).toDouble(),
+                  min: (6 - most).toDouble(),
+                  max: 4,
+                  divisions: most - 2,
+                  onChanged: (v) => _reflow(() => _columns = 6 - v.round()),
+                  onChangeEnd: (v) => _keep('columns', 6 - v.round()),
+                ),
+              ),
+            ],
+          );
+
+    // where the floating button would stand on the one row of controls (large text, a mini player, a short phone),
+    // the row ends before it
+    final side = FloatingButton.sideOf(context);
+    final buttonBox = math.max(48.0, side);
+    final besideButton =
+        short && widget.underButton && room < 16 + buttonBox + side + 8;
 
     final toolbar = Padding(
       key: _toolbarBox,
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+      // the same edge as the cards under it and the search box over it
+      padding: EdgeInsetsDirectional.fromSTEB(
+        16,
+        0,
+        besideButton ? buttonBox + 4 : 16,
+        4,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          EdgeFadeRow(
-            padding: Elevation.room,
-            children: [
-              _menu<WorkSort>(
-                key: const ValueKey('works-sort'),
-                title: context.tr('common.filters.sort.aria'),
-                icon: Ti.arrowsSort,
-                values: WorkSort.values,
-                value: _sort,
-                label: (v) => context.tr(v.label),
-                onPicked: (v) {
-                  setState(() => _sort = v);
-                  _keep('sort', v);
-                },
-              ),
-              _menu<WorkGroup>(
-                key: const ValueKey('works-group'),
-                title: context.tr('app.board.group'),
-                icon: Ti.layoutRows,
-                values: WorkGroup.values,
-                value: _group,
-                label: (v) => context.tr(v.label),
-                onPicked: (v) {
-                  _reflow(() {
-                    _group = v;
-                    _folded.clear();
-                  });
-                  _keep('group', v);
-                },
-              ),
-              IconButton.filledTonal(
-                key: const ValueKey('works-stack'),
-                tooltip: context.tr('app.works_view.stack_series'),
-                isSelected: _stackSeries,
-                icon: const Icon(Ti.stack2),
-                selectedIcon: const Icon(Ti.stack2),
-                // the icon wears the same colour as every other glyph on the row, on or off
-                style: _stackSeries
-                    ? IconButton.styleFrom(
-                        foregroundColor: theme.colorScheme.onSurface,
-                      )
-                    : IconButton.styleFrom(
-                        foregroundColor: theme.colorScheme.onSurface,
-                        backgroundColor: Colors.transparent,
-                        side: BorderSide(
-                          color: theme.colorScheme.outlineVariant,
-                        ),
-                      ),
-                onPressed: () {
-                  setState(() => _stackSeries = !_stackSeries);
-                  _keep('stack', _stackSeries);
-                },
-              ),
-              IconButton.filledTonal(
-                key: const ValueKey('works-view'),
-                tooltip: _grid
-                    ? context.tr('app.works_view.show_as_a_list')
-                    : context.tr('app.works_view.show_as_covers'),
-                icon: Icon(_grid ? Ti.list : Ti.layoutGrid),
-                style: IconButton.styleFrom(
-                  foregroundColor: theme.colorScheme.onSurface,
-                ),
-                onPressed: () {
-                  _reflow(() => _grid = !_grid);
-                  _keep('grid', _grid);
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          WorkLensRow(
-            catalogue: _catalogue,
-            filters: _filters,
-            onChanged: _setFilters,
-          ),
-          const SizedBox(height: 2),
-          WorkFilterDock(
-            catalogue: _catalogue,
-            filters: _filters,
-            onOpen: _openSheet,
-          ),
-          const SizedBox(height: 4),
-          if (_grid)
-            Row(
-              children: [
-                Icon(
-                  Ti.photoScan,
-                  size: IconSizes.inline,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                Expanded(
-                  child: Slider(
-                    key: const ValueKey('works-size'),
-                    // fewer columns, bigger covers
-                    value: (6 - _columns).toDouble(),
-                    min: 2,
-                    max: 4,
-                    divisions: 2,
-                    onChanged: (v) => _reflow(() => _columns = 6 - v.round()),
-                    onChangeEnd: (v) => _keep('columns', 6 - v.round()),
-                  ),
-                ),
-              ],
+          if (short)
+            _oneRow(context, shelf, arrange)
+          else ...[
+            WorkLensRow(
+              catalogue: _catalogue,
+              filters: _filters,
+              onChanged: _setFilters,
             ),
-          WorkFilterStrip(
-            catalogue: _catalogue,
-            filters: _filters,
-            shown: shelf.kept,
-            total: widget.works.length,
-            onChanged: _setFilters,
-            noun: widget.noun,
-          ),
+            const SizedBox(height: 2),
+            WorkFilterDock(
+              catalogue: _catalogue,
+              filters: _filters,
+              onOpen: _openSheet,
+            ),
+            WorkFilterStrip(
+              catalogue: _catalogue,
+              filters: _filters,
+              shown: shelf.kept,
+              total: widget.works.length,
+              onChanged: _setFilters,
+              noun: widget.noun,
+              trailing: arrange,
+            ),
+          ],
+          ?size,
         ],
       ),
     );
@@ -952,7 +1091,7 @@ class _WorksViewState extends State<WorksView> {
           }(),
           _CoverRow(:final items, :final first, :final last) => _CoverLine(
             items: items,
-            columns: _columns,
+            columns: _wall,
             first: first,
             last: last,
             onOpen: widget.onOpen,
@@ -984,14 +1123,33 @@ class _WorksViewState extends State<WorksView> {
     );
     if (!_railed || empty) return list;
     _measureToolbar();
+    // the round button is its box (48, more where large text has grown it) at 16 from the foot: the rail stops above
+    // it, not where a wide button would have started
+    final railFoot = widget.underButton
+        ? MediaQuery.paddingOf(context).bottom +
+              16 +
+              math.max(48, FloatingButton.sideOf(context))
+        : foot;
     return Stack(
       children: [
         list,
         Positioned(
-          right: 0,
-          top: head + _railTop,
-          bottom: foot,
-          child: AlphabetRail(present: _stops.keys.toSet(), onJump: _jumpTo),
+          right: _railMargin,
+          top: head,
+          bottom: railFoot,
+          child: AnimatedBuilder(
+            animation: _scroll,
+            builder: (context, rail) => Padding(
+              padding: EdgeInsets.only(top: _railHeld ?? _railDown),
+              child: rail,
+            ),
+            child: AlphabetRail(
+              present: _stops.keys.toSet(),
+              onJump: _jumpTo,
+              onHold: (held) =>
+                  setState(() => _railHeld = held ? _railDown : null),
+            ),
+          ),
         ),
       ],
     );
@@ -1161,8 +1319,6 @@ class _CoverLine extends StatelessWidget {
               context,
               work.title,
               highlight,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelLarge,
             ),
             if (work.creator.isNotEmpty)
@@ -1170,8 +1326,8 @@ class _CoverLine extends StatelessWidget {
                 context,
                 work.creator,
                 highlight,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: nameLines(context, 1),
+                overflow: nameOverflow(context),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),

@@ -9,6 +9,8 @@ import '../theme/tabler.dart';
 import '../tools/work_edit_service.dart';
 import '../tools/work_lookup.dart';
 import 'work_form_screen.dart';
+import '../widgets/app_field.dart';
+import '../widgets/above_keyboard.dart';
 
 /// "+" on a series (ADR-0107): one box that searches the library first. A book found there is put in the series by
 /// pressing it. When the library has nothing that matches, the same box offers to search online, which opens the add-a-book
@@ -24,6 +26,7 @@ Future<void> offerSeriesAdd(
   final online = await showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (sheet) => _SeriesAdd(
       store: store,
@@ -129,8 +132,7 @@ class _SeriesAddState extends State<_SeriesAdd> {
   Widget build(BuildContext context) {
     final hits = _hits;
     final q = _box.text.trim();
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    return AboveKeyboard(
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.75,
@@ -148,19 +150,11 @@ class _SeriesAddState extends State<_SeriesAdd> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: TextField(
+              child: AppSearchField(
                 controller: _box,
                 autofocus: true,
-                textCapitalization: TextCapitalization.none,
-                textInputAction: TextInputAction.search,
+                hint: context.tr('app.series.search_hint'),
                 onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: context.tr('app.series.search_hint'),
-                  prefixIcon: const Icon(Ti.search),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(28),
-                  ),
-                ),
               ),
             ),
             Flexible(
@@ -233,7 +227,7 @@ Future<void> offerSeriesMerge(
   try {
     final n = await mergeSeries(store, service, series, into);
     if (!context.mounted) return;
-    final said = context.tr('app.series.merged', {'series': into, 'n': n});
+    final said = trn('app.series.merged', n, {'series': into});
     messenger
       ..clearSnackBars()
       ..showSnackBar(SnackBar(content: Text(said)));

@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/server_call.dart';
 import '../app_controller.dart';
 import '../library/models.dart';
+import '../lookup/casts.dart' show keepFoundPictures, lookedUpHere;
 import '../sync/fingerprint.dart';
 
 /// Where a work's extra facts come from. An interface so a test can stand in for the server.
@@ -35,6 +36,8 @@ class PairedWorkDetails implements WorkDetailsSource {
     this._controller, {
     DateTime Function()? clock,
     this.ratingWaiting,
+    this.castWaiting,
+    this.castOnlyHere,
   }) : _clock = clock ?? DateTime.now;
 
   final AppController _controller;
@@ -43,6 +46,13 @@ class PairedWorkDetails implements WorkDetailsSource {
   /// Whether a change of the reader's to the ratings of the book with this server id has not been sent. The server's
   /// own ratings are not taken for it (ADR-0075).
   final bool Function(int serverId)? ratingWaiting;
+
+  /// Whether a cast this phone looked up for the film or show with this server id is still on its way there.
+  final bool Function(int serverId)? castWaiting;
+
+  /// Told of a film or show the server lists nobody for while this phone holds a cast it looked up (a work linked to
+  /// the server's own copy of it, say), so the cast is sent rather than lost.
+  final Future<void> Function(Work work)? castOnlyHere;
 
   WorkDetails _read(Object? row, int serverId) => WorkDetails.fromServer(
     row,
@@ -64,11 +74,17 @@ class PairedWorkDetails implements WorkDetailsSource {
         try {
           final body = await c.getJson('$route/$id/cast');
           final list = body is Map ? body['cast'] : null;
-          if (list is List) {
-            cast = [
+          // while the phone's list has not arrived, the server's is not yet the whole one
+          if (list is List && !(castWaiting?.call(id) ?? false)) {
+            final theirs = [
               for (final x in list)
                 if (CastMember.fromJson(x) != null) CastMember.fromJson(x)!,
             ];
+            if (theirs.isEmpty && lookedUpHere(work.details.cast)) {
+              await castOnlyHere?.call(work);
+            } else {
+              cast = keepFoundPictures(theirs, work.details.cast);
+            }
           }
         } on ApiException {
           // keep what was there

@@ -2,12 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/message_bar.dart';
 import '../admin/admin_service.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../people/choices.dart';
 import '../theme/danger.dart';
 import '../theme/material_surface.dart';
+import '../theme/success.dart';
+import '../text/human_date.dart';
+import 'library_widgets.dart' show EmptyState;
+import '../widgets/problem_note.dart';
 
 /// What a kind of job is called, in words. A kind the app has no words for is shown as "Job".
 String jobKindName(String kind) =>
@@ -22,6 +28,12 @@ String jobKindName(String kind) =>
       'import': tx('app.checks.import_a_file'),
       'import.approve': tx('settings.jobs.kind.import-approve'),
       'library.scan': tx('app.admin_jobs.scan_the_library_folders'),
+      'abs.sync': tx('settings.jobs.kind.abs-sync'),
+      'grimmory.sync': tx('settings.jobs.kind.grimmory-sync'),
+      'models.fetch': tx('settings.jobs.kind.models-fetch'),
+      'dates': tx('settings.jobs.kind.dates'),
+      'signin.oidc': tx('settings.jobs.kind.signin-oidc'),
+      'request': tx('settings.jobs.kind.request'),
       'lookup.book': tx('app.admin_jobs.look_up_a_book'),
       'lookup.movie': tx('app.admin_jobs.look_up_a_film'),
       'lookup.images': tx('app.admin_jobs.look_up_pictures'),
@@ -59,6 +71,36 @@ String commonJobName(String id) =>
     }[id] ??
     jobKindName(id);
 
+/// The counts a finished job reports that the app has words for; any other is written as the server names it.
+const _counted = {
+  'staged',
+  'added',
+  'scanned',
+  'found',
+  'fields',
+  'filled',
+  'disagree',
+  'none',
+  'unlinked',
+  'kept',
+  'fetched',
+  'enriched',
+  'ok',
+  'items',
+  'changes',
+  'applied',
+  'unpinned',
+  'skipped',
+  'failed',
+};
+
+/// "300 added", "40 skipped". People left for the reader to tell apart are said as that (ADR-0164).
+String _countLine(String key, int value) => key == 'choose'
+    ? trn('app.choices.need', value)
+    : _counted.contains(key)
+    ? trn('settings.jobs.count.$key', value)
+    : tx('app.admin_jobs.value_key', {'value': value, 'key': key});
+
 String _stateName(String s) => switch (s) {
   'queued' => tx('settings.jobs.state.queued'),
   'running' => tx('settings.jobs.state.running'),
@@ -66,7 +108,8 @@ String _stateName(String s) => switch (s) {
   'failed' => tx('settings.jobs.state.failed'),
   'stopped' => tx('settings.jobs.state.stopped'),
   'interrupted' => tx('settings.jobs.state.interrupted'),
-  _ => s,
+  // a state the app has no word for is still written as the others are, with a capital
+  _ => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}',
 };
 
 /// The server's jobs: what is running and waiting now (read again every few seconds while you look), what ran in
@@ -183,6 +226,7 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (context) => DraggableScrollableSheet(
         expand: false,
@@ -215,16 +259,35 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
     );
   }
 
+  /// A state's own colours, so what failed, what finished and what waits do not look alike. The theme's containers
+  /// are all one pink under a red accent: failed is the danger red itself, done the app's green, stopped a plain grey.
+  (Color, Color) _tone(String state) {
+    final scheme = Theme.of(context).colorScheme;
+    final done = successScheme(context);
+    return switch (state) {
+      'failed' || 'interrupted' => (scheme.error, scheme.onError),
+      'running' => (scheme.primary, scheme.onPrimary),
+      'queued' => (scheme.tertiaryContainer, scheme.onTertiaryContainer),
+      'succeeded' => (done.primaryContainer, done.onPrimaryContainer),
+      _ => (scheme.surfaceContainerHighest, scheme.onSurfaceVariant),
+    };
+  }
+
   Widget _card(JobInfo j) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final tone = switch (j.state) {
-      'failed' || 'interrupted' => scheme.errorContainer,
-      'running' => scheme.primaryContainer,
-      'queued' => scheme.tertiaryContainer,
-      _ => scheme.secondaryContainer,
-    };
+    final (tone, onTone) = _tone(j.state);
     final counts = j.counts.entries.where((e) => e.value > 0).toList();
+    final name = jobKindName(j.kind);
+    // a kind the app has no words for is "Job"; the server's own name for it says which one
+    final subject = j.subject.isEmpty && name == tx('settings.jobs.kind.other')
+        ? j.kind
+        : j.subject;
+    final actions = j.live || j.rerunnable;
+    // a button's words end where the state's badge does: the card leaves 4 at that side and the button 12
+    final buttonStyle = TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       child: SurfaceCard(
@@ -232,106 +295,115 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
           borderRadius: BorderRadius.circular(16),
           onTap: () => _log(j),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            // the buttons bring their own room below them
+            padding: EdgeInsetsDirectional.fromSTEB(
+              16,
+              16,
+              4,
+              actions ? 4 : 16,
+            ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(jobKindName(j.kind), style: text.titleSmall),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tone,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: Text(_stateName(j.state), style: text.labelSmall),
-                    ),
-                  ],
-                ),
-                if (j.subject.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      j.subject,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                if (j.live && j.total > 0) ...[
-                  const SizedBox(height: 10),
-                  LinearProgressIndicator(
-                    value: (j.done / j.total).clamp(0, 1).toDouble(),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    context.tr('quiz.progress.label', {
-                      'done': j.done,
-                      'total': j.total,
-                    }),
-                    style: text.labelSmall,
-                  ),
-                ],
-                if (j.state == 'queued' && j.ahead > 0)
-                  Text(
-                    context.tr('app.admin_jobs.ahead_ahead_of_it', {
-                      'ahead': j.ahead,
-                    }),
-                    style: text.labelSmall,
-                  ),
-                if (j.error.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      j.error,
-                      style: text.bodySmall?.copyWith(color: scheme.error),
-                    ),
-                  ),
-                if (counts.isNotEmpty && !j.live)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Wrap(
-                      spacing: 12,
-                      children: [
-                        for (final e in counts)
-                          Text(
-                            context.tr('app.admin_jobs.value_key', {
-                              'value': e.value,
-                              'key': e.key,
-                            }),
-                            style: text.labelSmall,
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    // one step between any two lines of a card
+                    spacing: 8,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(name, style: text.titleSmall)),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: tone,
+                              borderRadius: BorderRadius.circular(99),
+                              // the grey one is near the card's own colour, so it is edged
+                              border: tone == scheme.surfaceContainerHighest
+                                  ? Border.all(color: scheme.outlineVariant)
+                                  : null,
+                            ),
+                            child: Text(
+                              _stateName(j.state),
+                              style: text.labelSmall?.copyWith(color: onTone),
+                            ),
                           ),
-                      ],
-                    ),
-                  ),
-                if (j.username.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      context.tr('app.admin_jobs.by_username', {
-                        'username': j.username,
-                      }),
-                      style: text.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                        ],
                       ),
-                    ),
+                      if (subject.isNotEmpty)
+                        Text(
+                          subject,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      if (j.live && j.total > 0) ...[
+                        LinearProgressIndicator(
+                          value: (j.done / j.total).clamp(0, 1).toDouble(),
+                        ),
+                        Text(
+                          context.tr('quiz.progress.label', {
+                            'done': j.done,
+                            'total': j.total,
+                          }),
+                          style: text.labelSmall,
+                        ),
+                      ],
+                      if (j.state == 'queued' && j.ahead > 0)
+                        Text(
+                          context.tr('app.admin_jobs.ahead_ahead_of_it', {
+                            'ahead': j.ahead,
+                          }),
+                          style: text.labelSmall,
+                        ),
+                      if (j.error.isNotEmpty)
+                        ErrorLine(j.error, style: text.bodySmall),
+                      if (counts.isNotEmpty && !j.live)
+                        Wrap(
+                          spacing: 12,
+                          children: [
+                            for (final e in counts)
+                              Text(
+                                _countLine(e.key, e.value),
+                                style: text.labelSmall,
+                              ),
+                          ],
+                        ),
+                      // names several people share wait in Checks
+                      if (!j.live && (j.counts['choose'] ?? 0) > 0)
+                        if (PeopleChoicesScope.listOf(context) case final open?)
+                          TextButton(
+                            onPressed: () => open(context),
+                            child: Text(context.tr('people.choice.go')),
+                          ),
+                      if (j.username.isNotEmpty)
+                        Text(
+                          context.tr('app.admin_jobs.by_username', {
+                            'username': j.username,
+                          }),
+                          style: text.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
                   ),
-                if (j.live || j.rerunnable)
+                ),
+                if (actions)
                   Align(
-                    alignment: Alignment.centerRight,
+                    alignment: AlignmentDirectional.centerEnd,
                     child: Wrap(
                       spacing: 8,
                       children: [
                         if (j.live)
                           TextButton.icon(
+                            style: buttonStyle,
                             onPressed: () => _stop(j),
                             icon: const Icon(Ti.playerStopFilled),
                             label: Text(
@@ -340,6 +412,7 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
                           ),
                         if (j.rerunnable)
                           TextButton.icon(
+                            style: buttonStyle,
                             onPressed: () => _rerun(j),
                             icon: const Icon(Ti.rotate),
                             label: Text(
@@ -378,7 +451,7 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
                   })
                 : context.tr('app.admin_jobs.last_state_on', {
                     'state': _stateName(last.state),
-                    'day': _day(last.finishedAt!),
+                    'day': humanDay(last.finishedAt!.toLocal()),
                   }),
           ),
           trailing: j.current != null
@@ -397,9 +470,6 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
     );
   }
 
-  String _day(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
   @override
   Widget build(BuildContext context) {
     final cur = _current, past = _past, common = _common;
@@ -410,19 +480,30 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
           title: Text(context.tr('settings.section.jobs.label')),
           actions: [
             if (cur != null && cur.jobs.isNotEmpty)
-              // Stopping every job is the screen's one weighty press, so it says what it does in words rather than
-              // as a bare square (F-049).
-              TextButton.icon(
-                style: dangerTextStyle(context),
-                icon: const Icon(Ti.playerStop),
-                label: Text(
-                  context.tr(
-                    widget.ownOnly
-                        ? 'app.admin_jobs.stop_your_jobs_2'
-                        : 'app.admin_jobs.stop_every_job_2',
-                  ),
-                ),
-                onPressed: _stopAll,
+              // only on the Now tab: the others have nothing for it to stop
+              Builder(
+                builder: (context) {
+                  final tabs = DefaultTabController.of(context);
+                  return ListenableBuilder(
+                    listenable: tabs,
+                    // Stopping every job is the screen's one weighty press, so it says what it does in words rather
+                    // than as a bare square (F-049).
+                    builder: (context, _) => tabs.index != 0
+                        ? const SizedBox.shrink()
+                        : TextButton.icon(
+                            style: dangerTextStyle(context),
+                            icon: const Icon(Ti.playerStopFilled),
+                            label: Text(
+                              context.tr(
+                                widget.ownOnly
+                                    ? 'app.admin_jobs.stop_your_jobs_2'
+                                    : 'app.admin_jobs.stop_every_job_2',
+                              ),
+                            ),
+                            onPressed: _stopAll,
+                          ),
+                  );
+                },
               ),
           ],
           bottom: TabBar(
@@ -437,61 +518,64 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
             ],
           ),
         ),
-        body: _problem != null && cur == null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_problem!, textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      OutlinedButton(
-                        onPressed: _read,
-                        child: Text(context.tr('common.source.retry')),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            : cur == null || past == null || common == null
-            ? const Center(child: CircularProgressIndicator())
-            : TabBarView(
-                children: [
-                  _list(
-                    cur.jobs,
-                    context.tr('settings.jobs.current.empty'),
-                    () => _read(),
-                  ),
-                  _list(
-                    past.jobs,
-                    context.tr('app.admin_jobs.no_job_has_ended_in_the'),
-                    () => _read(),
-                  ),
-                  RefreshIndicator(
-                    onRefresh: () => _read(),
-                    child: ListView(
-                      padding: const EdgeInsets.only(top: 8, bottom: 24),
-                      children: [
-                        for (final j in common) _commonCard(j),
-                        if (common.isEmpty)
-                          Padding(
-                            padding: EdgeInsets.all(32),
-                            child: Text(
+        body: AboveTheMessage(
+          child: _problem != null && cur == null
+              ? ProblemState(
+                  cause: _problem!,
+                  onRetry: _read,
+                  retryLabel: context.tr('common.source.retry'),
+                )
+              : cur == null || past == null || common == null
+              ? const Center(child: CircularProgressIndicator())
+              : TabBarView(
+                  children: [
+                    _list(
+                      cur.jobs,
+                      context.tr('settings.jobs.current.empty'),
+                      () => _read(),
+                    ),
+                    _list(
+                      past.jobs,
+                      context.tr('app.admin_jobs.no_job_has_ended_in_the'),
+                      () => _read(),
+                    ),
+                    RefreshIndicator(
+                      onRefresh: () => _read(),
+                      child: common.isEmpty
+                          ? _nothing(
                               context.tr(
                                 'app.admin_jobs.this_server_has_no_queue_so',
                               ),
-                              textAlign: TextAlign.center,
+                            )
+                          : ListView(
+                              padding: const EdgeInsets.only(
+                                top: 8,
+                                bottom: 24,
+                              ),
+                              children: [
+                                for (final j in common) _commonCard(j),
+                              ],
                             ),
-                          ),
-                      ],
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+        ),
       ),
     );
   }
+
+  /// The app's empty state, filling the tab, which can still be pulled to read again.
+  Widget _nothing(String title) => LayoutBuilder(
+    builder: (context, box) => ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        SizedBox(
+          height: box.maxHeight,
+          child: EmptyState(icon: Ti.history, title: title),
+        ),
+      ],
+    ),
+  );
 
   Widget _list(
     List<JobInfo> jobs,
@@ -501,14 +585,7 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
     return RefreshIndicator(
       onRefresh: refresh,
       child: jobs.isEmpty
-          ? ListView(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(48),
-                  child: Text(empty, textAlign: TextAlign.center),
-                ),
-              ],
-            )
+          ? _nothing(empty)
           : ListView(
               padding: const EdgeInsets.only(top: 8, bottom: 24),
               children: [for (final j in jobs) _card(j)],

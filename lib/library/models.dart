@@ -1,4 +1,5 @@
 import '../listen/portion/quote_audio.dart';
+import '../text/partial_date.dart';
 import 'kind_fields.dart';
 import 'work_rating.dart';
 
@@ -32,6 +33,8 @@ class Work {
     this.cover = '',
     this.details = const WorkDetails(),
     this.yearCirca = false,
+    this.monthDay = '',
+    this.monthDayMine = false,
   });
 
   final int id;
@@ -45,6 +48,13 @@ class Work {
   /// That the year is a guess ("c. 300 BCE"): the server's `published_circa` / `release_circa`. Only said of a year that
   /// is there.
   final bool yearCirca;
+
+  /// The month and day beside [year], "", "MM" or "MM-DD": the server's `published_md` / `release_md` (ADR-0158). Only
+  /// said of a year that is there.
+  final String monthDay;
+
+  /// The reader set or cleared [monthDay], so no lookup fills or replaces it (the server's own mark).
+  final bool monthDayMine;
   final String language;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -72,6 +82,8 @@ class Work {
     creator: creator,
     year: year,
     yearCirca: yearCirca,
+    monthDay: monthDay,
+    monthDayMine: monthDayMine,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -81,6 +93,30 @@ class Work {
     details: d,
   );
 
+  /// This work as a catalogue is to be asked about it: other words and year to search by, nothing of them saved.
+  Work askingAs({
+    required String title,
+    required String creator,
+    required String isbn,
+    required int? year,
+  }) => Work(
+    id: id,
+    kind: kind,
+    title: title,
+    creator: creator,
+    year: year,
+    yearCirca: yearCirca,
+    monthDay: monthDay,
+    monthDayMine: monthDayMine,
+    language: language,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    serverId: serverId,
+    syncedHash: syncedHash,
+    cover: cover,
+    details: details.copyWith(isbn: isbn),
+  );
+
   Work withCover(String name) => Work(
     id: id,
     kind: kind,
@@ -88,6 +124,8 @@ class Work {
     creator: creator,
     year: year,
     yearCirca: yearCirca,
+    monthDay: monthDay,
+    monthDayMine: monthDayMine,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -104,6 +142,8 @@ class Work {
     creator: creator,
     year: year,
     yearCirca: yearCirca,
+    monthDay: monthDay,
+    monthDayMine: monthDayMine,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -120,6 +160,8 @@ class Work {
     creator: creator,
     year: year,
     yearCirca: yearCirca,
+    monthDay: monthDay,
+    monthDayMine: monthDayMine,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -136,6 +178,8 @@ class Work {
     'creator': creator,
     'year': year,
     'year_circa': yearCirca,
+    'month_day': monthDay,
+    'month_day_mine': monthDayMine,
     'language': language,
     'created_at': createdAt.toUtc().toIso8601String(),
     'updated_at': updatedAt.toUtc().toIso8601String(),
@@ -182,6 +226,8 @@ class CastMember {
     this.actor = '',
     this.characterImage = '',
     this.actorImage = '',
+    this.characterImageUrl = '',
+    this.actorImageUrl = '',
   });
 
   /// The server's id for this row (0 where it is not known), which an edit or a removal names.
@@ -194,12 +240,35 @@ class CastMember {
   final String characterImage;
   final String actorImage;
 
+  /// Where a picture was found by this phone's own lookup; '' for a row the server gave. It is what tells the two
+  /// apart when the server's list comes back without the picture (ADR-0157).
+  final String characterImageUrl;
+  final String actorImageUrl;
+
+  CastMember copyWith({
+    String? characterImage,
+    String? actorImage,
+    String? characterImageUrl,
+    String? actorImageUrl,
+  }) => CastMember(
+    id: id,
+    character: character,
+    actor: actor,
+    characterImage: characterImage ?? this.characterImage,
+    actorImage: actorImage ?? this.actorImage,
+    characterImageUrl: characterImageUrl ?? this.characterImageUrl,
+    actorImageUrl: actorImageUrl ?? this.actorImageUrl,
+  );
+
   Map<String, Object?> toJson() => {
     if (id > 0) 'id': id,
     'character': character,
     'actor': actor,
     if (characterImage.isNotEmpty) 'character_image': characterImage,
     if (actorImage.isNotEmpty) 'actor_image': actorImage,
+    if (characterImageUrl.isNotEmpty)
+      'found_character_image': characterImageUrl,
+    if (actorImageUrl.isNotEmpty) 'found_actor_image': actorImageUrl,
   };
 
   static CastMember? fromJson(Object? j) {
@@ -224,6 +293,8 @@ class CastMember {
       actor: actor,
       characterImage: own,
       actorImage: img('actor_image'),
+      characterImageUrl: img('found_character_image'),
+      actorImageUrl: img('found_actor_image'),
     );
   }
 }
@@ -308,6 +379,7 @@ class WorkDetails {
     this.ratingsFromServer = false,
     this.grimmoryLimited,
     this.fetchedAt,
+    this.lookupIds = const {},
   });
 
   /// Where Grimmory holds a nearest form of this work's value (ADR-0117). Null when the server does not say; empty when
@@ -441,6 +513,10 @@ class WorkDetails {
   /// When it was last fetched (null: never).
   final DateTime? fetchedAt;
 
+  /// The catalogue entries this phone linked the work to itself (ADR-0156): 'tmdb', 'tvdb', 'igdb', 'wikidata',
+  /// 'google' or 'openlibrary' to the id there. A later fetch asks for the same record.
+  final Map<String, String> lookupIds;
+
   /// True when nothing at all is held, so the record is kept as '' (what is stored includes the ratings and the files,
   /// or a record holding only those would be thrown away).
   bool get isEmpty =>
@@ -452,7 +528,8 @@ class WorkDetails {
       audioInherited == null &&
       formats == null &&
       (grimmoryLimited ?? const []).isEmpty &&
-      providerRatings == null;
+      providerRatings == null &&
+      lookupIds.isEmpty;
 
   /// True when the record holds none of the facts a fetch of the work's page brings or the reader sets: the test for a
   /// work that still lacks its details. It leaves out the files, the inherited ratings, the series and the ISBN, which
@@ -494,6 +571,7 @@ class WorkDetails {
     Object? providerRatings = _keep,
     Object? grimmoryLimited = _keep,
     bool? ratingsFromServer,
+    Map<String, String>? lookupIds,
   }) => WorkDetails(
     description: description ?? this.description,
     genres: genres ?? this.genres,
@@ -528,6 +606,7 @@ class WorkDetails {
         : grimmoryLimited as List<GrimmoryLimit>?,
     ratingsFromServer: ratingsFromServer ?? this.ratingsFromServer,
     fetchedAt: fetchedAt ?? this.fetchedAt,
+    lookupIds: lookupIds ?? this.lookupIds,
   );
 
   static const Object _keep = Object();
@@ -554,6 +633,8 @@ class WorkDetails {
           providerRatings: providerRatings ?? kept.providerRatings,
           grimmoryLimited: grimmoryLimited ?? kept.grimmoryLimited,
           ratingsFromServer: false,
+          // the server's record names none of these, so the phone's stay
+          lookupIds: {...kept.lookupIds, ...lookupIds},
         )
       : copyWith(
           rating: kept.rating,
@@ -563,6 +644,7 @@ class WorkDetails {
           formats: formats ?? kept.formats,
           providerRatings: providerRatings ?? kept.providerRatings,
           grimmoryLimited: grimmoryLimited ?? kept.grimmoryLimited,
+          lookupIds: {...kept.lookupIds, ...lookupIds},
         );
 
   /// A record read from a server answer: [WorkDetails.fromJson], marked so the store takes its ratings as the server's
@@ -603,6 +685,7 @@ class WorkDetails {
         for (final l in grimmoryLimited!) {'field': l.field, 'why': l.why},
       ],
     'fetched_at': fetchedAt?.toUtc().toIso8601String(),
+    if (lookupIds.isNotEmpty) 'lookup_ids': lookupIds,
   };
 
   /// Reads what [toJson] wrote, or anything shaped like the server's own record (a book's or a film's), leaving
@@ -627,6 +710,11 @@ class WorkDetails {
       formats: shelf.formats,
       providerRatings: shelf.providerRatings,
       grimmoryLimited: GrimmoryLimit.readAll(j['grimmory_limited']),
+      lookupIds: {
+        if (j['lookup_ids'] is Map)
+          for (final e in (j['lookup_ids'] as Map).entries)
+            if (e.value is String) '${e.key}': e.value as String,
+      },
       status: s('status'),
       audioStatus: s('audio_status'),
       audioProgress: j['audio_progress'] is int
@@ -668,6 +756,9 @@ class WorkDraft {
     int? year,
     this.yearCirca = false,
     this.language = '',
+    this.monthDay,
+    this.monthDayMine,
+    this.byReader = false,
   }) : year = year == 0 ? null : year;
 
   final String title;
@@ -679,6 +770,33 @@ class WorkDraft {
   final int? year;
   final bool yearCirca;
   final String language;
+
+  /// The month and day of [year]. Null says nothing of them: they are kept while the year is the same year, and go with
+  /// it when it changes, as on the server.
+  final String? monthDay;
+
+  /// Whether they are the reader's own; null keeps what is known.
+  final bool? monthDayMine;
+
+  /// The reader made this change by hand, so a date it leaves different is theirs.
+  final bool byReader;
+
+  /// The month and day, and whose they are, that a work holding this draft keeps, over [was].
+  ({String monthDay, bool mine}) dated(Work? was) {
+    final y = year;
+    final sameYear = was != null && was.year == y;
+    var md = monthDay ?? (sameYear ? was.monthDay : '');
+    if (y == null || !PartialDate.isMonthDay(md, y)) md = '';
+    String date(int? year, String md) => md.isEmpty ? '' : '$year-$md';
+    return (
+      monthDay: md,
+      mine:
+          monthDayMine ??
+          ((was?.monthDayMine ?? false) ||
+              (byReader &&
+                  date(was?.year, was?.monthDay ?? '') != date(y, md))),
+    );
+  }
 }
 
 /// A quote, kept on the phone. [workId] is null for a standalone quote.

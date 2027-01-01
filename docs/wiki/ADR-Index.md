@@ -158,3 +158,41 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0125](ADR-0125-A-Share-Picture-Prints-About-1200-Letters-Of-A-Passage-And-Says-It-Continues.md): A share picture prints about 1,200 letters of a passage and says it continues
 - [ADR-0126](ADR-0126-A-Long-Unbroken-Word-Breaks-At-Its-Separators-On-Screen-Only.md): A long unbroken word breaks at its separators, on screen only
 - [ADR-0127](ADR-0127-Icons-Grow-With-The-Readers-Text-By-The-Same-Factor.md): Icons grow with the reader's text, by the same factor
+- [ADR-0128](ADR-0128-The-Add-Button-Is-A-Small-Round-One-And-A-List-With-Row-Menus-Adds-From-Its-Top-Bar.md): The add button is a small round one, and a list with row menus adds from its top bar
+- [ADR-0129](ADR-0129-A-Shelfs-Arranging-Buttons-Sit-With-The-Count-And-The-Rail-Says-What-The-List-Does.md): A shelf's arranging buttons sit with the count, and the A–Z rail says what the list does
+- [ADR-0130](ADR-0130-The-Mini-Player-Wears-The-Tab-Bars-Surface-And-The-Player-Holds-Still.md): The mini player wears the tab bar's surface, and the player holds still
+- [ADR-0131](ADR-0131-A-Works-Page-Folds-Its-Empty-Details-Counts-Once-And-Ends-With-Delete.md): A work's page folds its empty details, counts once and ends with Delete
+- [ADR-0132](ADR-0132-Dialogs-End-In-Words-One-Change-Is-Confirmed-Once-And-No-Pencil-Is-Drawn-Where-Nothing-Can-Change.md): Dialogs end in words, one change is confirmed once, and no pencil is drawn where nothing can change
+- [ADR-0133](ADR-0133-Pending-Imports-Bars-Stand-Under-The-List-And-A-Long-Sheets-Answers-Stay-At-Its-Foot.md): Pending import's bars stand under the list, and a long sheet's answers stay at its foot
+- [ADR-0134](ADR-0134-A-Download-Says-How-It-Stands-In-Words-Apart-From-What-Deletes-It-And-The-Listening-Lists-Are-Cards.md): A download says how it stands in words, apart from what deletes it, and the listening lists are cards
+- [ADR-0135](ADR-0135-A-Word-Not-Found-Says-Where-Else-To-Look-And-Its-Script-Can-Say-Its-Language.md): A word not found says where else to look, and its script can say its language
+- [ADR-0136](ADR-0136-A-Settings-Row-Is-One-Short-Line-With-The-Same-Room-Round-It-On-A-Card.md): A settings row is one short line, with the same room round it, on a card
+- [ADR-0137](ADR-0137-A-Lists-Search-Stands-In-The-Bar-Its-Tabs-Share-The-Width-By-Need-And-Deleting-For-Good-Is-In-The-Rows-Menu.md): A list's search stands in the bar, its tabs share the width by need, and deleting for good is in the row's menu
+- [ADR-0138](ADR-0138-Pairing-Offline-And-An-Old-Server-Are-Each-Said-Once-With-What-To-Do.md): Pairing, offline and an old server are each said once, with what to do
+- [ADR-0139](ADR-0139-The-Servers-Pages-Say-Their-Actions-In-Words-And-Write-Dates-And-States-For-A-Person.md): The server's pages say their actions in words, and write dates and states for a person
+- [ADR-0140](ADR-0140-A-Tour-Stop-Rings-What-Its-Words-Name-And-A-Search-That-Finds-Nothing-Keeps-Its-Words.md): A tour stop rings what its words name, and a search that finds nothing keeps its words to change
+- [ADR-0141](ADR-0141-A-Message-Stands-Above-The-Mini-Player-The-Page-Ends-Above-It-And-One-With-A-Button-Goes-In-Time.md): A message stands above the mini player, the page ends above it, and one with a button goes in time
+- [ADR-0142](ADR-0142-At-Large-Text-A-Name-Is-Said-Whole-And-A-Word-Is-Not-Broken.md): At large text a name is said whole and a word is not broken
+- [ADR-0143](ADR-0143-A-Short-Page-Shows-A-Book-Its-Controls-Are-One-Row.md): A short page shows a book: the controls over its shelf are one row
+- [ADR-0144](ADR-0144-A-List-Of-Quote-Cards-Adds-From-Its-Top.md): A list of quote cards adds from its top
+- [ADR-0145](ADR-0145-A-Connected-Servers-Page-Is-A-Card-A-Group-Apply-Has-A-Bar-And-A-Result-Reads-As-A-Choice.md): A connected server's page is a card a group, Apply has a bar of its own, and a result reads as a choice
+- [ADR-0146](ADR-0146-A-Refused-Offline-Change-Is-Listed-On-Home-And-A-Continue-Listening-Title-Is-Said-Whole.md): A change the server turns down is listed on Home, and a Continue listening title is said whole
+- [ADR-0147](ADR-0147-At-Large-Text-A-Row-Takes-A-Second-Line-And-A-Sheets-Save-Stays.md): At large text a row takes a second line, and a sheet's Save stays at its foot
+- [ADR-0148](ADR-0148-Downloads-And-Find-A-Cover-Say-Names-Whole-And-The-Apps-Log-Reads-Like-The-Servers.md): Downloads and Find a cover say names whole, and the app's log reads like the server's
+- [ADR-0149](ADR-0149-A-Phone-On-Its-Side-Puts-The-Player-Beside-The-Tabs-And-A-Row-Stacks-Rather-Than-Split-A-Word.md): A phone on its side puts the player beside the tabs, and a row stacks rather than split a word
+- [ADR-0150](ADR-0150-A-Dropped-Setting-Or-Anthology-Change-Is-Listed-On-Home-And-The-Picture-Adjusters-Answers-Stay-At-Its-Foot.md): A dropped setting or anthology change is listed on Home, and the picture adjuster's answers stay at its foot
+- [ADR-0151](ADR-0151-The-Catalogues-Titles-Are-Whole-At-Any-Text-Size-And-A-Clip-Is-Said-To-Be-In-Pending-Import-Only-Where-It-Was-Sent-There.md): The Catalogue's titles are whole at any text size, and a clip is said to be in Pending import only where it was sent there
+- [ADR-0152](ADR-0152-The-Native-Side-Is-Handed-The-Month-Names-And-The-Portions-Listen-Gives-A-Lines-End-Its-Room.md): The native side is handed the month names, and the portion's Listen gives a line's end its room
+- [ADR-0153](ADR-0153-The-Servers-Own-Sentences-Are-Said-In-The-Readers-Language-By-Matching-Their-Words.md): The server's own sentences are said in the reader's language by matching their words
+- [ADR-0154](ADR-0154-Flutters-Own-Words-Follow-The-Apps-Language-And-Their-Figures-Stay-Western.md): Flutter's own words follow the app's language, and their figures stay Western
+- [ADR-0155](ADR-0155-The-Suppliers-Keys-Are-Kept-On-The-Phone-And-An-Admins-Are-Kept-In-Step-With-The-Servers.md): The suppliers' keys are kept on the phone, and an admin's are kept in step with the server's
+- [ADR-0156](ADR-0156-The-Phone-Looks-Up-Works-And-Covers-Itself-When-No-Server-Can.md): The phone looks up works and covers itself when no server can
+- [ADR-0157](ADR-0157-The-Phone-Looks-Up-People-And-Casts-Itself-When-No-Server-Can.md): The phone looks up people and casts itself when no server can
+- [ADR-0158](ADR-0158-One-Template-Per-Kind-Of-Field-And-A-Date-Is-Taken-By-One.md): One template per kind of field, and a date is taken by one
+- [ADR-0159](ADR-0159-A-Fetch-A-Lookup-And-A-Sync-Say-What-Came-Of-Them-In-One-Set-Of-Words.md): A fetch, a lookup and a sync say what came of them, in one set of words
+- [ADR-0160](ADR-0160-Find-Dates-Is-Started-From-The-Phone-And-Its-Days-Are-Pulled-When-It-Ends.md): Find dates is started from the phone, and its days are pulled when it ends
+- [ADR-0161](ADR-0161-The-Car-Has-Two-Tabs-Downloads-And-One-List-Of-The-Library-With-A-Poster-On-Every-Book.md): The car has two tabs, Downloads and one list of the Library, with a poster on every book
+- [ADR-0162](ADR-0162-Settings-Is-Grouped-By-What-A-Reader-Comes-About-And-Searched-In-Both-Languages.md): Settings is grouped by what a reader comes about, and searched in both languages
+- [ADR-0163](ADR-0163-Wallpaper-Colours-Are-Given-Their-Surface-Roles-And-Hints-Are-Greyer.md): Wallpaper colours are given their surface roles, and hints are greyer
+- [ADR-0164](ADR-0164-The-Reader-Says-Which-Person-A-Shared-Name-Means.md): The reader says which person a shared name means
+- [ADR-0165](ADR-0165-A-Standalone-Quote-Can-Be-Attached-To-A-Work-And-The-Phone-Maps-It-As-The-Server-Does.md): A standalone quote can be attached to a work, and the phone maps it as the server does

@@ -4,8 +4,13 @@ import '../l10n/l10n.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../library/series_suggestions.dart';
+import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
 import '../tools/work_edit_service.dart';
+import '../widgets/text_prompt.dart';
+import 'library_widgets.dart'
+    show EmptyState, CheckCardActions, WorkRowCover, workYearKind;
+import '../widgets/problem_note.dart';
 
 /// How many series the phone can suggest, for the tab's badge.
 Future<int> countSeriesSuggestions(LibraryStore store) async =>
@@ -95,32 +100,14 @@ class _SeriesTabState extends State<SeriesTab> {
   }
 
   Future<void> _rename(SeriesSuggestion s) async {
-    final ctl = TextEditingController(text: _names[s.key] ?? s.name);
-    final v = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.tr('app.series.name')),
-        content: TextField(
-          controller: ctl,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-        ),
-        actions: [
-          IconButton(
-            tooltip: ctx.tr('app.reader.cancel'),
-            icon: const Icon(Ti.x, color: Colors.red),
-            onPressed: () => Navigator.pop(ctx),
-          ),
-          IconButton(
-            tooltip: ctx.tr('app.reader.save'),
-            icon: const Icon(Ti.check),
-            onPressed: () => Navigator.pop(ctx, ctl.text.trim()),
-          ),
-        ],
-      ),
+    final v = await askText(
+      context,
+      title: context.tr('app.series.name'),
+      action: context.tr('common.action.save.label'),
+      initial: _names[s.key] ?? s.name,
+      caps: TextCapitalization.words,
     );
-    ctl.dispose();
-    if (v != null && v.isNotEmpty) setState(() => _names[s.key] = v);
+    if (v != null && mounted) setState(() => _names[s.key] = v);
   }
 
   @override
@@ -128,15 +115,7 @@ class _SeriesTabState extends State<SeriesTab> {
     final list = _list;
     if (list == null) return const Center(child: CircularProgressIndicator());
     if (list.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            context.tr('app.series.none'),
-            textAlign: TextAlign.center,
-          ),
-        ),
-      );
+      return EmptyState(icon: Ti.books, title: context.tr('app.series.none'));
     }
     final theme = Theme.of(context);
     return ListView(
@@ -147,13 +126,10 @@ class _SeriesTabState extends State<SeriesTab> {
         if (_error != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              _error!,
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
+            child: ErrorLine(_error!),
           ),
         for (final s in list)
-          Card(
+          SurfaceCard(
             key: ValueKey('series-${s.key}'),
             margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Padding(
@@ -185,7 +161,20 @@ class _SeriesTabState extends State<SeriesTab> {
                               style: theme.textTheme.labelSmall,
                             ),
                           ),
-                          Expanded(child: Text(w.title)),
+                          WorkRowCover(work: w),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(w.title),
+                                Text(
+                                  workYearKind(context, w),
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
                           if (!s.already.contains(w.id))
                             IconButton(
                               key: ValueKey('series-drop-${w.id}'),
@@ -211,10 +200,8 @@ class _SeriesTabState extends State<SeriesTab> {
                       style: theme.textTheme.bodySmall,
                     ),
                   // the three answers wrap to a second line rather than run past the card at large text
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: 8,
-                    runSpacing: 4,
+                  CheckCardActions(
+                    gap: 6,
                     children: [
                       TextButton(
                         key: ValueKey('series-no-${s.key}'),

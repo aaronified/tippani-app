@@ -7,10 +7,381 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-30
+
+### Added
+
+- Attach to a work: a quote you added on its own can be moved to a book, film, show or game, from its menu, its page or its edit form (the button, or a work chosen under From). What fits goes into the matching place (a page into the location, a time into the timestamp, a character into the cast name) and everything else is added to the end of the note. A work that already has the same words is named and nothing changes. It works with no server; with one, it needs the server's newest release, and a move made offline, or after unpairing, is sent when the phone reaches that server again, with what you changed or deleted in the meantime. Until then you can still correct the work: another one chosen under From takes its place, and No work puts the quote back on its own.
+- Choose who is meant: when several people share a name and nothing in your library says which, you are asked instead of one being guessed. Empty copies of a well-known person's catalogue record do not count as other people. The questions are under People in Import and checks, showing your own work that names the person and, for each one, their years, picture, signature and works. Pick one, say None of these, paste a link to the right one, or leave it waiting. The phone asks the same way when it looks people up itself, and waits a moment and tries again when a source says it is busy, unless it asks for more than five seconds. A studio or a publisher is called a company, each list of works says whether it is books, games or what somebody is known for, and a book two sources list is counted once. Needs the server's newest release when you use a server.
+- Not this person: a person's page now offers to ask for everybody of that name again, so a wrong portrait and biography can be put right. It says what choosing will replace, and closing it without an answer changes nothing.
+
+### Changed
+
+- A shared name stays blank until you choose: while a question about it waits, or after you answer None of these, nothing is looked up for that name. A fetch that leaves names for you to choose says how many.
+- A speaker only TMDB knows: when Open Library and Wikidata have nobody of exactly that name and TMDB has one, their details are filled in, and when TMDB has several you are asked which. A name that is only close is left alone. Before, the first one its search gave was taken.
+
+## [0.30.1] - 2026-12-29
+
+### Changed
+
+- Hints are greyer: what an empty box says, such as "Page" or "Source title", no longer looks like something already typed in it.
+
 ### Fixed
 
+- Choose what a shared picture includes: each part of the quote can be switched on and off for Picture too, as it can for text.
+- A quote on a board shares its source and date: sharing offers its source title, when it was said, the occasion, place and page, and who a letter was to, in pictures and in text.
+- Photo and signature options are offered offline: sharing now uses the pictures the phone already keeps, including the small copies the person's page shows. They are also offered for a quote on a board when the person was saved only as an author or an actor.
+- Cards and sheets have their edges again with wallpaper colours: with the app's colours taken from your wallpaper, every card, box and pop-up was painted the same colour as the page behind it. Pop-up sheets also have a thin border now.
+- Boxes stay above the keyboard: the Status pop-up, the two pickers for a work or a name, and the pop-ups for a name's spellings, an anthology and a language's typeface now make room for it, so the box you are typing in stays in view.
+- Connect says it is connecting: on the Audiobookshelf and Grimmory screens, Connect, Sign in, Disconnect, Sync now and Turn off show a spinner and say what is happening while the server answers.
+
+## [0.30.0] - 2026-12-28
+
+### Added
+
+- Search in Settings: type a setting's name or what is wrong, in English or Bengali, whichever language the app is in. "Dark mode", "রং" or "wifi" each lead to the setting, and a press opens its page with the row lit. An empty search offers common problems to press, such as Not syncing and Text too small.
+- Find dates for works that only have a year: Details and duplicates has a Missing dates card at the head of its list. With a paired server on 3.25 or newer, a press asks what each work is linked to for its month and day, shows how far it is, and lists what was filled, where the years disagree, what could not be fetched, what had no date and what is linked to nothing. The new days reach the phone when it ends.
+
+### Changed
+
+- Settings is rearranged so what you came for is in reach: your server's state stands first, then Library tools, Listening and Reading and review with their most used things one press away, then Look and language, Connections, Account and alerts, Backup, updates and help, and Server admin. Look and Materials are one page. Nothing was removed; some rows have new names.
+- The Downloads tab is Listen: Browse audiobooks, Listening history and Bookmarks stand above the books saved on this phone.
+- Messages name the new places: where an error used to send you to Metadata or Keys and credentials, it says Settings, Connections, Book and film lookups.
+- Android Auto opens on your downloads: the car now has two tabs, Downloads and Library. Library is one list of every book, sorted by title; it says "Connecting…" until your server answers, shows books only when it has, says what is wrong when it cannot, and tries again when the network changes. A list longer than 250 books goes on in rows at its foot, such as "Books 251 to 500". The Continue, Recent and Libraries tabs, with their Authors, Series, Collections and Discovery folders, are gone from the car, and a search there finds books, not series. "Play my audiobook" and resuming work as before.
+
+### Fixed
+
+- Posters in Android Auto's lists: every book in Downloads and Library shows its cover. A cover the phone does not have is fetched when the car asks for it, and kept small.
+
+## [0.29.0] - 2026-12-27
+
+### Added
+
+- A work can hold its month and day: the Year of a book, film, show or game takes a whole date, such as a first publication day, and says it in words on the work's page. Day and Month start on "—". Lookups and checks fill them where the source gives them, never over what you typed or cleared. They sync with a server that has them; with an older one they stay on the phone.
+
+### Changed
+
+- One look for each control: every text box, search box, dropdown, switch, tick box, chip, question, empty page and failed page is now drawn by one part, so a change to it reaches all of them. Where two places differed, they now match: empty pages show a picture above the words, a page that could not be read has a filled Try again button, the mirrored Audiobookshelf libraries are ticked at the start of the row, and a dropdown's arrow stands at the end of its box.
+- Correcting a bookmark's words: the buttons are a tick and then a cross, as everywhere else, and the tick lights once the words differ.
+- One date field everywhere: born, died, a quote's date, a work's year, reading dates and the fill by saved dates are all typed the same way, in place. It takes figures and / - . only, day first or year first, down to whatever you know: a year, a month or a day. A date that never was says why and stays open. A work's Year no longer opens a window of its own.
+- Pick a date on wheels: the button in a date field opens Day, Month, Century, Decade and Year, so another century is one turn away. "—" on Day or Month keeps a coarser date. It goes before the common era, with CE, BCE and Circa there or in the field. Reading dates have no BCE or Circa, because the server cannot keep them.
+- Born and died take years from 3000 BCE to 3000.
+- Dates read in words: "10 November 1938" and "c. 375 BCE" in a person's lifespan, the reads of a work, quizzes, anthologies and the rest, where some showed figures like 2025-01-02.
+
+### Fixed
+
+- Fetching, looking up and syncing say what happened: what was filled ("Fetched: Born, About"), that nothing new was found, or why it could not be done, instead of "Fetched what the server could find". A sync says Synced or why not, and that your changes are kept on the phone; Sync now for Audiobookshelf and Grimmory says how it went once the server has run it. A cover that did not come from Audiobookshelf says why in words, where an error's own text was shown.
+- KOReader Shelf needs a server: with none set up the button on a work's page is gone, where pressing it told you to pair.
+- Choices follow the language: the Google Books and Amazon rows under Metadata, Sources stayed in English in the Bengali app, and some other lists of choices kept the words of the first language shown.
+- Large text on an empty page: the picture's circle grows with the picture, which used to spill out of it.
+- The activity calendar reads dates in words: a screen reader said each square's day as a number like 2026-12-25.
+- The Google images switch is named for what it does: Sources, under an admin's settings, called it "Read Google Books pages" and said it read a book's page. It reads Google's image results, when no other source finds a picture.
+- A work's shelf says nothing of a server you do not have: with none set up it asked you to pair. It now shows where you are with the work and your reads, and a work with neither has no Status button. A paired phone says a work not yet synced can be changed once it is.
+
+## [0.28.0] - 2026-12-26
+
+### Added
+
+- Looking things up works with no server: adding a book, film, show or game, fetching a work's details and finding a cover ask the suppliers from the phone, when no server is paired or the paired one cannot be reached. The screen says the phone did the looking.
+- People and casts are looked up with no server: a person's portrait, details, links and signature, and a film's, show's or game's cast with its pictures. What the phone finds goes to the server when it answers, and never over what you typed.
+- Details and duplicates works on the phone: fill the gaps and fetch missing covers with no server. Works saved twice still need one.
+- Keys and credentials: Settings, under Library, has a page for the suppliers' keys, with or without a server; an admin's are kept in step with the server's. The phone uses them when it looks something up. Films and shows need a TheTVDB or TMDB key there.
+- A new work takes its details to the server: description, genres, series, publisher, pages and ISBN are no longer left on the phone at its first sync.
+
+### Fixed
+
+- A person's page starts at the top: the tall blank band above the name, on a person's and a character's page, is gone. The name still appears up there once you scroll past it.
+- Looked up is said once: after the phone looked a person up, it said so both on the page and in a message at the bottom. The page says it.
+- A work's page tells the truth with no server: it said fields were kept on your server, and asked you to pair, with none set up. Only a paired phone says so now, for a work not yet synced.
+- A missing TheTVDB key is said in Bengali: a server now words it differently, and both the new and the old sentence are translated.
+- Flutter's own words are in Bengali: the text selection menu, the Back button's name and the date picker were in English.
+- The server's reasons are in Bengali: why a sync, a download or a check failed, and what a Grimmory sync did, were shown in English.
+- Updating the server works in Bengali: a lost answer while the server restarted was shown as a refusal.
+- Syncing asks the server far less: the app asked about each work's source file, one request a work; now it asks only about works whose file gave a quote its context.
+- A setting changed while waiting changes are being sent is kept: it could be cleared with them and never reach the server.
+- Listen gives a one-line portion the same room as the line: the portion's own button could lose its first or last sound.
+- Where this is gives a long chapter room: its lines sat against the chip's edges, and at large text the outline crossed them.
+- A bookmark pressed outside the app is dated in the app's language: from the notification or a widget, the month was in English.
+- Catalogue titles are whole: a long title or series name is no longer cut at normal text size, in the list or on the wall of covers.
+- What the web says names its sources in words: Google Books and Open Library, not google and openlibrary.
+- Colour dots are called by their names: a long press and a screen reader say your name for the colour, or its own.
+- Speaker is one word everywhere: sorting, grouping and editing quotes no longer say Who said it or Character.
+- A work's language is edited by name: the box opens on Bengali, not bn.
+- No voice for a language names it: read aloud says French, not fr.
+- A new bookmark's date reads like the others: 28 November 2026, 14:05, and its box shows all of it.
+- The dictionary says which language: its button reads English or Bengali, not EN or BN.
+- The day under the activity calendar is a date in words: 25 December 2026.
+- A deleted bookmark quote is not called pending: its bookmark says the quote is no longer in your annotations.
+- A closed keyboard leaves the page whole: after adding or editing a quote, pages could stay cut off where the keyboard had been until the app was reopened.
+- A phone on its side shows a book: with something playing, the player sits beside the tabs and a board's name shares a row with its search.
+- The anthology search can be cleared: the clear button now shows once you type.
+- The no-boards message names the right button: it says Manage boards, as the screen does.
+- The add button clears Home's search box: on a small phone at large text, and on a phone held sideways, the box ends before it.
+- Long words in names stay whole: in Details and duplicates and in People and characters, a row moves its picture above the words at large text.
+- What the web says names each source's id: TMDB id, TheTVDB id and IGDB id.
+- Grimmory's run summary groups its numbers: 1,204 books made.
+- Speech models ends above the gesture bar: its last line is no longer under it.
+- Games and studios stay in Statistics: Breakdown lists each on its own, as newer servers no longer count them among films and directors.
+- A failed book download names the right server: it asks for the same version as the greyed rows in Settings.
+- Downloads says names whole: a title and its author are no longer cut short.
+- A cover's source is whole at large text: the name under each picture in Find a cover takes a second line.
+- The app log is easier to read: each day is written once, with the time on each line. Copy and Share keep the full date.
+- The server log's error is in your language: when the server cannot give its log, Bengali says so in Bengali.
+- A change the server would not take is told: Home says which change made offline was refused and why, until you press Done.
+- Long titles in Continue listening are whole: they are no longer cut in the middle of a word.
+- A work the web could not be asked about says why: What the web says lists it under the changes, with the reason.
+- Apply no longer covers what the web says: it has its own place at the foot of the screen.
+- Which one is it? shows choices: each result is a card, with a mark where there is no cover.
+- Long account names are easy to read: on an Audiobookshelf or Grimmory page the account and server break at punctuation.
+- A connected server's page is in groups: one card each, ending above the bottom bar, and the note says it is about disconnecting.
+- Counts on a server's page are easier to read: 1,204, and Grimmory says how many are missing only once.
+- Failed and Ready look different on Speech models: red and green.
+- The add button is off the quote cards: on a board that lists quotes it is at the top, beside the next-board arrow.
+- A filter off the edge is hinted at: the row of filters on Quotes fades further into the last one in sight.
+- A quote card's occasion has two lines: at normal text size it was cut to one.
+- Names line up down the quote cards: a speaker's face is as wide as a cover and the note mark.
+- The anthology search says its whole hint on a small phone.
+- Tag styles are in your language: the choices under a tag's colour and style are no longer English in Bengali.
+- A board with quotes can add another: Add a quote is at its top, and a name too long for the bar is printed whole under it.
+- Tags offers no Sort until there is a tag: there was nothing to put in order.
+- The tag you filter by comes first: on Library and Quotes each card starts its tags with it, as the tag's own page does.
+- A pending quote's form says Speaker: it called the box Character, unlike every other quote's form.
+- Right-to-left bars are on the right: the colour bar of a pending quote and in Where this is starts where the words do.
+- Quote and work form errors stand out: they carry the same warning mark as on other screens.
+- Save is within reach on a tag's colour sheet: at large text the sheet scrolls and Save stays at its foot.
+- Pending import's selection bar reads at large text: Discard and Approve go under the count instead of squeezing it.
+- Share options keep their words whole: at large text each label stands above its choice.
+- Where this is shows the page at large text: the chapter and page stand under the top bar, whole.
+- Errors in two more places carry the warning mark: a pending quote's form and Where this is.
+- A person's page names its own button: the line under the quotes says Show 7 quotes, as the button does.
+- The lines under a person's quotes line up: they start where the rest of the page does.
+- One edited quote is spoken of as one: Accept all says "1 you edited yourself is left alone".
+- The Downloads tab's total counts book files: it now agrees with the total on the Downloads screen.
+- A failed audiobook download says why: the book's page gives the reason above Try the download again.
+- One book is "1 book": a series or a library with a single book no longer reads "1 books".
+- No connection is not a missing word: when Wiktionary cannot be reached, the dictionary sheet says so.
+- Wikipedia and Fandom tabs need a server: they no longer show with none, or with one too old for the lookup.
+- A downloaded dictionary is used at once: a word open in the dictionary sheet is looked up again.
+- From a photo ignores a second press: while a photo is read, it no longer brings back the last photo's colours.
+- Two Bengali headings are right: Preferences no longer says "reading in progress", nor Statistics "no grouping" for books.
+- The shared picture's foot is whole: the Tippani mark and the letters that hang below the line are no longer cut off.
+- A bookmark with no audio says only why: it no longer also says it is recording a clip.
+- Words corrected just before sending reach Audiobookshelf: the older words were sent as the bookmark's title.
+- An added bookmark says it is in your annotations: its screen no longer says Pending import.
+- An added bookmark drops Choose words: there is nothing left to choose.
+- A bookmark is added once: if the app stopped while adding it, it no longer offers to add the same quote again.
+- Bengali forms explain a refusal in Bengali: a board name already taken, or a work or quote that is gone, was said in English.
+- Server updates reads the publishing date out: it showed it as 2026-12-20.
+- Decades before the common era read as such: grouped by decade they were headed -370s, and the first years each side shared a heading.
+- Messages stay off the foot of four pages: the quiz, the picture adjuster, the image viewer and the full player move up for them.
+- Bookmark added shows over the player's sheet: it was drawn behind it.
+- One author is "1 author": Statistics' Breakdown no longer says "1 authors".
+- A screen reader says who a search found: a director or a studio is no longer announced as Author.
+- The app log's divider is in your language: the line between earlier runs and this one.
+- A server log refused without a reason shows its status number: it showed the app's own name for the failure.
+- Finished reads fit their sheet: where the dates, how it ended and the bin need more than one line, they take a second.
+- A setting that could not be saved is told: Home lists a setting changed offline that the server refused or that changed elsewhere.
+- A refused anthology change is told: Home names it and why, with a message, and keeps it until you press Done.
+- A long title is whole in Continue listening's menu: the sheet no longer cuts it after two lines.
+- Where this is keeps the page number: a chapter too long for the top bar stands under it, whole.
+- Accept all counts the same way in Bengali: it uses টা, as the lines beside it do.
+- A pending quote's missing words are pointed out: pressing Save brings the reason into view.
+- People and characters names its groups in the plural: Translators, Editors, Studios and Publishers.
+- The picture adjuster keeps its answers in reach: on a small phone at large text, Use this and Use as is stay at the foot.
+- A one-book series merge says "1 book": the message after merging no longer reads "1 books".
+- A bookmark's line is heard whole: playing one line could lose its first or last sound, and its words could miss a short first word such as "not". Words already written down are not made again.
+
+## [0.27.4] - 2026-12-25
+
+### Fixed
+
+- Colour circles fit their chips at large text: in the quote form they no longer stick out above and below the chip.
+- Small phones show a book: on a short screen the shelf's filters and buttons are one sliding row, and the add button clears them.
+- Large text on a small phone leaves room for the list: the header and mini player text stop growing early, and the box says Search.
+- Large text keeps names whole: titles and makers on a shelf wrap instead of ending in "…", with the words under the cover where needed.
+- Large text keeps words unbroken: the rating choice and other joined buttons no longer split a word, nor does Dictionary on a narrow phone.
+- Search boxes show their whole hint at large text: it wraps onto more lines.
+- Messages stand above the mini player: play and the jumps stay in reach, and the last row and the add button clear them.
+- A message with Undo goes by itself: after ten seconds, or with a screen reader on, only when you answer or swipe it.
+- Synced bookmarks can be added: once its words are written, a bookmark on Audiobookshelf offers Add to annotations.
+- A bookmark with no words opens: type them from Bookmarks or a work's page, even while it records or with no clip.
+- Cleared bookmark words can be made again: the phone hears the clip once more, also for bookmarks left empty before.
+- Words you type on a bookmark stay: the phone no longer writes over them when it finishes hearing the clip.
+- The shared picture keeps its own text size: your text size and bold text no longer change the preview or the file.
+- Bengali speaks Bengali in more places: roles, kinds of work, job counts, decades and months are no longer English.
+- One Bengali word for a quote: উদ্ধৃতি, with উক্তি kept for quotes on their own, on their tab and boards.
+- What the web says ticks empty fields in Bengali too: in Bengali they started unticked.
+- The tour rings what it names: each stop shows its own page, Downloads has one, and Take the tour works from Settings.
+- The tour's buttons stay put: Skip on the left, Back and Next on the right, with the stop's number beside its title.
+- Find a cover online has room: the fields stand apart, Search is a button, and "No cover found" comes with a picture.
+- A search with no match can be tried again: Find it online keeps the title and author for you to change.
+- A button that cannot be pressed looks it: "Nothing ticked" is greyed and lies flat.
+- Jobs are easier to scan: even spacing, a colour for each state, one Stop glyph, and Stop every job only on Now.
+- Server backup is in plain words: "encrypted", one date form, "Restore" throughout, and buttons of one width.
+- KOReader setup is numbered steps: each part is on its own card, and what the server has not heard says "Not yet".
+- The server log is easier to read: local times under each day, warnings in a band, and the app's search and share.
+- Folder and source actions are words: Remove, Test and Test all. Rebuild search is now on Server administration.
+- Phone backups show date and size: not the file name, and the page says what a backup keeps and what it does not.
+- What's new is tidier: a card for each version, an arrow that turns, dates in words and bullets that wrap neatly.
+- The app log is called App log: one margin, and "Clear the log" stands at the foot, away from Share.
+- Tags' search is in the bar: it stands where People and Details have theirs, and every search pill has an edge you can see in the dark.
+- Source files lead with a name: a file for a work that is not on this phone is headed by its file name, and no longer counts "0 quotes".
+- Emptying the Bin is said in words: the bar reads "Empty bin", and deleting one thing for good is in the row's menu, away from Restore.
+- Statistics read properly: nothing draws no bar, years BCE are said so, figures and months are written out, and colours carry your names.
+- Statistics use their room: the timeline stands across its card, and highlights that stand in pairs are one height.
+- Tabs show their whole name: on Source files, People and Details they share the width by need.
+- A number stays with its noun: "12 works" no longer splits across two lines, and one person is an "Author", not "Authors".
+- Details rows are centred: the cover and the web button stand in the middle, and the filters read "No author" and "No cast".
+- Finding source files is plainer: a filled folder box, "To check", "Reject all", figures with commas and even margins.
+- A screen that cannot load says why: what failed, the reason, Try again, and the server's own words behind Details.
+- Paired devices starts with this phone: "Unpair every device" is at the end and says this phone goes too.
+- An unpaired phone says so: Home and Settings offer to pair, and what only the server can show is greyed.
+- A phone the server unpaired is told plainly: the Server card says so and has Pair this phone on it.
+- An old server is told one version: every greyed row names the same release to update to, and is easier to read.
+- Offline is easier to see: "Offline. Showing what is saved on this phone.", with Try again, on popups too.
+- Pairing is clearer: Pair waits for a code, the field shows what a code looks like, and no character count.
+
+## [0.27.3] - 2026-12-24
+
+### Fixed
+
+- Settings has a title bar: the hub wears the bar the other pages have, so its cards no longer run under the status bar.
+- Settings rows are even: every row on a settings card has the same room above and below, whether it runs to one line or three.
+- Settings rows are short: each has one brief line, a waiting count is shown once, and "Admins only" is no longer repeated.
+- The server address fits: the box is just "Port", a long host wraps instead of being cut off, and "Advanced" shows it opens.
+- Read aloud speaks the player's language: speed reads 1x, a voice list that failed has Try again, and a greyed Try this voice says why.
+- App colours are cards: each choice shows whether it is the one in use, and "Material You" is now "Your wallpaper".
+- Materials are easier to read: larger previews with edges, the dials explained above them, and their values kept off the card's edge.
+- Server administration is one list, not six separate cards.
+- About and updates rows match: each has a line under it and a chevron, and the licence notes are on the licences page.
+- The widget key row fits small phones: at large text its words are no longer squeezed to one word a line.
+- Speech check shows its cards in the dark: they are raised as settings cards are, and a route with no model to try has no Test button.
+- The bookmark tuner fits small phones: with little height, large text or the keyboard up, the whole page scrolls, so no words are squeezed out.
+- Chosen sentences are one panel: in the bookmark tuner they no longer notch into each other, and the list fades where it goes on.
+- A bookmark with no words says so: it offers "Type them yourself", and Add to annotations waits until there are words.
+- The "Filed under" card is always full width: it no longer shrinks when the portion stays in one chapter.
+- Editing in place looks right: a detail being changed has one line under it, not a box, and its words stay at the end of their row.
+- Forms name the language: "Bengali" where the work and quote forms showed "bn", and a name you pick or type is kept as its code.
+- Save waits for something to save: on the quote form it stays off until a new quote has words, and until a changed one differs.
+- The kind of a work is one switch: on small phones and with large text it closes up, or scrolls, instead of breaking into loose chips.
+- Colours have a heading: the chips on the quote form are labelled "Colour".
+- Long colour names are whole: in the quote form's chips their second line is no longer cut off on a small phone.
+- The date says what to type: a standalone quote's date shows the shape it takes, then reads it back, as "November 1913".
+- Long text shows there is more: the words, translation and note boxes fade where they scroll.
+- Speaking a quote is clearer: the box is "The words", the correction hint and "Use this text" come once there are words, and an error looks like other errors.
+- Dialogs end the same way: Year and Series name have Cancel and Save like the rest, a lone OK is a button, and every dialog is one width with a title larger than its words.
+- One change is confirmed once: the author is typed in its own row, and the Year dialog's Save stores the year.
+- No pencil where nothing can change: details kept on your server are shown without one, the card says why once, and the status sheet says why instead of showing greyed choices.
+- Password boxes have room and an eye: the fields no longer touch, and each password or key can be shown.
+- A colour name that is too long says so: the dialog reads "At most 15 letters" with Save off, shows the colour you are naming, and suggests its built-in name.
+- The update dialog has a title: "There is no update to install." now sits under "Updates" like any other dialog.
+- Character chips stand apart: on a work with several characters the rows of chips no longer run into each other.
+- People and characters fold empty details: where several are empty they stand behind "Show empty fields", as on a work's page.
+- The author's pencil stays put: on a quote by many authors it stands beside their chips instead of on a line of its own.
+- A new character needs a name: Add stays off until there is one, and the form says so.
+- Every password and key has an eye: the Pushover token and the Audiobookshelf and Grimmory passwords can be shown, as in dialogs.
+- Shelf says to sync: on a paired phone, a book that is not on the server yet asks you to sync instead of to pair.
+- An empty field being edited is bare: it no longer shows "not said" where you are about to type.
+- An empty board has an Add a quote button: the quote is filed on that board, and Sort, Group and "0 quotes" are left off.
+- Menus open under what you pressed: the bar and its buttons stay in sight, and the chosen line has a rounded tint.
+- Colours are round swatches: a chosen one gets a ring and a tick and keeps its own colour.
+- A board's Group button has the shelves' grouping picture: it no longer looks like a second menu button.
+- An anthology without a poster no longer says its title twice: the tall block is gone, and a title too long for the bar is printed in full under it.
+- A tag's page says what it is: the heading reads like "#Love · 1 quote", and that tag stands first on each quote.
+- Tags show their style as a small mark: the words "sticker", "banner" and the rest are gone from the rows.
+- Reading controls are part of the bar: the text size and the switches float with the title, and the quotes pass under them instead of being cut off at a flat edge.
+- A long quote folds: it shows its first lines with "Show more", so Copy, Share and Read aloud stay in reach.
+- "Speaker" is one name: the quote sheet and the quote form no longer also say "Character" or "Who said it", and an empty one reads "not said".
+- The quote sheet is tidier: Author stands as far above its name as Speaker does, and the note is headed once.
+- A quote's work shows its picture: the From row no longer draws a book for a film.
+- Right-to-left quotes turn their colour bar: it stands on the side the words start, on the sheet, on cards and in anthologies.
+- "Where this is" says what each line is: "Book" or "Film" and "Author" or "Director" label the title and name.
+- Line height and length are sliders: they read in words such as Tight and Narrow, and the sample stays in view while you choose.
+- Share looks like the rest of the app: its chips are the usual pills, and Share, Copy and Save float in a bar like the tabs.
+- Quote colour is a switch: it shows whether it is on and says what it adds to the picture.
+- Share's title has room: its second line no longer sits on the edge of the bar.
+- A quote with no lines around it says what to do: which file to attach, with a button to Source files.
+- A name is said once: on a person's or character's page the header fills in only after the large name has scrolled away.
+- A name not in your library says so first: the button under it reads "Search your quotes for this name" instead of promising quotes.
+- Page buttons are even: "Choose a portrait" and the rest have their words in the middle and in the accent colour.
+- Reframe needs a picture: it is offered only where there is a portrait the phone can draw.
+- Work titles keep their words whole: a tile widens for a long word, and the block on "All works" is no longer off to one side.
+- Roles are capitalised: "Author · Actor", and beside About it reads "applies to every work".
+- A screen's name stays whole at large text: "People and characters" takes two lines beside the add button on a small phone.
+- Works with one name can be told apart: Duplicates and Series rows show each work's cover, year and kind.
+- The answers on Import and checks cards line up: a gap under the words, one row with the way out first, and Duplicates and Series on the same card as the other tabs. "Merge into the chosen one" is now "Merge", under a line saying to choose the one to keep.
+- One quote is "1 quote": Duplicates, Move to another work and the wrong-file warning no longer say "1 quotes".
+- A film's wrong file is not called a book's: the warning names the film or show.
+- Stray marks counts agree: a line says how many of the waiting marks are shown, and a mark with no automatic fix says so.
+- Bookmarks are cards: the title, its mark and a menu share a line, Delete is in the menu, and "Choose words" is a button.
+- Editing an imported quote is in plain words: it is titled "Edit imported quote", and Cancel and Save stay at the foot of the screen.
+- Tall sheets stop below the status bar: their titles and handles are no longer under the clock.
+- Pending import keeps its button off the quotes: "Approve all" is in a bar under the list, and the tick boxes and words are in one column.
+- Waiting for Wi-Fi is no longer an error: it reads as a wait, with a cross to stop it and a link to the setting it names.
+- A failed download offers what to do: "Try again", and on a full phone "Listening settings", which opens at the storage limit.
+- Downloaded is said, delete is a button: on an audiobook's page how the download stands is plain text, with "Delete download" or "Stop the download" apart from it in red.
+- An audiobook's page names the book: the title fades into the top bar once the big one has scrolled away.
+- The browser's tabs are in the top bar: Continue, All books and Series sit under the library's name, as on Import and checks.
+- Listening lists are cards: Downloads, Listening history and the browser share one row, both Downloads screens are headed "Downloads", and history writes "14 November 2023".
+- Settings headings are spaced capitals: they look like Home's, and "Seek bar" shows what is chosen first, with the note about the other choice under it.
+- Straighten and crop keeps clear of the screen's edges: a corner of the frame is no longer where a swipe goes back.
+- The turn slider fills from the middle: at 0° nothing is filled, and a turn fills towards its side.
+- Scan a page says what will happen: a line of help stands over the language, and both buttons are the width of the screen.
+- A word not found says where else to look: it names the language searched and offers your other dictionaries, Wikipedia on a paired phone, and Dictionaries.
+- A looked-up word is written once: large at the top and not again over its meaning, and a long one has the full width.
+- A Bengali word is looked up as Bengali: from a quote with no language, a word in its own script is no longer taken for English.
+- Saved words are headed by language: "English · 5" instead of "EN · 5", and words in another script are listed apart.
+
+## [0.27.2] - 2026-12-23
+
+### Fixed
+
+- A work's page is a sheet like the others: it has the same rounded corners and handle, no hard line under its header, and a very long title scrolls in its place instead of pushing the page off the screen.
+- Empty details are folded away: where several of a work's details are empty they stand behind "Show empty fields".
+- Delete this work is last: it is at the end of the page, after the quotes, instead of between you and them.
+- Quotes are counted once: the number is on "Read 37 quotes"; the tile and the list's heading no longer repeat it.
+- A favourite is a heart everywhere: quotes wear the heart that works and the web wear, and the star is for ratings.
+- Long details read one way: a long list of genres, or a long chapter and page, goes under its label as a long title does.
+- Sort and group say what they are: "Sort: Position" and "Group: Chapter", two chips of one height that move to two lines when the text is large.
+- A page number says it is one: a bare "999" under a book's quote reads "p. 999".
+- The status chip is easier to read and press: it is as tall as the chips beside it with stronger words, and a status the app does not know is written as words.
+- An empty library welcomes you: Home shows how to start, with Add a quote and Import a file, in place of zero counts and an empty quiz.
+- Home's headings match: Continue listening is headed and spaced like On this day and Favourites.
+- One banner for waiting imports: Import and checks shows the same card as Home, and the number on its tab is written 1,234, as in the card.
+- Cards without tags stay quiet: a quote with no tags no longer says "No tags".
+- Empty boards match: every one says "Add one with the button below.", and Anthologies no longer sits lower than Library and Catalogue.
+- Sharing a quote counts as seeing it: a quote you share, copy or save from the Share screen is now noted on your server, as it is on the web, so "Wait longer for quotes you see" applies to it; with no server it is noted when the server answers again.
+- Statistics reads well at large text and in Bengali: what stands beside a section's heading moves under it instead of squeezing the heading to a letter a line, Memory and Highlights tiles share the card two to a row and widen for a long word, the timeline bars no longer run off the bottom, and colour names, counts and years are never broken in two.
+- Confirm each answer now works: with the switch off, which is how every account starts, tapping an answer in the quiz answers it, with no Submit to press; turn it on in Settings, Daily review, to choose first and then press Submit. Fill in the blank and flip cards work as before.
+- Quiz answers are cards in dark themes too: every answer not yet marked has an edge of its own.
+- Quiz answers come first: a long quote takes only the room the answers leave, so four short answers are on the screen at once, and where they cannot all fit the page fades at the edge to say there is more.
+- Settings cards have one margin: rows, sliders, fields and buttons start on the same line in Daily review, Text and quotes, Account, Read aloud and Materials.
+- Daily review says it plainly: shorter descriptions, "A new quote counts as" New to you or Already known, "Wait longer for quotes you see" reads Off when it does nothing, and Statistics says the average time between reviews.
+- Era bars can be read: in Filters every era name is one size and never cut, the bars stand on one line, and where they do not fit the row scrolls sideways; the button that says how many to show grows with large text.
+- More books, fewer rows: a shelf's sort, group, stack and covers buttons sit on the line with the count, each ready-made filter is one line as tall as the filter buttons under it, and they all start on the same edge as the books.
+- Every letter is on the A–Z strip: where a short screen cannot print them all, dots stand for the rest and a finger still reaches them; the strip climbs as the page scrolls; # is at the top for numbers and at the bottom for other scripts; and a title is listed by its first letter, not by a quote mark or a bracket in front of it.
+- A search that finds nothing says where it looked: it names your words and the shelf searched, and offers the quotes that match, the other shelf, or clearing the search.
+- Cards count quotes as you would say it: "1 quote" and "12 quotes", not "Quotes 1".
+- Chips wrap evenly: rows of chips are now as far apart as the chips in a row.
+- Filter counts stay in their circles: at large text the number on Filters and File type no longer drops out below its disc.
 - Checks says location like the web app: the button on a book's proposed place reads Use this location.
 - Long top tags break where you would split them: on Statistics a long one-word tag now breaks at / . - _ @ and #.
+- The mini player holds its buttons at large text: the jump and play buttons grow with their glyphs and never overlap, and move to a line of their own where the title would be squeezed.
+- Share stays one word: the Share button on the share screen is never broken in two; Copy and Save show their glyphs alone, or move under it, when the words do not fit.
+- A bookmark's times stay whole: while tuning a bookmark a time never wraps, and Starts and Ends are drawn alike, one under the other on a narrow screen with large text.
+- Stars and badges keep their place at large text: a work's rating stars no longer overlap, and the tick on a tile's corner stays inside its badge; tapping the quotes tile says what the tick means.
+- Home reads well at large text: Continue listening tiles widen so a title breaks between words, and the Pending import card gives its words the whole width with Review under them.
+- The tick beside a cross stays round: on Frame a picture and on details edited in place it no longer stretches into a pill at large text.
+- The add button is small and round: it shows its plus alone and sits at the edge of the page, so it no longer covers Home's words or Review on the waiting imports, with or without the mini player.
+- Add is in the top bar on lists: Users, Library folders, Tags, Manage boards and Characters add from the top, and nothing floats over the rows' menus.
+- Messages have a soft shadow all round: the grey edge under the message at the foot of the screen is gone.
+- The player holds still when something goes wrong: the cover and title no longer touch, the error is written whole with Try again, and only a small phone at large text gives up cover to make room for it.
+- The player works lying down at large text: nothing is drawn smaller than your text size, and what does not fit scrolls.
+- The mini player looks like the app: it wears the tab bar's surface and type, and a list fades out above it instead of being cut off.
+- Swipe the mini player away to close it: it has no close button, a paused book goes with a sideways swipe, and a book that is playing only shakes its head.
+- The player lines up: the chapter and how the book is playing are in the middle, the times sit clear of the slider, the lower buttons stand under the ones above, the end reads 0:00, and at very large text nothing overlaps.
+- The sleep timer wears the app's colours: under the moon it says how much is left, or End of chapter.
+- Player settings have a title and plain names: Show whole-book progress, Show chapter progress and Show times at the playing speed; every player sheet's title starts at the same edge.
 
 ## [0.27.1] - 2026-12-21
 

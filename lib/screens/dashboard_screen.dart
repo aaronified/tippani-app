@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../detail/detail_frame.dart' show showDetailSheet;
 
 import '../anthologies/anthologies.dart';
+import '../api/offline_writes.dart';
 import '../app_controller.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../imports/import_service.dart';
@@ -23,11 +24,17 @@ import 'quote_menu.dart';
 import 'library_widgets.dart' show QuoteTile;
 import 'quiz_screen.dart';
 import 'quote_screen.dart';
+import 'refused_changes.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/floating_button.dart';
+import '../widgets/large_text.dart';
 import '../widgets/page_foot.dart';
+import '../widgets/section_heading.dart';
+import 'pair_screen.dart';
+import '../widgets/app_chip.dart';
 
 /// The words at the top of Home for [now]: a greeting for the time of day (with [name] when the phone knows who it is
 /// paired as), and one line about keeping quotes for the day.
@@ -89,7 +96,9 @@ class DashboardScreen extends StatefulWidget {
     this.onOpenCatalogue,
     this.imports,
     this.onOpenImports,
+    this.onAdd,
     this.listen,
+    this.writes,
     this.clock,
     this.random,
   });
@@ -112,8 +121,14 @@ class DashboardScreen extends StatefulWidget {
   final ImportService? imports;
   final VoidCallback? onOpenImports;
 
+  /// What the Add button does, for the first steps an empty library is offered; null leaves that button out.
+  final VoidCallback? onAdd;
+
   /// The listening player and Audiobookshelf sign-in, for the Continue listening row; null leaves the row out.
   final ListenKit? listen;
+
+  /// The changes made offline, for the note of any the server would not take; null leaves the note out.
+  final OfflineWrites? writes;
 
   /// The time and the dice, so a test can fix them.
   final DateTime Function()? clock;
@@ -154,6 +169,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     super.initState();
     widget.quiz.addListener(_rebuild);
     widget.controller.addListener(_pairingChanged);
+    // a sync brings the server's library in: while it runs, the phone's is not yet known to be empty
+    widget.auto?.addListener(_rebuild);
     _loadLibrary();
     _loadScores();
     _loadImports();
@@ -202,6 +219,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   void dispose() {
     widget.quiz.removeListener(_rebuild);
     widget.controller.removeListener(_pairingChanged);
+    widget.auto?.removeListener(_rebuild);
     _searchBox.dispose();
     super.dispose();
   }
@@ -354,11 +372,23 @@ class _DashboardScreenState extends State<DashboardScreen>
     ),
   );
 
+  /// A library with nothing in it: no work and no quote on the phone, none the server has a quiz for, and no sync
+  /// still bringing one in.
+  bool get _empty =>
+      _loaded &&
+      _total == 0 &&
+      _kinds.values.every((n) => n.works == 0) &&
+      (_scores?.states.total ?? 0) == 0 &&
+      (_scores?.remaining ?? 0) == 0 &&
+      !(widget.auto?.syncing ?? false);
+
   @override
   Widget build(BuildContext context) {
+    final short = isShortAtLargeText(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final now = _now;
+    final empty = _empty;
     final today = _today;
     final shownFavourites = _allFavourites
         ? _favourites
@@ -406,17 +436,33 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            // On a short phone at large text, and on one held sideways, the add button can stand at the box's height,
+            // so the box ends before it. At large text it asks in one word, as the boards' does there (ADR-0149).
+            padding: EdgeInsetsDirectional.fromSTEB(
+              16,
+              0,
+              short || isSideways(context)
+                  ? math.max(48, FloatingButton.sideOf(context)) + 8
+                  : 16,
+              8,
+            ),
             child: TokenSearchField(
               controller: _searchBox,
               hintText: context.tr(
-                'app.search.search_words_names_tags_and_titles',
+                short
+                    ? 'search.box.aria'
+                    : 'app.search.search_words_names_tags_and_titles',
               ),
               sources: () => _sources,
               onSubmitted: (text) => widget.onSearch?.call(text),
             ),
           ),
-          _tiles(context),
+          if (widget.writes != null)
+            RefusedChangesCard(writes: widget.writes!, works: _byId.values),
+          if (widget.controller.serverUrl != null && !widget.controller.paired)
+            _notPaired(context),
+          // nothing to count, quiz or shuffle yet: how to start stands where they would
+          if (empty) _firstSteps(context) else _tiles(context),
           if (widget.listen != null) ContinueListeningRow(kit: widget.listen!),
           if (_pendingImports > 0 && widget.onOpenImports != null)
             ImportsWaitingCard(
@@ -424,23 +470,21 @@ class _DashboardScreenState extends State<DashboardScreen>
               onReview: () => widget.onOpenImports?.call(),
             ),
           if (widget.quiz.waiting > 0) _waitingBanner(context),
-          _quizCard(context),
+          if (!empty) _quizCard(context),
           if (_scores != null && _scores!.states.total > 0)
             _states(context, _scores!),
-          _shuffleSection(context),
+          if (!empty) _shuffleSection(context),
           if (today.isNotEmpty) ...[
-            _heading(
-              context,
+            SectionHeading(
               context.tr('app.dashboard.on_this_day'),
-              countText(_todayCount),
+              count: countText(_todayCount),
             ),
             for (final q in today.take(_todayShown)) _quoteTile(q),
           ],
           if (_favourites.isNotEmpty) ...[
-            _heading(
-              context,
+            SectionHeading(
               context.tr('stats.overview.favourites.label'),
-              '★ $_favouriteCount',
+              count: '★ ${countText(_favouriteCount)}',
             ),
             for (final q in shownFavourites) _quoteTile(q),
             if (_favouriteCount > _favouritesShown)
@@ -465,44 +509,88 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
               ),
           ],
-          if (_loaded && _total == 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(32, 32, 32, 0),
-              child: Text(
-                context.tr('app.dashboard.nothing_saved_yet_add_a_quote'),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
         ],
       ),
     );
   }
 
-  Widget _heading(BuildContext context, String title, String trailing) {
+  /// A phone that has a server and is not paired with it: everything here is the phone's own, and nothing syncs.
+  Widget _notPaired(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+    child: SurfaceCard(
+      child: ListTile(
+        leading: Icon(Ti.unlink, color: Theme.of(context).colorScheme.error),
+        title: Text(
+          context.tr(
+            widget.controller.revoked
+                ? 'app.settings.this_phone_was_unpaired_from_the'
+                : 'app.dashboard.not_paired',
+          ),
+        ),
+        subtitle: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              alignment: AlignmentDirectional.centerStart,
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PairScreen(controller: widget.controller),
+              ),
+            ),
+            child: Text(context.tr('app.home.pair_this_phone')),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// What an empty library is offered: how to put the first words in it.
+  Widget _firstSteps(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
-      child: Row(
-        children: [
-          Text(
-            title.toUpperCase(),
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-            ),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: SurfaceCard(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                context.tr('app.dashboard.start_your_library'),
+                style: theme.textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                context.tr('app.dashboard.add_a_quote_or_import_a_file'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 14),
+              // side by side, or one under the other where the two do not fit (large text, a narrow phone)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (widget.onAdd != null)
+                    FilledButton.icon(
+                      onPressed: widget.onAdd,
+                      icon: const Icon(Ti.plus),
+                      label: Text(context.tr('app.add.title')),
+                    ),
+                  if (widget.onOpenImports != null)
+                    OutlinedButton.icon(
+                      onPressed: widget.onOpenImports,
+                      icon: const Icon(Ti.fileImport),
+                      label: Text(context.tr('app.add.file')),
+                    ),
+                ],
+              ),
+            ],
           ),
-          const Spacer(),
-          Text(
-            trailing,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -755,8 +843,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           icon: Ti.bolt,
           title: context.tr('app.dashboard.daily_quiz'),
           trailing: s != null && s.streak > 0
-              ? Chip(
-                  visualDensity: VisualDensity.compact,
+              ? AppChip(
+                  compact: true,
                   avatar: const Icon(Ti.flame, size: IconSizes.inline),
                   label: Text(
                     context.tr('app.dashboard.streak_day_streak', {
@@ -793,16 +881,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           children: [
             Icon(icon, color: scheme.primary, size: IconSizes.dense),
             const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                title,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
-                ),
-              ),
-            ),
+            Flexible(child: Text(title, style: headingStyle(context))),
           ],
         ),
         ?trailing,
@@ -912,11 +991,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             children: [
               Text(
                 context.tr('app.dashboard.where_you_stand'),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
-                ),
+                style: headingStyle(context),
               ),
               const SizedBox(height: 12),
               ClipRRect(

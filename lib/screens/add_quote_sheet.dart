@@ -18,6 +18,7 @@ Future<void> showAddQuoteSheet(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (context) {
       Widget tile(AddKind k, IconData icon, String title, String note) =>
           ListTile(

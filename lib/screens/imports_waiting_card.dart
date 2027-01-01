@@ -5,15 +5,19 @@ import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
 
-/// The card that says imported quotes wait for approval, with the button that opens them. ONE card for Home and for a
-/// work's page, so the two say it the same way.
+/// The card that says imported quotes wait for approval, with the button that opens them. ONE card for Home, Import
+/// and checks, and a work's page, so they all say it the same way.
 class ImportsWaitingCard extends StatelessWidget {
   const ImportsWaitingCard({
     super.key,
     required this.count,
     required this.onReview,
     this.forWork = false,
+    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 0),
   });
+
+  /// The room around the card; a page that has its own margins passes none.
+  final EdgeInsetsGeometry padding;
 
   final int count;
 
@@ -25,24 +29,60 @@ class ImportsWaitingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: padding,
       child: SurfaceCard(
         color: scheme.secondaryContainer,
-        child: ListTile(
-          leading: Icon(Ti.archive, color: scheme.onSecondaryContainer),
-          title: Text(
-            trn(
-              forWork
-                  ? 'app.work.imports_waiting'
-                  : 'app.dashboard.imports_waiting',
-              count,
-            ),
-            style: TextStyle(color: scheme.onSecondaryContainer),
-          ),
-          trailing: TextButton(
-            onPressed: onReview,
-            child: Text(context.tr('app.dashboard.review')),
-          ),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final review = TextButton(
+              onPressed: onReview,
+              child: Text(context.tr('app.dashboard.review')),
+            );
+            final words = Text(
+              trn(
+                forWork
+                    ? 'app.work.imports_waiting'
+                    : 'app.dashboard.imports_waiting',
+                count,
+              ),
+              style: TextStyle(color: scheme.onSecondaryContainer),
+            );
+            // Review sits beside the words only while they keep room to be read: large text squeezed them into a
+            // narrow column, so there it goes under them and the glyph stays by their first line
+            final scaler = MediaQuery.textScalerOf(context);
+            final label = TextPainter(
+              text: TextSpan(
+                text: context.tr('app.dashboard.review'),
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              textDirection: Directionality.of(context),
+              textScaler: scaler,
+              maxLines: 1,
+            )..layout();
+            // the tile's padding and gaps, the glyph, and the button's own padding
+            final room =
+                box.maxWidth - 72 - scaler.scale(24) - label.width - 24;
+            label.dispose();
+            final below = room < scaler.scale(150);
+            return ListTile(
+              titleAlignment: below ? ListTileTitleAlignment.top : null,
+              leading: Icon(Ti.archive, color: scheme.onSecondaryContainer),
+              title: below
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        words,
+                        // at the words' start: the page's add button floats at the end
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: review,
+                        ),
+                      ],
+                    )
+                  : words,
+              trailing: below ? null : review,
+            );
+          },
         ),
       ),
     );

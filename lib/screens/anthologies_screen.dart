@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../text/human_date.dart';
 import '../widgets/floating_button.dart';
-
-import '../theme/danger.dart';
 
 import '../anthologies/anthologies.dart';
 import '../anthologies/offline_anthologies.dart';
@@ -25,6 +24,9 @@ import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
 import '../text/text_direction.dart';
 import '../widgets/token_search.dart' show parseSearch;
+import '../widgets/app_field.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/problem_note.dart';
 
 /// Asks for a title and an introduction. Null if the reader backs out.
 Future<({String title, String intro})?> askAnthologyText(
@@ -40,27 +42,21 @@ Future<({String title, String intro})?> askAnthologyText(
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
         title: Text(heading),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+        content: DialogFields(
           children: [
-            TextField(
+            AppTextField(
               textCapitalization: TextCapitalization.words,
               controller: t,
               autofocus: true,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.title.label'),
-              ),
+              label: context.tr('common.field.title.label'),
             ),
-            const SizedBox(height: 12),
-            TextField(
+            AppTextField(
               textCapitalization: TextCapitalization.sentences,
               controller: i,
               minLines: 2,
               maxLines: 5,
-              decoration: InputDecoration(
-                labelText: context.tr('anthologies.form.intro.label'),
-              ),
+              label: context.tr('anthologies.form.intro.label'),
             ),
           ],
         ),
@@ -259,11 +255,12 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
       appBar: widget.embedded
           ? null
           : ShellAppBar(title: Text(context.tr('nav.tab.anthologies.label'))),
+      floatingActionButtonLocation: FloatingButton.location,
       floatingActionButton: FloatingButton(
         heroTag: 'add-anthology',
         onPressed: _create,
         icon: const Icon(Ti.plus),
-        label: Text(context.tr('anthologies.list.new.label')),
+        tooltip: context.tr('anthologies.list.new.label'),
       ),
       body: UnderTheBar(builder: (context) => _list(context, all)),
     );
@@ -279,7 +276,13 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
       child: Column(
         children: [
           _WaitingNote(widget.service),
-          Expanded(child: _state(context, all)),
+          // the room for the bar is left above: the state must not leave it a second time, or it sits lower than
+          // every other board's
+          Expanded(
+            child: PageHead.taken(
+              child: Builder(builder: (_) => _state(context, all)),
+            ),
+          ),
         ],
       ),
     );
@@ -288,21 +291,10 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
   /// Why there is no list: what went wrong, that it is still coming, that there are none, or that none is named so.
   Widget _state(BuildContext context, List<Anthology>? all) {
     return _problem != null
-        ? Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_problem!, textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: _load,
-                    child: Text(context.tr('common.source.retry')),
-                  ),
-                ],
-              ),
-            ),
+        ? ProblemState(
+            cause: _problem!,
+            onRetry: _load,
+            retryLabel: context.tr('common.source.retry'),
           )
         : all == null
         ? const Center(child: CircularProgressIndicator())
@@ -310,13 +302,22 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
         ? EmptyState(
             icon: Ti.books,
             title: context.tr('app.anthologies.no_anthologies_yet'),
-            hint: context.tr('app.anthologies.press_new_anthology_to_start'),
+            hint: context.tr('app.library.add_one_with_the_button_below'),
             foot: PageFoot.of(context, withButton: true),
           )
         : EmptyState(
             icon: Ti.searchOff,
-            title: context.tr('app.search.nothing_matches'),
-            hint: context.tr('app.library.try_fewer_words'),
+            title: context.tr('app.library.nothing_matches_q', {
+              'q': widget.query?.text.trim() ?? '',
+            }),
+            hint: context.tr('app.library.searched_anthologies'),
+            actions: [
+              OutlinedButton(
+                key: const ValueKey('search-clear'),
+                onPressed: widget.query?.clear,
+                child: Text(context.tr('app.library.clear_the_search')),
+              ),
+            ],
             foot: PageFoot.of(context, withButton: true),
           );
   }
@@ -463,6 +464,9 @@ enum _Menu {
 }
 
 class _AnthologyScreenState extends State<AnthologyScreen> {
+  /// Whether the bar had to cut the anthology's name short.
+  bool _nameCut = false;
+
   AnthologyDetail? _detail;
   String? _problem;
 
@@ -535,29 +539,15 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
   }
 
   Future<void> _delete() async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          context.tr('quotes.board.delete.confirm.title', {
-            'name': anthologyName(context, _detail!.anthology.title),
-          }),
-        ),
-        content: Text(
-          context.tr('app.anthologies.the_anthology_is_removed_from_the'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.anthologies.keep_it')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('quotes.board.delete.confirm.title', {
+        'name': anthologyName(context, _detail!.anthology.title),
+      }),
+      body: context.tr('app.anthologies.the_anthology_is_removed_from_the'),
+      yes: context.tr('common.action.delete.label'),
+      no: context.tr('app.anthologies.keep_it'),
+      danger: true,
     );
     if (sure != true) return;
     try {
@@ -841,10 +831,14 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
     String line(String part, Map<String, String> values) => [
       for (final sw in anthologySwitches.where((x) => x.part == part))
         if (eff(sw.name) && (values[sw.name] ?? '').trim().isNotEmpty)
-          '${sw.label}: ${values[sw.name]!.trim()}',
+          '${sw.label}: ${_partShown(sw.name, values[sw.name]!.trim())}',
     ].join(' · ');
     final workLine = line('work', e.work);
     final personLine = line('person', e.person);
+    // the card's bar stands on the side its words start at, and the menu on the side they end at
+    final rtl =
+        textDirectionOf(e.quote, language: e.language) == TextDirection.rtl;
+    final bar = BorderSide(color: quoteColour(e.color), width: 6);
     Widget quiet(String text, {bool italic = false}) => Padding(
       padding: const EdgeInsets.only(top: 6),
       child: LibraryText(
@@ -887,11 +881,15 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
                 ? null
                 : BoxDecoration(
                     border: Border(
-                      left: BorderSide(color: quoteColour(e.color), width: 6),
+                      left: rtl ? BorderSide.none : bar,
+                      right: rtl ? bar : BorderSide.none,
                     ),
                   ),
-            padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+            padding: rtl
+                ? const EdgeInsets.fromLTRB(4, 12, 12, 12)
+                : const EdgeInsets.fromLTRB(12, 12, 4, 12),
             child: Row(
+              textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
@@ -930,7 +928,10 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
                       if (eff('date') && e.date.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
-                          child: Text(e.date, style: theme.textTheme.bodySmall),
+                          child: Text(
+                            humanPartialDate(e.date),
+                            style: theme.textTheme.bodySmall,
+                          ),
                         ),
                       if (eff('translation') && e.translation.trim().isNotEmpty)
                         quiet(e.translation.trim(), italic: true),
@@ -957,16 +958,32 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
   Widget _front(BuildContext context, AnthologyDetail d) {
     final theme = Theme.of(context);
     final a = d.anthology;
+    // the pictures' corners are the passage cards'
+    final card = theme.cardTheme.shape;
+    final corners = card is RoundedRectangleBorder
+        ? card.borderRadius
+        : BorderRadius.circular(20);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: AnthologyPoster(name: a.posterPath, title: a.title),
+        // The bar names the anthology, so there is no block to say it again: only a picture the reader gave, or, for
+        // a name the bar cuts short, the name in full.
+        if (a.posterPath.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: ClipRRect(
+              borderRadius: corners,
+              child: AnthologyPoster(name: a.posterPath, title: a.title),
+            ),
+          )
+        else if (_nameCut)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Text(
+              anthologyName(context, a.title),
+              style: theme.textTheme.titleLarge,
+            ),
           ),
-        ),
         if (a.description.trim().isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -977,7 +994,7 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Center(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: corners,
                 child: AnthologyCover(
                   name: a.coverPath,
                   width: 180,
@@ -1038,6 +1055,9 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
               ? context.tr('common.field.anthology.label')
               : anthologyName(context, d.anthology.title),
         ),
+        onTitleCut: (cut) {
+          if (mounted && cut != _nameCut) setState(() => _nameCut = cut);
+        },
         actions: [
           if (d != null) ...[
             IconButton(
@@ -1109,21 +1129,10 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
           children: [
             Expanded(
               child: _problem != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_problem!, textAlign: TextAlign.center),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: _load,
-                              child: Text(context.tr('common.source.retry')),
-                            ),
-                          ],
-                        ),
-                      ),
+                  ? ProblemState(
+                      cause: _problem!,
+                      onRetry: _load,
+                      retryLabel: context.tr('common.source.retry'),
                     )
                   : d == null
                   ? const Center(child: CircularProgressIndicator())
@@ -1264,3 +1273,13 @@ Future<void> addToAnthologyDialog(
     messenger.showSnackBar(SnackBar(content: Text(e.message)));
   }
 }
+
+/// A passage's born, died and year read as dates and years do everywhere.
+String _partShown(String name, String value) => switch (name) {
+  'born' || 'died' => humanPartialDate(value),
+  'year' => switch (int.tryParse(value)) {
+    final int y when y != 0 => yearText(y),
+    _ => value,
+  },
+  _ => value,
+};

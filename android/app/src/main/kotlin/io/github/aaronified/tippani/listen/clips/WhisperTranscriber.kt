@@ -233,11 +233,13 @@ class WhisperTranscriber(
 
     private suspend fun recognise(model: Loaded, samples: FloatArray): List<ChunkWords> {
         val out = ArrayList<ChunkWords>()
-        for (spans in ChunkPacker.pack(speech(model, samples), MAX_PIECE_SECONDS.toDouble())) {
+        val chunks = ChunkPacker.pack(speech(model, samples), MAX_PIECE_SECONDS.toDouble())
+        // Room each side, so a word at the detector's edge is read too.
+        val windows = ChunkPacker.windows(chunks, samples.size / CLIP_RATE.toDouble())
+        for ((spans, window) in chunks.zip(windows)) {
             currentCoroutineContext().ensureActive()
-            // A little room each side, so a word's first sound is not lost to the detector's edge.
-            val from = ((spans.first().start - EDGE_ROOM) * CLIP_RATE).toInt().coerceIn(0, samples.size)
-            val to = ((spans.last().end + EDGE_ROOM) * CLIP_RATE).toInt().coerceIn(from, samples.size)
+            val from = (window.start * CLIP_RATE).toInt().coerceIn(0, samples.size)
+            val to = (window.end * CLIP_RATE).toInt().coerceIn(from, samples.size)
             if (to - from < CLIP_RATE / 10) continue
             val stream = model.recognizer.createStream()
             try {
@@ -314,6 +316,5 @@ class WhisperTranscriber(
     companion object {
         const val MAX_PIECE_SECONDS = 28f
         private const val VAD_WINDOW = 512
-        private const val EDGE_ROOM = 0.15
     }
 }

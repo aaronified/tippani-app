@@ -4,7 +4,20 @@ import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/theme_choice.dart';
-import '../theme/material_surface.dart';
+import 'prefs_widgets.dart';
+import '../widgets/problem_note.dart';
+
+/// Takes the app's colours from a picture the reader chooses. False where its colours could not be read; choosing none
+/// changes nothing.
+Future<bool> themeFromPhoto(ThemeChoice choice, PhotoSource photos) async {
+  try {
+    final path = await photos.choose();
+    if (path != null) await choice.usePhoto(path);
+    return true;
+  } on Object {
+    return false;
+  }
+}
 
 /// Chooses where the app's colours come from: the phone's own (Material You, which follows the wallpaper), the colours of a
 /// photo, or one of the app's palettes. The change shows at once, and stays on this phone.
@@ -30,16 +43,12 @@ class _ThemeColoursScreenState extends State<ThemeColoursScreen> {
       _busy = true;
       _problem = null;
     });
-    try {
-      final path = await _photos.choose();
-      if (path != null) await widget.choice.usePhoto(path);
-    } on Object {
-      if (mounted) {
-        setState(() => _problem = context.tr('app.theme.photo_failed'));
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    final read = await themeFromPhoto(widget.choice, _photos);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (!read) _problem = context.tr('app.theme.photo_failed');
+    });
   }
 
   /// A strip of three colours that stand for a seed.
@@ -61,32 +70,42 @@ class _ThemeColoursScreenState extends State<ThemeColoursScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(title: Text(context.tr('app.theme.title'))),
-      body: UnderTheBar(
-        builder: (context) => ListenableBuilder(
-          listenable: widget.choice,
-          builder: (context, _) {
-            final c = widget.choice;
-            Widget tile({
-              required String id,
-              required String title,
-              required String note,
-              required Widget lead,
-              VoidCallback? onTap,
-            }) => ListTile(
+    return ListenableBuilder(
+      listenable: widget.choice,
+      builder: (context, _) {
+        final c = widget.choice;
+        Widget tile({
+          required String id,
+          required String title,
+          required String note,
+          required Widget lead,
+          VoidCallback? onTap,
+          bool busy = false,
+        }) {
+          final chosen = c.source == id;
+          // every row says whether it is the one in force, so a row not chosen does not read as a plain link
+          return Semantics(
+            inMutuallyExclusiveGroup: true,
+            checked: chosen,
+            child: ListTile(
               key: ValueKey('theme-$id'),
               leading: lead,
               title: Text(title),
               subtitle: note.isEmpty ? null : Text(note),
-              trailing: c.source == id
-                  ? Icon(Ti.circleCheckFilled, color: scheme.primary)
-                  : null,
-              onTap: onTap ?? () => c.choose(id),
-            );
-            return ListView(
-              padding: PageHead.under(context),
+              trailing: Icon(
+                chosen ? Ti.circleCheckFilled : Ti.circle,
+                color: chosen ? scheme.primary : scheme.outline,
+              ),
+              onTap: busy ? null : onTap ?? () => c.choose(id),
+            ),
+          );
+        }
+
+        // drawn as every settings page is: groups on cards under the one heading style
+        return PrefPage(
+          title: context.tr('app.theme.title'),
+          children: [
+            PrefGroup(
               children: [
                 tile(
                   id: 'system',
@@ -103,23 +122,25 @@ class _ThemeColoursScreenState extends State<ThemeColoursScreen> {
                   lead: c.photoSeed == null
                       ? const SizedBox(width: 54, child: Icon(Ti.photo))
                       : _swatch(c.photoSeed!),
-                  onTap: _busy ? null : _fromPhoto,
+                  onTap: _fromPhoto,
+                  // a second press while the picture is read does nothing, not even bring back the last photo's colours
+                  busy: _busy,
                 ),
                 if (_problem != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Text(
-                      _problem!,
-                      style: TextStyle(color: scheme.error),
+                    padding: const EdgeInsets.fromLTRB(
+                      prefInset,
+                      0,
+                      prefInset,
+                      12,
                     ),
+                    child: ErrorLine(_problem!),
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-                  child: Text(
-                    context.tr('app.theme.palettes'),
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ),
+              ],
+            ),
+            PrefGroup(
+              title: context.tr('app.theme.palettes'),
+              children: [
                 for (final e in ThemeChoice.palettes.entries)
                   tile(
                     id: e.key,
@@ -128,10 +149,10 @@ class _ThemeColoursScreenState extends State<ThemeColoursScreen> {
                     lead: _swatch(e.value),
                   ),
               ],
-            );
-          },
-        ),
-      ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

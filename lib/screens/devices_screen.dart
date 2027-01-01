@@ -10,6 +10,8 @@ import '../l10n/l10n.dart';
 import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/problem_note.dart';
+import '../widgets/dialogs.dart';
 
 /// The devices paired with this account, so a lost phone can be unpaired from another. This phone is
 /// marked and cannot be revoked from here (that is Unpair, in Settings), so a stray tap cannot cut off
@@ -54,23 +56,12 @@ class _DevicesScreenState extends State<DevicesScreen> {
   );
 
   Future<void> _revoke(DeviceInfo d) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.devices.unpair_name', {'name': d.name})),
-        content: Text(context.tr('app.devices.that_device_is_signed_out_of')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.devices.unpair')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.devices.unpair_name', {'name': d.name}),
+      body: context.tr('app.devices.that_device_is_signed_out_of'),
+      yes: context.tr('app.devices.unpair'),
+      danger: true,
     );
     if (yes != true) return;
     try {
@@ -91,23 +82,12 @@ class _DevicesScreenState extends State<DevicesScreen> {
   }
 
   Future<void> _revokeAll() async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.devices.unpair_every_device_title')),
-        content: Text(context.tr('app.devices.unpair_every_device_body')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.devices.unpair_every_device')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.devices.unpair_every_device_title'),
+      body: context.tr('app.devices.unpair_every_device_body'),
+      yes: context.tr('app.devices.unpair_every_device'),
+      danger: true,
     );
     if (yes != true) return;
     try {
@@ -145,6 +125,11 @@ class _DevicesScreenState extends State<DevicesScreen> {
     final devices = _devices;
     final scheme = Theme.of(context).colorScheme;
     final anyCurrent = devices?.any((d) => d.current) ?? false;
+    // this phone first, then the others as the server lists them
+    final ordered = [
+      ...?devices?.where((d) => d.current),
+      ...?devices?.where((d) => !d.current),
+    ];
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
@@ -157,8 +142,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
           child: ListView(
             padding: PageHead.under(context, const EdgeInsets.all(16)),
             children: [
-              if (_problem != null)
-                Text(_problem!, style: TextStyle(color: scheme.error)),
+              if (_problem != null) ErrorLine(_problem!),
               if (devices == null && _problem == null)
                 const LinearProgressIndicator(),
               if (devices != null && devices.isEmpty)
@@ -170,21 +154,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                     context.tr('app.devices.this_server_is_too_old_to'),
                   ),
                 ),
-              if (devices != null && devices.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: OutlinedButton(
-                      style: dangerOutlinedStyle(context),
-                      onPressed: _revokeAll,
-                      child: Text(
-                        context.tr('app.devices.unpair_every_device'),
-                      ),
-                    ),
-                  ),
-                ),
-              for (final d in devices ?? const <DeviceInfo>[])
+              for (final d in ordered)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: SurfaceCard(
@@ -205,6 +175,24 @@ class _DevicesScreenState extends State<DevicesScreen> {
                     ),
                   ),
                 ),
+              // the most destructive thing on the page is its last, and says that this phone goes with it
+              if (devices != null && devices.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton(
+                    style: dangerOutlinedStyle(context),
+                    onPressed: _revokeAll,
+                    child: Text(context.tr('app.devices.unpair_every_device')),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.tr('app.devices.this_phone_too'),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
             ],
           ),
         ),

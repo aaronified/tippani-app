@@ -1,3 +1,6 @@
+import 'package:tippani/theme/tabler.dart';
+import 'package:tippani/text/human_date.dart';
+
 import 'support/settings_nav.dart';
 
 import 'package:flutter/material.dart';
@@ -218,7 +221,7 @@ void main() {
           ]);
         await tester.pumpWidget(screen(await paired(s)));
         await tester.pumpAndSettle();
-        for (final level in ['warn', 'info', 'request']) {
+        for (final level in ['Warning', 'Info', 'Request']) {
           await tester.tap(find.widgetWithText(FilterChip, level));
           await tester.pumpAndSettle();
         }
@@ -230,7 +233,7 @@ void main() {
         expect(asked['level'], 'error');
         expect(find.textContaining('an error'), findsOneWidget);
         expect(find.textContaining('an info'), findsNothing);
-        await tester.tap(find.widgetWithText(FilterChip, 'error'));
+        await tester.tap(find.widgetWithText(FilterChip, 'Error'));
         await tester.pumpAndSettle();
         expect(
           s.requests
@@ -402,23 +405,19 @@ void main() {
 
         await settingsFor(FakeServer(admin: false));
 
-        // the app's log is the app's: under About, for everyone
-        await openSettingsGroup(tester, 'About and updates');
-        expect(find.text('App log'), findsOneWidget);
+        // the app's log is the app's: under Logs, for everyone
+        await openSettingsGroup(tester, 'Backup, updates & help');
+        expect(find.text('This phone’s log'), findsOneWidget);
         expect(find.text('Server log'), findsNothing);
         await tester.pageBack();
         await tester.pumpAndSettle();
-        expect(find.text('Administration'), findsNothing);
+        expect(find.text('Server admin'), findsNothing);
 
         await settingsFor(FakeServer(admin: true));
 
-        await openSettingsGroup(tester, 'About and updates');
-        expect(find.text('App log'), findsOneWidget);
-        expect(find.text('Server log'), findsNothing);
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-        // the server's own log is under Administration, for an admin
-        await openSettingsGroup(tester, 'Administration');
+        // the server's own log is beside it, for an admin alone
+        await openSettingsGroup(tester, 'Backup, updates & help');
+        expect(find.text('This phone’s log'), findsOneWidget);
         expect(find.text('Server log'), findsOneWidget);
       },
     );
@@ -441,19 +440,14 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await openSettingsGroup(tester, 'About and updates');
-        await tester.tap(find.text('App log'));
-        await tester.pumpAndSettle();
+        await openSettingsGroup(tester, 'Backup, updates & help');
+        await pressText(tester, 'This phone’s log');
         expect(find.textContaining('APP-ONLY-LINE'), findsOneWidget);
         expect(find.textContaining('SERVER-ONLY-LINE'), findsNothing);
         await tester.pageBack();
         await tester.pumpAndSettle();
 
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-        await openSettingsGroup(tester, 'Administration');
-        await tester.tap(find.text('Server log'));
-        await tester.pumpAndSettle();
+        await pressText(tester, 'Server log');
         expect(find.textContaining('SERVER-ONLY-LINE'), findsOneWidget);
         expect(find.textContaining('APP-ONLY-LINE'), findsNothing);
       },
@@ -480,6 +474,57 @@ void main() {
       } on ApiException catch (e) {
         expect(e.failure, ApiFailure.forbidden);
       }
+    });
+  });
+
+  group('the server log is read like the rest of the app (#338)', () {
+    testWidgets('a line gives the phone\'s clock under its day, and a warning '
+        'stands in a band', (tester) async {
+      const at = 1762400000000;
+      final s = FakeServer(admin: true)
+        ..logLines.addAll([
+          line(2, 'warn', 'disk nearly full'),
+          line(1, 'info', 'backup finished'),
+        ]);
+      await tester.pumpWidget(screen(await paired(s)));
+      await tester.pumpAndSettle();
+      final when = DateTime.fromMillisecondsSinceEpoch(at);
+      String two(int n) => '$n'.padLeft(2, '0');
+      final clock = '${two(when.hour)}:${two(when.minute)}:${two(when.second)}';
+      expect(find.text('$clock warn  disk nearly full'), findsOneWidget);
+      expect(find.text(humanDay(when)), findsOneWidget);
+      expect(find.textContaining('Z warn'), findsNothing);
+
+      final scheme = Theme.of(tester.element(find.byType(ServerLogScreen)))
+          .colorScheme;
+      bool banded(String words) => tester
+          .widgetList<Container>(
+            find.ancestor(
+              of: find.textContaining(words),
+              matching: find.byType(Container),
+            ),
+          )
+          .any(
+            (c) =>
+                c.decoration is BoxDecoration &&
+                (c.decoration! as BoxDecoration).color ==
+                    scheme.tertiaryContainer,
+          );
+      expect(banded('disk nearly full'), isTrue);
+      expect(banded('backup finished'), isFalse);
+    });
+
+    testWidgets('its search and share are the app\'s own', (tester) async {
+      final s = FakeServer(admin: true)..logLines.add(line(1, 'info', 'x'));
+      await tester.pumpWidget(screen(await paired(s)));
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchBar), findsOneWidget);
+      expect(
+        tester.getCenter(find.byIcon(Ti.search)).dx,
+        lessThan(tester.getCenter(find.text('Search the log')).dx),
+        reason: 'the glyph leads, as in every other search',
+      );
+      expect(find.byIcon(Ti.share2), findsOneWidget);
     });
   });
 }

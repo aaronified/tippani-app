@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../dictionary/saved_words.dart';
 import '../l10n/l10n.dart';
+import '../text/language_names.dart';
 import '../theme/tabler.dart';
 import 'admin_widgets.dart' show confirmDialog;
 import 'prefs_widgets.dart';
+import '../widgets/app_field.dart';
 
 /// The words the reader kept, by language, newest first: the word, its first meaning, a note of their own and the book it
 /// came from. The meaning is stored with the word, so the list reads with no network and no dictionary (Tippani ADR-0094).
@@ -46,13 +48,13 @@ class _SavedWordsScreenState extends State<SavedWordsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(w.word),
-        content: TextField(
-          key: const ValueKey('word-note'),
+        content: AppTextField(
+          controlKey: const ValueKey('word-note'),
           controller: c,
           autofocus: true,
           maxLines: 4,
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(hintText: ctx.tr('app.saved_words.note')),
+          hint: ctx.tr('app.saved_words.note'),
         ),
         actions: [
           TextButton(
@@ -86,7 +88,8 @@ class _SavedWordsScreenState extends State<SavedWordsScreen> {
     final scheme = Theme.of(context).colorScheme;
     final byLang = <String, List<SavedWord>>{};
     for (final w in saved.words) {
-      byLang.putIfAbsent(w.language, () => []).add(w);
+      // a word in another script than its stated language's is listed with its own (পথ is not an English word)
+      byLang.putIfAbsent(wordLanguage(w.word, w.language), () => []).add(w);
     }
     return PrefPage(
       title: context.tr('app.saved_words.title'),
@@ -99,7 +102,7 @@ class _SavedWordsScreenState extends State<SavedWordsScreen> {
           ),
         for (final e in byLang.entries)
           PrefGroup(
-            title: '${e.key.toUpperCase()} · ${e.value.length}',
+            title: '${languageName(e.key)} · ${e.value.length}',
             children: [
               for (final w in e.value)
                 ListTile(

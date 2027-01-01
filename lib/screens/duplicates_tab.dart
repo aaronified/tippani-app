@@ -9,9 +9,11 @@ import '../library/models.dart';
 import '../listen/listen_scope.dart';
 import '../listen/mirror/edition_store.dart';
 import '../theme/danger.dart';
+import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
 import 'admin_widgets.dart' show confirmDialog;
 import 'library_widgets.dart';
+import '../widgets/toggles.dart';
 
 /// How many groups of duplicate works the phone holds, for the tab's badge.
 Future<int> countDuplicates(LibraryStore store, EditionStore? editions) async =>
@@ -120,7 +122,8 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
         },
     };
     return [
-      context.tr('app.duplicates.quotes', {'n': n}),
+      workYearKind(context, w),
+      countWords('quote', n),
       ...kinds,
     ].join(' · ');
   }
@@ -142,13 +145,17 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
       ),
       children: [
         for (final g in list)
-          Card(
+          SurfaceCard(
             margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text(
+                    context.tr('app.duplicates.keep_hint'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                   RadioGroup<int>(
                     groupValue: _chosen[g.suggested.id] ?? g.suggested.id,
                     onChanged: (v) =>
@@ -156,26 +163,41 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
                     child: Column(
                       children: [
                         for (final w in g.works)
-                          RadioListTile<int>(
+                          AppRadioRow<int>(
                             value: w.id,
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            title: Text(
-                              w.creator.isEmpty
-                                  ? w.title
-                                  : '${w.title} · ${w.creator}',
+                            title: Row(
+                              children: [
+                                WorkRowCover(work: w),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        w.creator.isEmpty
+                                            ? w.title
+                                            : '${w.title} · ${w.creator}',
+                                      ),
+                                      Text(
+                                        _holds(w),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                            subtitle: Text(_holds(w)),
                           ),
                       ],
                     ),
                   ),
-                  // the two answers wrap to a second line rather than run past the card on a small phone or at
-                  // large text
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: 8,
-                    runSpacing: 4,
+                  CheckCardActions(
+                    gap: 4,
                     children: [
                       TextButton(
                         onPressed: () => _notDuplicates(g),
@@ -186,7 +208,9 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
                       OutlinedButton(
                         style: dangerOutlinedStyle(context),
                         onPressed: () => _merge(g),
-                        child: Text(context.tr('app.duplicates.merge')),
+                        child: Text(
+                          context.tr('staging.move.merge.button.label'),
+                        ),
                       ),
                     ],
                   ),

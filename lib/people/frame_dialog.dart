@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -8,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../detail/image_viewer.dart' show paintChecks;
 import '../detail/inline_edit.dart' show EditKeys;
 import 'framing.dart';
+import '../widgets/dialogs.dart';
 
 /// Opens the frame editor for a picture of a person or a character and answers the framed PNG, or null when the
 /// reader backs out. A reframe left unmoved also answers null: keeping it would re-encode a picture for no change.
@@ -21,6 +23,19 @@ Future<Uint8List?> showFrame(
   barrierDismissible: false,
   builder: (_) => FrameDialog(bytes: bytes, name: name, reframing: reframing),
 );
+
+/// Whether there is a kept picture here to reframe: [file] is on the phone and can be drawn. A record can name a
+/// picture the server has since lost, or a vector drawing, and a frame cannot be moved over either.
+Future<bool> canReframe(File? file) async {
+  if (file == null) return false;
+  try {
+    final img = await decodePicture(await file.readAsBytes());
+    img?.dispose();
+    return img != null;
+  } on FileSystemException {
+    return false;
+  }
+}
 
 /// What a chosen picture becomes: left as it is when it already fits the circle, framed in the editor when it would
 /// be cut, and null when the reader backed out of the editor. A picture the phone cannot draw (a vector drawing) goes
@@ -130,6 +145,7 @@ class _FrameDialogState extends State<FrameDialog> {
     final img = _img, p = _place;
     final range = img == null ? null : sizes(img.width, img.height);
     return Dialog(
+      constraints: ownWidthDialog,
       insetPadding: const EdgeInsets.all(16),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
@@ -147,6 +163,7 @@ class _FrameDialogState extends State<FrameDialog> {
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
+                  const SizedBox(width: 8),
                   // the app's one tick-and-cross pair: the tick lights when the framing differs from what is kept
                   EditKeys(
                     label: context.tr('app.frame.what'),

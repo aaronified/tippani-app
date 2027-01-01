@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../detail/empty_fold.dart';
 import '../detail/detail_frame.dart';
 import '../detail/inline_edit.dart';
 import '../detail/image_viewer.dart';
@@ -24,6 +25,12 @@ import '../theme/danger.dart';
 import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
+import '../lookup/check.dart' show LocalCovers;
+import '../lookup/lookups.dart' show PhoneLooks;
+import '../lookup/notes.dart' show byPhone, keysAction;
+import '../l10n/server_words.dart';
+import '../text/human_date.dart';
 import '../text/language_names.dart';
 import 'group_header.dart';
 import '../api/server_call.dart';
@@ -34,6 +41,8 @@ import '../library/cover_cache.dart';
 import '../tools/work_details_source.dart';
 import '../tools/work_edit_service.dart';
 import 'work_source_screen.dart';
+import '../text/partial_date.dart';
+import '../widgets/date_field.dart';
 import '../widgets/check_item.dart';
 import '../widgets/text_prompt.dart';
 import 'work_details_section.dart';
@@ -41,7 +50,6 @@ import 'work_details_section.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
 import '../anthologies/anthologies.dart';
-import '../detail/year_dialog.dart';
 import '../library/models.dart';
 import '../library/work_stacks.dart' show seriesNameOf, seriesNumberOf;
 import '../library/quote_chips.dart';
@@ -72,7 +80,6 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
-import '../widgets/edge_fade_row.dart';
 
 /// The name a work page's route carries, so the player can tell that the page under it is already this work.
 String workRouteName(int workId) => 'work/$workId';
@@ -96,6 +103,9 @@ Future<T?> showWorkSheet<T>(
   ),
   routeName: workRouteName(workId),
 );
+
+/// The one row of the page's lazy tail that is neither a heading nor a quote.
+enum _PageEnd { delete }
 
 /// One work: its details, the quotes taken from it, and what can be done with it (edit, export, delete).
 class WorkScreen extends StatefulWidget {
@@ -134,6 +144,8 @@ class _WorkScreenState extends State<WorkScreen> {
   // Position (the order in the work) or Saved (the date taken), and which way. The arrow flips it.
   bool _byPosition = true;
   bool _reverse = false;
+  // the empty rows of Details: whether they are unfolded, and which rows are never folded again on this page
+  final _emptyDetails = EmptyFold();
   QuoteGroup _group = QuoteGroup.chapter;
 
   /// The quote groups folded shut, by heading key; cleared when the grouping changes.
@@ -197,50 +209,59 @@ class _WorkScreenState extends State<WorkScreen> {
   Future<void> _fetchMetadata() async {
     final w = _work;
     final service = MetadataScope.of(context);
-    if (w == null || service == null || w.serverId == null) return;
+    if (w == null || service == null || !_canFetch(w)) return;
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
     final tr = context.tr;
-    void say(String m) => messenger
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(m)));
+    // where this phone did the looking, the message says so
+    String said(String m) =>
+        byPhone(service) ? '$m\n${tr('app.lookup.by_phone')}' : m;
+    void say(String m, {SnackBarAction? action}) =>
+        sayOutcome(messenger, said(m), action: action);
     List<ReverifyItem> items;
     try {
       items = await service.check([
         GapWork(
           kind: realmOfKind(w.kind) == Realm.screen ? 'movie' : 'book',
-          id: w.serverId!,
+          id: w.serverId ?? w.id,
           title: w.title,
+          local: w.serverId == null,
         ),
       ], offers: true);
     } on ServerException catch (e) {
-      say(e.message);
+      say(notFetchedWords(e));
       return;
     }
     if (!mounted) return;
     final it = items.isEmpty ? null : items.first;
+    if (it != null && it.needsKey) {
+      say(notFetchedWords(serverWords(it.error)), action: keysAction(context));
+      return;
+    }
     if (it == null || it.status == 'unpinned') {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(tr('app.work.no_source_linked')),
-            action: WorkEditScope.of(context)?.available != true
-                ? null
-                : SnackBarAction(
-                    label: tr('app.work.find_it_online'),
-                    onPressed: _findOnline,
-                  ),
-          ),
-        );
+      say(
+        notFetchedWords(tr('app.work.no_source_linked')),
+        action: !_canFind(w)
+            ? null
+            : SnackBarAction(
+                label: tr('app.work.find_it_online'),
+                onPressed: _findOnline,
+              ),
+      );
       return;
     }
     if (!it.checked) {
-      say(it.error.isEmpty ? tr('app.work.sources_unreachable') : it.error);
+      say(
+        notFetchedWords(
+          it.error.isEmpty
+              ? tr('app.work.sources_unreachable')
+              : serverWords(it.error),
+        ),
+      );
       return;
     }
     if (it.diffs.isEmpty) {
-      say(tr('app.metadata_tools.the_web_had_nothing_new'));
+      say(fetchedWords(const []));
       return;
     }
     final applied = await nav.push<int>(
@@ -254,14 +275,37 @@ class _WorkScreenState extends State<WorkScreen> {
     await _load();
   }
 
+  /// Whether Fetch metadata can be asked: about a work the server has, or of any work by this phone (ADR-0156).
+  bool _canFetch(Work w) {
+    final service = MetadataScope.of(context);
+    if (service == null || !service.available) return false;
+    return w.serverId != null || service is PhoneLooks;
+  }
+
+  /// Whether Find it online can be asked: of the server about a work it has, or of this phone about any.
+  bool _canFind(Work w) {
+    final edit = WorkEditScope.of(context);
+    if (edit == null) return false;
+    return edit is PhoneLooks || (w.serverId != null && edit.available);
+  }
+
+  /// Whether a cover chosen for [w] is kept by this phone alone: the server has not got the work, or there is none.
+  bool _coversHere(Work w) {
+    final edit = WorkEditScope.of(context);
+    return CoverScope.of(context) is LocalCovers &&
+        edit is PhoneLooks &&
+        (w.serverId == null || !edit!.available);
+  }
+
   /// Fetches the work's record and cast again after something was written on the server, and redraws.
   Future<void> _refetchDetails() async {
     final w = _work;
     final source = DetailsScope.of(context);
     if (w == null || source == null) return;
     final d = await source.fetch(w);
-    if (d == null || !mounted) return;
-    await widget.store.setWorkDetails(w.id, d);
+    if (!mounted) return;
+    // with no answer the phone's own copy is still drawn again: a lookup may have changed it
+    if (d != null) await widget.store.setWorkDetails(w.id, d);
     if (mounted) await _load();
   }
 
@@ -277,10 +321,22 @@ class _WorkScreenState extends State<WorkScreen> {
       ),
     );
     if (linked != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     await _refetchDetails();
     if (!mounted) return;
-    await AutoSyncScope.of(context)?.syncNow();
-    if (mounted) await _load();
+    final synced = await AutoSyncScope.of(context)?.syncNow();
+    if (!mounted) return;
+    await _load();
+    final after = _work;
+    if (after == null) return;
+    final filled = filledOnWork(w, after);
+    final stopped = synced?.stoppedBy;
+    sayOutcome(
+      messenger,
+      filled.isEmpty && stopped != null
+          ? notFetchedWords(failureWords(stopped))
+          : fetchedWords(filled),
+    );
   }
 
   /// The server's whole record for this work, read once the page is open and the server can be asked. A detail is
@@ -395,13 +451,14 @@ class _WorkScreenState extends State<WorkScreen> {
   }
 
   /// The "Details" card: the fields of the work, each with its own pencil, in the mockup's order. What the phone
-  /// holds saves on the phone; what the server holds is written to the server, and its pencil is greyed (saying
-  /// why) when there is no server to write to. The creator is the chip under the title, and the description and the
-  /// links have sections of their own.
+  /// holds saves on the phone; what the server holds is written to the server, and draws no pencil when there is no
+  /// server to write to: where a server is paired and has not got the work yet, the card says why once, at its top. The
+  /// creator is the chip under the title, and the
+  /// description and the links have sections of their own.
   List<Widget> _detailRows(BuildContext context, Work w) {
     final d = w.details;
     final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
-    final lock = _canWrite ? null : context.tr('app.work.server_keeps_this');
+    final lock = !_canWrite;
     final rows = <Widget>[
       InlineText(
         key: const ValueKey('work-title'),
@@ -417,47 +474,45 @@ class _WorkScreenState extends State<WorkScreen> {
           limitedWhy: w.details.limitedWhy('subtitle'),
           label: context.tr('common.field.subtitle.label'),
           value: d.subtitle,
-          lockedReason: lock,
+          locked: lock,
           onSave: (v) => _saveDetail(subtitle: v),
         ),
-      InlineDraft<({int? year, bool circa})>(
+      InlineDate(
         key: const ValueKey('work-year'),
         limitedWhy: w.details.limitedWhy('published_year'),
         label: context.tr('common.field.year.label'),
-        saved: (year: w.year, circa: w.yearCirca),
-        view: (ctx, v, editing) => v.year == null
-            ? const NotSaid(textAlign: TextAlign.end)
-            : Text(
-                workYearText(ctx, v.year!, circa: v.circa),
-                textAlign: TextAlign.end,
-              ),
-        // digits and CE / BCE: a date picker stops at 1000, and a BCE year is a negative number on the server
-        open: (anchor, draft, set) async {
-          final got = await askYear(anchor, draft.year, circa: draft.circa);
-          if (got != null) set((year: got.year, circa: got.circa));
+        value: PartialDate.ofWork(w.year, w.monthDay)?.stored ?? '',
+        circa: w.yearCirca,
+        spec: DateSpec.workDate,
+        // the date and its flag are one edit: one tick, one write
+        onSave: (date, circa) {
+          final read = PartialDate.read(date);
+          final year = read?.signedYear;
+          return _saveLocal(
+            (w) => w.toDraft(
+              year: year,
+              yearCirca: year != null && circa,
+              clearYear: year == null,
+              monthDay: read?.monthDay ?? '',
+              byReader: true,
+            ),
+          );
         },
-        // the year and its flag are one edit: one tick, one write
-        onSave: (y) => _saveLocal(
-          (w) => w.toDraft(
-            year: y.year,
-            yearCirca: y.circa,
-            clearYear: y.year == null,
-          ),
-        ),
       ),
       InlineText(
         key: const ValueKey('work-language'),
         label: context.tr('app.detail.language'),
-        value: w.language,
-        shown: languageName,
-        onSave: (v) => _saveLocal((w) => w.toDraft(language: v)),
+        value: languageName(w.language),
+        onSave: (v) => _saveLocal(
+          (w) => w.toDraft(language: languageStored(v, was: w.language)),
+        ),
       ),
       InlineText(
         key: const ValueKey('work-series'),
         limitedWhy: w.details.limitedWhy('series'),
         label: context.tr('common.field.series.label'),
         value: seriesNameOf(w),
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) => _saveDetail(series: v),
       ),
       InlineText(
@@ -467,7 +522,7 @@ class _WorkScreenState extends State<WorkScreen> {
         value: _numberText(seriesNumberOf(w)),
         keyboard: TextInputType.number,
         caps: TextCapitalization.none,
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) async {
           final n = v.isEmpty ? 0.0 : double.tryParse(v);
           if (n == null) {
@@ -489,7 +544,7 @@ class _WorkScreenState extends State<WorkScreen> {
           limitedWhy: w.details.limitedWhy('publisher'),
           label: context.tr('common.field.publisher.label'),
           value: d.publisher,
-          lockedReason: lock,
+          locked: lock,
           onSave: (v) => _saveDetail(publisher: v),
         ),
       if (isBook) ...[
@@ -500,7 +555,7 @@ class _WorkScreenState extends State<WorkScreen> {
           value: d.pages > 0 ? '${d.pages}' : '',
           keyboard: TextInputType.number,
           caps: TextCapitalization.none,
-          lockedReason: lock,
+          locked: lock,
           onSave: (v) async {
             final n = v.isEmpty ? 0 : int.tryParse(v);
             if (n == null) {
@@ -522,7 +577,7 @@ class _WorkScreenState extends State<WorkScreen> {
           label: context.tr('common.field.isbn.label'),
           value: d.isbn,
           caps: TextCapitalization.none,
-          lockedReason: lock,
+          locked: lock,
           onSave: (v) => _saveDetail(isbn: v),
         ),
       ],
@@ -532,12 +587,11 @@ class _WorkScreenState extends State<WorkScreen> {
         label: context.tr('common.field.genres.label'),
         saved: d.genres,
         same: listEquals,
-        lockedReason: _canWrite
-            ? null
-            : context.tr('app.work.server_keeps_this'),
+        locked: lock,
+        words: (v) => v.join(', '),
         view: (ctx, v, editing) => v.isEmpty
             ? const NotSaid(textAlign: TextAlign.end)
-            : Text(v.join(', '), textAlign: TextAlign.end),
+            : Text(v.join(', ')),
         open: (anchor, draft, set) async {
           await pickMany(
             anchor,
@@ -551,11 +605,26 @@ class _WorkScreenState extends State<WorkScreen> {
       ),
     ];
     final scheme = Theme.of(context).colorScheme;
+    bool blank(Widget row) => switch (row) {
+      InlineDraft(:final limitedWhy) => limitedWhy == null && d.genres.isEmpty,
+      _ => emptyText(row),
+    };
+    final shown = _emptyDetails.apply(
+      context,
+      rows,
+      blank: blank,
+      onChanged: () => setState(() {}),
+    );
     return [
-      for (var i = 0; i < rows.length; i++) ...[
+      // with no server nothing is kept on one, so only a paired phone says where a locked field is
+      if (lock && WorkEditScope.of(context)?.available == true) ...[
+        ServerKeptNote(context.tr('app.work.kept_on_server')),
+        Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+      ],
+      for (var i = 0; i < shown.length; i++) ...[
         if (i > 0)
           Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
-        rows[i],
+        shown[i],
       ],
     ];
   }
@@ -574,7 +643,9 @@ class _WorkScreenState extends State<WorkScreen> {
     final source = CoverScope.of(context);
     final tr = context.tr;
     final w = _work;
-    if (w == null || w.serverId == null) return;
+    if (w == null) return;
+    final here = _coversHere(w);
+    if (w.serverId == null && !here) return;
     final messenger = ScaffoldMessenger.of(context);
     final search = CoverSearchScope.of(context);
     final edit = WorkEditScope.of(context);
@@ -653,13 +724,17 @@ class _WorkScreenState extends State<WorkScreen> {
             name = await edit!.setCoverFromLink(w, url);
           }
         } on ServerException catch (e) {
-          messenger
-            ..clearSnackBars()
-            ..showSnackBar(SnackBar(content: Text(e.message)));
+          sayOutcome(messenger, url == null ? e.message : notFetchedWords(e));
           return;
         }
         await widget.store.setWorkCover(w.id, name);
         if (mounted) await _load();
+        if (url != null) {
+          sayOutcome(
+            messenger,
+            fetchedWords([if (name.isNotEmpty) tr('common.field.cover.label')]),
+          );
+        }
         return;
       }
       online = from == 'online';
@@ -690,7 +765,9 @@ class _WorkScreenState extends State<WorkScreen> {
       bytes = await (widget.readBytes ?? (p) => File(p).readAsBytes())(path);
       fileName = path.split(RegExp(r'[\\/]')).last;
     }
-    final name = await source!.upload(w, bytes, fileName);
+    final name = here
+        ? await (source! as LocalCovers).keepLocal(bytes, fileName)
+        : await source!.upload(w, bytes, fileName);
     messenger.clearSnackBars();
     if (name == null) {
       messenger.showSnackBar(
@@ -700,6 +777,9 @@ class _WorkScreenState extends State<WorkScreen> {
     }
     await widget.store.setWorkCover(w.id, name);
     await _load();
+    if (online) {
+      sayOutcome(messenger, fetchedWords([tr('common.field.cover.label')]));
+    }
   }
 
   Future<void> _open(Quote q) async {
@@ -798,47 +878,66 @@ class _WorkScreenState extends State<WorkScreen> {
     final label = context.tr(
       audio ? 'app.work.rating_audio_label' : 'app.work.rating_book_label',
     );
-    return Row(
-      spacing: 8,
-      children: [
-        if (audio)
-          Icon(
-            Ti.headphones,
-            size: IconSizes.dense,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        RatingStars(
-          halves: shown?.halves ?? 0,
-          inherited: shown != null && !shown.own,
-          semanticLabel: shown == null
-              ? null
-              : '$label: ${ratingTip(context, shown, audio: audio)}',
-          onChanged: onChanged,
-          size: IconSizes.dense,
-        ),
-        if (shown != null && !shown.own)
-          Flexible(
-            child: Text(
-              context.tr('app.work.rating_inherited', {
-                'source': ratingSourceName(context, shown.source),
-                'stars': starsText(shown.halves),
-              }),
-              key: ValueKey('rating-inherited-${audio ? 'audio' : 'book'}'),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          )
-        else if (audio)
-          Text(
-            label,
+    final inherited = shown != null && !shown.own;
+    final note = !inherited && !audio
+        ? null
+        : Text(
+            inherited
+                ? context.tr('app.work.rating_inherited', {
+                    'source': ratingSourceName(context, shown.source),
+                    'stars': starsText(shown.halves),
+                  })
+                : label,
+            key: inherited
+                ? ValueKey('rating-inherited-${audio ? 'audio' : 'book'}')
+                : null,
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
-          ),
-      ],
+          );
+    final scaler = MediaQuery.textScalerOf(context);
+    final lead = audio ? scaler.scale(IconSizes.dense) + 8 : 0.0;
+    return LayoutBuilder(
+      builder: (context, box) {
+        // the words sit beside the stars while there is room to read them there, and under them where large text
+        // has left a sliver
+        final room =
+            box.maxWidth - lead - scaler.scale(IconSizes.dense) * 5 - 8;
+        final below = note != null && room < scaler.scale(130);
+        final row = Row(
+          spacing: 8,
+          children: [
+            if (audio)
+              Icon(
+                Ti.headphones,
+                size: IconSizes.dense,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            // five stars wider than the row are drawn smaller, whole, never over its edge
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth - lead),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: RatingStars(
+                  halves: shown?.halves ?? 0,
+                  inherited: inherited,
+                  semanticLabel: shown == null
+                      ? null
+                      : '$label: ${ratingTip(context, shown, audio: audio)}',
+                  onChanged: onChanged,
+                  size: IconSizes.dense,
+                ),
+              ),
+            ),
+            if (note != null && !below) Flexible(child: note),
+          ],
+        );
+        if (!below) return row;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [row, note],
+        );
+      },
     );
   }
 
@@ -880,31 +979,17 @@ class _WorkScreenState extends State<WorkScreen> {
 
   Future<void> _delete() async {
     final n = _quotes.length;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          context.tr('quotes.board.delete.confirm.title', {
-            'name': _work!.title,
-          }),
-        ),
-        content: Text(
-          n == 0
-              ? context.tr('app.work.it_is_removed_from_this_phone')
-              : trn('app.work.quotes_deleted_with_it', n),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.anthologies.keep_it')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('quotes.board.delete.confirm.title', {
+        'name': _work!.title,
+      }),
+      body: n == 0
+          ? context.tr('app.work.it_is_removed_from_this_phone')
+          : trn('app.work.quotes_deleted_with_it', n),
+      yes: context.tr('common.action.delete.label'),
+      no: context.tr('app.anthologies.keep_it'),
+      danger: true,
     );
     if (sure != true) return;
     await widget.store.deleteWork(widget.workId);
@@ -924,83 +1009,117 @@ class _WorkScreenState extends State<WorkScreen> {
       case QuoteGroup.speaker:
         return key.isEmpty ? context.tr('app.board.nobody_named') : key;
       case QuoteGroup.month:
-        return MaterialLocalizations.of(context).formatMonthYear(
-          DateTime(int.parse(key.substring(0, 4)), int.parse(key.substring(5))),
-        );
+        // not MaterialLocalizations: the app writes its dates in its own words (ADR-0154)
+        return humanPartialDate(key);
     }
   }
 
-  Widget _menuChip<T extends Enum>({
-    required Key key,
-    required String title,
-    required List<T> values,
-    required T value,
-    required String Function(T) label,
-    required ValueChanged<T> onPicked,
-  }) => PopupMenuButton<T>(
-    key: key,
-    tooltip: title,
-    onSelected: onPicked,
-    itemBuilder: (_) => [
-      for (final v in values)
-        CheckItem<T>(value: v, checked: v == value, child: Text(label(v))),
-    ],
-    child: Chip(
-      label: Text(label(value)),
+  /// The sort: what it sorts by (a menu) and an arrow that flips the direction.
+  Widget _sortPill(BuildContext context) => _arrangeChip<bool>(
+    context,
+    key: const ValueKey('work-sort-chip'),
+    menuKey: const ValueKey('work-order'),
+    tooltip: context.tr('app.work.order'),
+    title: context.tr('common.filters.sort.aria'),
+    choices: {
+      true: context.tr('app.work.sort_position'),
+      false: context.tr('app.work.sort_saved'),
+    },
+    value: _byPosition,
+    onPicked: (v) => setState(() {
+      _byPosition = v;
+      _reverse = false;
+    }),
+    trailing: IconButton(
+      key: const ValueKey('work-reverse'),
+      tooltip: context.tr('app.work.reverse_order'),
       visualDensity: VisualDensity.compact,
+      iconSize: IconSizes.dense,
+      onPressed: () => setState(() => _reverse = !_reverse),
+      icon: Icon(_reverse ? Ti.arrowUp : Ti.arrowDown),
     ),
   );
 
-  /// The sort: its word (Position or Saved, a menu) and an arrow that flips the direction. No icon: the word and
-  /// the arrow say it.
-  Widget _sortPill(BuildContext context) {
+  Widget _groupPill(BuildContext context) => _arrangeChip<QuoteGroup>(
+    context,
+    key: const ValueKey('work-group-chip'),
+    menuKey: const ValueKey('work-group'),
+    tooltip: context.tr('app.board.group'),
+    title: context.tr('app.board.group'),
+    choices: {for (final v in QuoteGroup.values) v: context.tr(v.label)},
+    value: _group,
+    onPicked: (v) => setState(() {
+      _group = v;
+      _folded.clear();
+    }),
+  );
+
+  /// How the list is arranged, one chip for each way: the sort and the group are drawn by this one function, so they
+  /// are one height and each says what it is ("Sort: Position", as the Library says it).
+  Widget _arrangeChip<T>(
+    BuildContext context, {
+    required Key key,
+    required Key menuKey,
+    required String tooltip,
+    required String title,
+    required Map<T, String> choices,
+    required T value,
+    required ValueChanged<T> onPicked,
+    Widget? trailing,
+  }) {
     final scheme = Theme.of(context).colorScheme;
+    const height = BoxConstraints(minHeight: 40);
     return Material(
+      key: key,
       elevation: Elevation.of(context),
       shadowColor: Elevation.shadowOf(context),
       color: scheme.surfaceContainerHigh,
       shape: StadiumBorder(side: BorderSide(color: scheme.outlineVariant)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PopupMenuButton<bool>(
-            key: const ValueKey('work-order'),
-            tooltip: context.tr('app.work.order'),
-            onSelected: (v) => setState(() {
-              _byPosition = v;
-              _reverse = false;
-            }),
-            itemBuilder: (_) => [
-              CheckItem(
-                value: true,
-                checked: _byPosition,
-                child: Text(context.tr('app.work.sort_position')),
-              ),
-              CheckItem(
-                value: false,
-                checked: !_byPosition,
-                child: Text(context.tr('app.work.sort_saved')),
-              ),
-            ],
-            child: Padding(
-              padding: const EdgeInsets.only(left: 14, right: 6),
-              child: Text(
-                _byPosition
-                    ? context.tr('app.work.sort_position')
-                    : context.tr('app.work.sort_saved'),
-                style: Theme.of(context).textTheme.labelLarge,
+      child: ConstrainedBox(
+        constraints: height,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: PopupMenuButton<T>(
+                key: menuKey,
+                tooltip: tooltip,
+                onSelected: onPicked,
+                itemBuilder: (_) => [
+                  for (final c in choices.entries)
+                    CheckItem<T>(
+                      value: c.key,
+                      checked: c.key == value,
+                      child: Text(c.value),
+                    ),
+                ],
+                child: ConstrainedBox(
+                  constraints: height,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      14,
+                      8,
+                      trailing == null ? 14 : 6,
+                      8,
+                    ),
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Text(
+                        context.tr('app.works_view.title_x', {
+                          'title': title,
+                          'x': choices[value],
+                        }),
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-          IconButton(
-            key: const ValueKey('work-reverse'),
-            tooltip: context.tr('app.work.reverse_order'),
-            visualDensity: VisualDensity.compact,
-            iconSize: IconSizes.dense,
-            onPressed: () => setState(() => _reverse = !_reverse),
-            icon: Icon(_reverse ? Ti.arrowUp : Ti.arrowDown),
-          ),
-        ],
+            ?trailing,
+          ],
+        ),
       ),
     );
   }
@@ -1031,9 +1150,10 @@ class _WorkScreenState extends State<WorkScreen> {
     final width = 72 - 32 * squeeze, height = 100 - 44 * squeeze;
     final tile = MonogramCover(work: w, width: width, height: height);
     final canChange =
-        w.serverId != null &&
-        (CoverScope.of(context) != null ||
-            WorkEditScope.of(context)?.available == true);
+        _coversHere(w) ||
+        (w.serverId != null &&
+            (CoverScope.of(context) != null ||
+                WorkEditScope.of(context)?.available == true));
     final small = ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: SizedBox(
@@ -1085,26 +1205,30 @@ class _WorkScreenState extends State<WorkScreen> {
 
   Widget _pill(
     BuildContext context, {
-    Key? key,
     required String label,
     IconData? icon,
     required VoidCallback onPressed,
-    bool danger = false,
-  }) {
-    final color = danger ? dangerColor(context) : null;
-    return OutlinedButton.icon(
-      key: key,
-      onPressed: onPressed,
-      icon: icon == null ? null : Icon(icon, size: IconSizes.inline),
-      label: Text(label),
-      style: danger
-          ? OutlinedButton.styleFrom(
-              foregroundColor: color,
-              side: BorderSide(color: color!),
-            )
-          : null,
-    );
-  }
+  }) => OutlinedButton.icon(
+    onPressed: onPressed,
+    icon: icon == null ? null : Icon(icon, size: IconSizes.inline),
+    label: Text(label),
+  );
+
+  /// "Delete this work", the last thing on the page, after the quotes: what cannot be taken back is not in the path
+  /// of a reader on the way to them.
+  Widget _deleteRow(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: OutlinedButton.icon(
+        key: const ValueKey('work-delete'),
+        onPressed: _delete,
+        style: dangerOutlinedStyle(context),
+        icon: const Icon(Ti.trash, size: IconSizes.inline),
+        label: Text(context.tr('app.work_page.delete_this')),
+      ),
+    ),
+  );
 
   /// What is done to the work as a whole, as buttons on the page where it used to be a menu.
   /// Links: the pages the record's own ids address, then what was pasted, as chips; the pencil edits the pasted ones and
@@ -1119,8 +1243,8 @@ class _WorkScreenState extends State<WorkScreen> {
     ];
     final all = [...derived, pasted].join('\n');
     final has = parseLinks(all).isNotEmpty;
-    final edit = WorkEditScope.of(context)?.available == true;
-    if (!_canWrite && !has) return const [];
+    final find = _work != null && _canFind(_work!);
+    if (!_canWrite && !has && !find) return const [];
     return [
       DetailLabel(context.tr('common.field.links.label')),
       if (has)
@@ -1128,21 +1252,20 @@ class _WorkScreenState extends State<WorkScreen> {
           padding: const EdgeInsets.only(bottom: 4),
           child: LinkChips(all),
         ),
-      DetailCard(
-        child: InlineText(
-          key: const ValueKey('work-links'),
-          label: context.tr('common.field.links.label'),
-          value: pasted,
-          multiline: true,
-          stacked: true,
-          caps: TextCapitalization.none,
-          lockedReason: _canWrite
-              ? null
-              : context.tr('app.work.server_keeps_this'),
-          onSave: (v) => _saveDetail(links: v),
+      if (_canWrite || has)
+        DetailCard(
+          child: InlineText(
+            key: const ValueKey('work-links'),
+            label: context.tr('common.field.links.label'),
+            value: pasted,
+            multiline: true,
+            stacked: true,
+            caps: TextCapitalization.none,
+            locked: !_canWrite,
+            onSave: (v) => _saveDetail(links: v),
+          ),
         ),
-      ),
-      if (_work?.serverId != null && edit)
+      if (find)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Wrap(
@@ -1158,19 +1281,20 @@ class _WorkScreenState extends State<WorkScreen> {
     ];
   }
 
-  /// KOReader shelves are for books, and for a phone that has no server to keep them they are shown and greyed (ADR-0098).
+  /// KOReader shelves are for books, and are kept by the server: with none set up, or one that has no shelves, there is
+  /// nothing to press (A-310).
   bool _koreaderOffered(BuildContext context, Work w) {
     final k = KoreaderScope.of(context);
     final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
-    return k != null && isBook && k.offered;
+    return k != null && isBook && k.shelfAvailable;
   }
 
-  /// "KOReader": opens the list of devices to put this book on or take it off. A book the server does not hold yet, or a
-  /// phone with no server, gets the page's usual reason instead (the button is greyed, and pressing it says why).
+  /// "KOReader": opens the list of devices to put this book on or take it off. A book the server does not hold yet gets
+  /// the reason instead (the button is greyed, and pressing it says why).
   Widget _koreaderPill(BuildContext context, Work w) {
     final k = KoreaderScope.of(context)!;
     final id = w.serverId;
-    final usable = k.shelfAvailable && id != null;
+    final usable = id != null;
     final grey = Theme.of(context).colorScheme.onSurface
         .withValues(alpha: 0.38);
     return Builder(
@@ -1184,7 +1308,7 @@ class _WorkScreenState extends State<WorkScreen> {
               ..clearSnackBars()
               ..showSnackBar(
                 SnackBar(
-                  content: Text(context.tr('app.work.server_keeps_this')),
+                  content: Text(context.tr('app.work.not_on_server_yet')),
                 ),
               );
           }
@@ -1217,14 +1341,6 @@ class _WorkScreenState extends State<WorkScreen> {
               onPressed: () => showWorkContextRule(context, rules!, w),
             ),
           if (_koreaderOffered(context, w)) _koreaderPill(context, w),
-          OpenInKoreaderPill(
-            workId: w.id,
-            files: ListenScope.of(context)?.bookFiles,
-            formats: [
-              for (final f in w.details.formats ?? const <FileFormat>[])
-                if (!f.isAudio) f.name,
-            ],
-          ),
           _pill(
             context,
             label: context.tr('common.action.share.label'),
@@ -1236,13 +1352,14 @@ class _WorkScreenState extends State<WorkScreen> {
               work: w,
             ),
           ),
-          _pill(
-            context,
-            key: const ValueKey('work-delete'),
-            label: context.tr('app.work_page.delete_this'),
-            icon: Ti.trash,
-            danger: true,
-            onPressed: _delete,
+          // last, since it draws nothing for most books: in the middle of the row it left a double gap
+          OpenInKoreaderPill(
+            workId: w.id,
+            files: ListenScope.of(context)?.bookFiles,
+            formats: [
+              for (final f in w.details.formats ?? const <FileFormat>[])
+                if (!f.isAudio) f.name,
+            ],
           ),
         ],
       ),
@@ -1297,12 +1414,13 @@ class _WorkScreenState extends State<WorkScreen> {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    ShelfButton(
-                      work: w,
-                      store: widget.store,
-                      onChanged: _load,
-                      pill: true,
-                    ),
+                    if (ShelfButton.offered(context, w))
+                      ShelfButton(
+                        work: w,
+                        store: widget.store,
+                        onChanged: _load,
+                        pill: true,
+                      ),
                     WorkFormats(work: w, quotes: _quotes.length),
                   ],
                 ),
@@ -1348,7 +1466,7 @@ class _WorkScreenState extends State<WorkScreen> {
         // a filter that would show nothing is not offered until there is a favourite to show
         if (n > 0 && (favourites > 0 || _onlyFavourites))
           Padding(
-            // a text button keeps 12 inside its edge, so its star lines up with the page's 16
+            // a text button keeps 12 inside its edge, so its heart lines up with the page's 16
             padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
             child: TextButton.icon(
               key: const ValueKey('work-favourites'),
@@ -1359,7 +1477,10 @@ class _WorkScreenState extends State<WorkScreen> {
                     ? scheme.primary
                     : scheme.onSurfaceVariant,
               ),
-              icon: Icon(Ti.star, size: IconSizes.inline),
+              icon: Icon(
+                _onlyFavourites ? Ti.heartFilled : Ti.heart,
+                size: IconSizes.inline,
+              ),
               label: Text(countWords('favourite', favourites)),
             ),
           ),
@@ -1383,8 +1504,9 @@ class _WorkScreenState extends State<WorkScreen> {
     if (_loaded && w == null) {
       return Scaffold(
         appBar: ShellAppBar(),
-        body: Center(
-          child: Text(context.tr('app.work.this_work_is_no_longer_in')),
+        body: EmptyState(
+          icon: Ti.book2,
+          title: context.tr('app.work.this_work_is_no_longer_in'),
         ),
       );
     }
@@ -1402,6 +1524,7 @@ class _WorkScreenState extends State<WorkScreen> {
           if (!(_heading(s.key).isNotEmpty && _folded.contains(s.key)))
             ...s.quotes,
         ],
+      if (_loaded && !_selecting) _PageEnd.delete,
     ];
     final chosen = [
       for (final q in _quotes)
@@ -1413,16 +1536,14 @@ class _WorkScreenState extends State<WorkScreen> {
           ? null
           : [
               workKindLabel(w.kind),
-              if (w.year != null)
-                workYearText(context, w.year!, circa: w.yearCirca),
+              if (w.year != null) yearText(w.year!, circa: w.yearCirca),
               if (w.language.isNotEmpty) languageName(w.language),
             ].join(' · '),
       squeezedSubtitle: w == null
           ? null
           : [
               if (w.creator.trim().isNotEmpty) w.creator.trim(),
-              if (w.year != null)
-                workYearText(context, w.year!, circa: w.yearCirca),
+              if (w.year != null) yearText(w.year!, circa: w.yearCirca),
             ].join(' · '),
       leading: w == null || !_loaded
           ? null
@@ -1449,6 +1570,7 @@ class _WorkScreenState extends State<WorkScreen> {
       itemBuilder: (context, i) => switch (rows[i]) {
         final QuoteSection s => _groupHeader(s),
         final Quote q => _tile(q),
+        _PageEnd.delete => _deleteRow(context),
         _ => const SizedBox.shrink(),
       },
       children: !_loaded
@@ -1464,29 +1586,22 @@ class _WorkScreenState extends State<WorkScreen> {
               // further in than the stars and buttons above and below them
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: InlineDraft<String>(
+                child: InlineText(
                   key: const ValueKey('work-creator'),
                   label: creatorLabel(w.kind),
                   // with no one named the row says what is missing, as every other empty row on the page does
                   showLabel: w.creator.trim().isEmpty,
-                  saved: w.creator,
-                  view: (ctx, v, editing) => v.trim().isEmpty
-                      ? const NotSaid()
-                      : CreatorPills(
-                          names: creditNames(v),
-                          onTap: (f) => Navigator.of(context).pop(f),
-                        ),
-                  open: (anchor, draft, set) async {
-                    final got = await askText(
-                      context,
-                      title: creatorLabel(w.kind),
-                      label: creatorLabel(w.kind),
-                      action: context.tr('common.action.save.label'),
-                      initial: draft,
-                    );
-                    if (got != null) set(got.trim());
-                  },
-                  onSave: (v) => _saveLocal((w) => w.toDraft(creator: v)),
+                  value: w.creator,
+                  caps: TextCapitalization.words,
+                  view: (ctx, v) => CreatorPills(
+                    names: creditNames(v),
+                    what: creatorLabel(w.kind),
+                    onTap: (f) => Navigator.of(context).pop(f),
+                  ),
+                  // an emptied field keeps the name it had, as the title does
+                  onSave: (v) => _saveLocal(
+                    (w) => w.toDraft(creator: v.isEmpty ? w.creator : v),
+                  ),
                 ),
               ),
               _primary(context, w, favourites),
@@ -1500,17 +1615,13 @@ class _WorkScreenState extends State<WorkScreen> {
                   value: w.details.description,
                   multiline: true,
                   stacked: true,
-                  lockedReason: _canWrite
-                      ? null
-                      : context.tr('app.work.server_keeps_this'),
+                  locked: !_canWrite,
                   onSave: (v) => _saveDetail(description: v),
                 ),
               ),
               DetailLabel(
                 context.tr('app.work.details'),
-                trailing:
-                    w.serverId != null &&
-                        MetadataScope.of(context)?.available == true
+                trailing: _canFetch(w)
                     ? TextButton(
                         key: const ValueKey('work-fetch-metadata'),
                         onPressed: _fetchMetadata,
@@ -1530,56 +1641,33 @@ class _WorkScreenState extends State<WorkScreen> {
               _pageActions(context, w),
               ImportsWaiting.forWork(w.serverId),
               WorkBookmarks(workId: w.id, onAdded: _load),
+              // how many quotes is on "Read 37 quotes" above, and the favourites on their button: said once each
               if (_quotes.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        [
-                          countWords('quote', _quotes.length),
-                          if (chapters > 0) countWords('chapter', chapters),
-                          if (favourites > 0)
-                            countWords('favourite', favourites),
-                        ].join(' · '),
-                        style: text.titleSmall,
-                      ),
-                      const SizedBox(height: 6),
-                    ],
-                  ),
-                ),
-              if (_quotes.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  // measured, as every sideways row is: a fade that was always on said "more" over a row that fitted
-                  child: EdgeFade(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          _sortPill(context),
-                          const SizedBox(width: 8),
-                          _menuChip<QuoteGroup>(
-                            key: const ValueKey('work-group'),
-                            title: context.tr('app.board.group'),
-                            values: QuoteGroup.values,
-                            value: _group,
-                            label: (v) => context.tr(v.label),
-                            onPicked: (v) => setState(() {
-                              _group = v;
-                              _folded.clear();
-                            }),
+                DetailLabel(
+                  context.tr('account.widget.field.quotes'),
+                  trailing: chapters > 0
+                      ? Text(
+                          countWords('chapter', chapters),
+                          style: text.labelSmall?.copyWith(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
-                          const SizedBox(width: 16),
-                        ],
-                      ),
-                    ),
+                        )
+                      : null,
+                ),
+              // a chip that does not fit beside the other goes under it, so both are read whole at any text size
+              if (_quotes.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [_sortPill(context), _groupPill(context)],
                   ),
                 ),
-              // where the count of quotes heads the list, and in its type: in body text straight under the page's
-              // actions it read as a note on the red Delete beside them (F-055)
+              // where the list's heading stands, and in a heading's type: in body text straight under the page's
+              // actions it read as a note on the buttons above it (F-055)
               if (_quotes.isEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),

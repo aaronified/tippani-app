@@ -2,20 +2,30 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-/// The Audiobookshelf app's "black" theme, value for value (assets/tailwind.css in advplyr/audiobookshelf-app), which
-/// the player and the mini player wear. The player does not take the phone's colours: it is that app's, as the
-/// owner asked.
+import '../../theme/elevation.dart';
+
+/// The Audiobookshelf app's "black" theme (assets/tailwind.css in advplyr/audiobookshelf-app), which the full player
+/// wears. The player does not take the phone's colours: it is that app's, as the owner asked. The mini player wears the
+/// app's own bar, beside the tabs it stands on (ADR-0130).
 const absBlack = Color(0xFF000000);
 const absFg = Color(0xFFE6EDF3);
-const absFgMuted = Color(0xFF787E84);
 const absTrackBase = Color(0x806B7280); // --color-track at 50%
 const absTrackReady = Color(0xFF4B5563); // --color-track-buffered
 const absTrackCursor = Color(0xFFE5E7EB);
-const absSuccess = Color(0xFF4CAF50);
 const absError = Color(0xFFFF5252); // --color-error
-const absMono = 'monospace';
 
-const absTime = TextStyle(fontFamily: absMono, fontSize: 12.8, color: absFg);
+/// A time on the player: the app's own type, with figures of one width so a running clock does not shake.
+const absTime = TextStyle(
+  fontSize: 12.8,
+  color: absFg,
+  fontFeatures: [FontFeature.tabularFigures()],
+);
+
+/// The theme's accent as it reads on the player's black: a dark theme's own, and a light theme's pale twin.
+Color absAccent(BuildContext context) {
+  final s = Theme.of(context).colorScheme;
+  return s.brightness == Brightness.dark ? s.primary : s.inversePrimary;
+}
 
 /// A bar as that app draws it: a rounded track, a stretch that is ready to play (the whole bar for a book on the
 /// phone), and the played stretch in front. [thumb] adds the round cursor.
@@ -27,10 +37,15 @@ class AbsBar extends StatelessWidget {
     this.height = 6,
     this.thumb = false,
     this.cursor = absTrackCursor,
+    this.track = absTrackBase,
+    this.readyColor = absTrackReady,
   });
 
   /// The played stretch and the round cursor.
   final Color cursor;
+
+  /// The empty track, and the stretch ready to play; the player's black by default, the theme's on the mini player.
+  final Color track, readyColor;
 
   /// 0 to 1.
   final double played;
@@ -56,16 +71,14 @@ class AbsBar extends StatelessWidget {
                   borderRadius: BorderRadius.circular(height),
                   child: Stack(
                     children: [
-                      const Positioned.fill(
-                        child: ColoredBox(color: absTrackBase),
-                      ),
+                      Positioned.fill(child: ColoredBox(color: track)),
                       if (ready > 0)
                         FractionallySizedBox(
                           // the full height: a box with no child is as tall as its smallest allowance, which is none
                           heightFactor: 1,
                           alignment: Alignment.centerLeft,
                           widthFactor: ready.clamp(0.0, 1.0),
-                          child: const ColoredBox(color: absTrackReady),
+                          child: ColoredBox(color: readyColor),
                         ),
                       FractionallySizedBox(
                         heightFactor: 1,
@@ -171,15 +184,21 @@ class _AbsMarqueeState extends State<AbsMarquee> {
     }
   }
 
+  /// How far in from an end the words fade, where there is more of them past it: the measure the bars fade a page by.
+  static const double _fade = Elevation.edgeEase;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
         final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: widget.style),
+          text: TextSpan(
+            text: widget.text,
+            // measured in the face and size it is drawn in, or a title that fits at 100% is cut, unscrolled, at 150%
+            style: DefaultTextStyle.of(context).style.merge(widget.style),
+          ),
           maxLines: 1,
           textDirection: Directionality.of(context),
-          // measured at the size it is drawn, or a title that fits at 100% is cut, unscrolled, at 150%
           textScaler: MediaQuery.textScalerOf(context),
         )..layout();
         final fits = painter.width <= box.maxWidth;
@@ -192,17 +211,31 @@ class _AbsMarqueeState extends State<AbsMarquee> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _start();
         });
-        return ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (r) => const LinearGradient(
-            colors: [
-              Color(0x00FFFFFF),
-              Color(0xFFFFFFFF),
-              Color(0xFFFFFFFF),
-              Color(0x00FFFFFF),
-            ],
-            stops: [0, 0.04, 0.96, 1],
-          ).createShader(r),
+        final over = painter.width - box.maxWidth;
+        return AnimatedBuilder(
+          animation: _scroll,
+          builder: (context, child) {
+            final at = _scroll.hasClients ? _scroll.offset : 0.0;
+            return ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (r) {
+                final edge = r.width <= 0
+                    ? 0.0
+                    : (_fade / r.width).clamp(0.0, 0.5);
+                const clear = Color(0x00FFFFFF), whole = Color(0xFFFFFFFF);
+                return LinearGradient(
+                  colors: [
+                    at > 0.5 ? clear : whole,
+                    whole,
+                    whole,
+                    at < over - 0.5 ? clear : whole,
+                  ],
+                  stops: [0, edge, 1 - edge, 1],
+                ).createShader(r);
+              },
+              child: child,
+            );
+          },
           child: SingleChildScrollView(
             controller: _scroll,
             scrollDirection: Axis.horizontal,

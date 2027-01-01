@@ -16,8 +16,8 @@ import 'package:tippani/listen/player/download_state.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/screens/downloads_tab.dart';
-import 'package:tippani/screens/listen/abs_book_screen.dart';
 import 'package:tippani/screens/listen/downloads_screen.dart';
+import 'package:tippani/screens/listen/abs_book_screen.dart';
 import 'package:tippani/screens/listen/listen_format.dart';
 import 'package:tippani/screens/listen/listen_settings_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
@@ -139,13 +139,13 @@ void main() {
 
   group('the Downloads page', () {
     testWidgets('asks for the missing posters when it opens', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       expect(backend.methods, contains('backfillDownloads'));
     });
 
     testWidgets('a finished book opens the player, paused', (t) async {
       backend.posterMap = {'li-1': '/data/li-1/cover.jpg'};
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await pushDownloads(t, [
         {...dl(), 'narrator': 'Narrator N'},
       ]);
@@ -162,7 +162,7 @@ void main() {
     });
 
     testWidgets('an Arabic book is listed against the right edge', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await pushDownloads(t, [
         {...dl(), 'title': 'ألف ليلة وليلة', 'author': 'مؤلف مجهول'},
         {...dl(id: 'li-2'), 'title': 'Sapiens'},
@@ -176,7 +176,7 @@ void main() {
     });
 
     testWidgets('a book still coming does not open', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await pushDownloads(t, [dl(state: 'downloading', done: 5, total: 50)]);
       await t.tap(find.text('Sapiens'));
       await t.pump();
@@ -215,17 +215,17 @@ void main() {
                 kit: kit,
                 editions: null,
                 bookFiles: files,
-                child: MaterialApp(home: DownloadsScreen(kit: kit)),
+                child: MaterialApp(home: DownloadsTab(kit: kit)),
               ),
             ),
           );
           await Future<void>.delayed(const Duration(milliseconds: 200));
         });
         await t.pump();
-        expect(find.text('Book files'), findsOneWidget);
+        expect(find.text('BOOK FILES'), findsOneWidget);
         expect(find.text('Dune'), findsOneWidget);
         expect(find.textContaining('EPUB · '), findsOneWidget);
-        expect(find.text('Downloads (1)'), findsOneWidget);
+        expect(find.text('Listen'), findsOneWidget);
       },
     );
 
@@ -268,7 +268,7 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 200));
         });
         await t.pump();
-        expect(find.text('Book files'), findsOneWidget);
+        expect(find.text('BOOK FILES'), findsOneWidget);
         expect(find.text('The Rise and Fall'), findsOneWidget);
         expect(find.textContaining('AZW3 · '), findsOneWidget);
         expect(find.textContaining('No books on this phone yet'), findsNothing);
@@ -338,15 +338,15 @@ void main() {
     );
 
     testWidgets('says so when there is nothing', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
-      expect(find.text('Downloads (0)'), findsOneWidget);
+      await show(t, DownloadsTab(kit: kit));
+      expect(find.text('Listen'), findsOneWidget);
       expect(find.textContaining('No books on this phone yet'), findsOneWidget);
     });
 
     testWidgets('lists a finished book with its size and the total', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await pushDownloads(t, [dl()]);
-      expect(find.text('Downloads (1)'), findsOneWidget);
+      expect(find.text('Listen'), findsOneWidget);
       expect(find.text('Sapiens'), findsOneWidget);
       expect(find.text('1 files, 9.0 MB'), findsOneWidget);
       expect(find.text('Total on this phone: 9.0 MB'), findsOneWidget);
@@ -355,7 +355,7 @@ void main() {
     testWidgets('a running download shows its percentage and can be stopped', (
       t,
     ) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await pushDownloads(t, [dl(state: 'downloading', done: 25, total: 100)]);
       expect(find.text('Downloading... 25%'), findsOneWidget);
       await t.tap(find.byTooltip('Stop the download'));
@@ -370,7 +370,7 @@ void main() {
     testWidgets('keeping a download that was asked about stops nothing', (
       t,
     ) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await pushDownloads(t, [dl(state: 'downloading', done: 25, total: 100)]);
       await t.tap(find.byTooltip('Stop the download'));
       await t.pumpAndSettle();
@@ -380,7 +380,7 @@ void main() {
     });
 
     testWidgets('a running download shows its speed in MB/s', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await pushDownloads(t, [
         dl(state: 'downloading', done: 25, total: 100, rate: 13 * 1024 * 1024),
       ]);
@@ -397,14 +397,14 @@ void main() {
 
     testWidgets('a download still waiting its turn says so, not Downloading '
         '0%', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await pushDownloads(t, [dl(state: 'queued', done: 0, total: 0)]);
       expect(find.text('Waiting to download'), findsOneWidget);
       expect(find.textContaining('Downloading'), findsNothing);
     });
 
     testWidgets('a failed download says why, in the error colour', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await pushDownloads(t, [dl(state: 'failed', error: 'storage', done: 0)]);
       final words = t.widget<Text>(find.textContaining('Not enough space'));
       final error = Theme.of(t.element(find.textContaining('Not enough space')))
@@ -414,7 +414,7 @@ void main() {
     });
 
     testWidgets('the total stands on its own line above the books', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await pushDownloads(t, [dl()]);
       expect(
         t.getRect(find.text('Total on this phone: 9.0 MB')).bottom,
@@ -423,13 +423,13 @@ void main() {
     });
 
     testWidgets('a failed download says why', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await pushDownloads(t, [dl(state: 'failed', error: 'wifi', done: 0)]);
       expect(find.textContaining('Waiting for Wi-Fi'), findsOneWidget);
     });
 
     testWidgets('deleting asks first and names the size', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await pushDownloads(t, [dl()]);
       await t.tap(find.byTooltip('Delete download'));
       await t.pumpAndSettle();
@@ -440,7 +440,7 @@ void main() {
     });
 
     testWidgets('cancelling the question deletes nothing', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await pushDownloads(t, [dl()]);
       await t.tap(find.byTooltip('Delete download'));
       await t.pumpAndSettle();
@@ -472,7 +472,11 @@ void main() {
       await openBook(t);
       await pushDownloads(t, [dl(state: 'downloading', done: 50, total: 100)]);
       expect(find.textContaining('Downloading... 50%'), findsOneWidget);
+      // the words only report; the button beside them stops it
       await t.tap(find.textContaining('Downloading... 50%'));
+      await t.pumpAndSettle();
+      expect(find.text('Stop and remove'), findsNothing);
+      await t.tap(find.text('Stop the download'));
       await t.pumpAndSettle();
       expect(backend.methods, isEmpty);
       await t.tap(find.text('Stop and remove'));
@@ -486,33 +490,40 @@ void main() {
       expect(find.textContaining('Downloaded (9.0 MB)'), findsOneWidget);
       await t.tap(find.textContaining('Downloaded (9.0 MB)'));
       await t.pumpAndSettle();
+      expect(find.text('Remove'), findsNothing);
+      await t.tap(find.text('Delete download'));
+      await t.pumpAndSettle();
       expect(backend.methods, isEmpty);
       await t.tap(find.text('Remove'));
       await t.pumpAndSettle();
       expect(backend.methods.last, 'deleteDownload');
     });
 
-    testWidgets('a download that is running or finished is not drawn in the '
-        'danger red: only the question that deletes it is', (t) async {
+    testWidgets('how a download stands is said in plain words, and only the '
+        'button that stops or deletes it is red', (t) async {
       await openBook(t);
-      Color? colourOf(String words) {
-        final text = find.textContaining(words);
-        final button = t.widget<ButtonStyleButton>(
-          find.ancestor(
-            of: text,
-            matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-          ),
-        );
-        return button.style?.foregroundColor?.resolve({});
-      }
+      Color? colourOfWords(String words) =>
+          t.widget<Text>(find.textContaining(words)).style?.color;
+      Color? colourOfButton(String words) => t
+          .widget<ButtonStyleButton>(
+            find.ancestor(
+              of: find.text(words),
+              matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+            ),
+          )
+          .style
+          ?.foregroundColor
+          ?.resolve({});
 
       final red = Theme.of(t.element(find.byType(AbsBookScreen)))
           .colorScheme
           .error;
       await pushDownloads(t, [dl(state: 'downloading', done: 50, total: 100)]);
-      expect(colourOf('Downloading... 50%'), isNot(red));
+      expect(colourOfWords('Downloading... 50%'), isNot(red));
+      expect(colourOfButton('Stop the download'), red);
       await pushDownloads(t, [dl()]);
-      expect(colourOf('Downloaded (9.0 MB)'), isNot(red));
+      expect(colourOfWords('Downloaded (9.0 MB)'), isNot(red));
+      expect(colourOfButton('Delete download'), red);
     });
 
     testWidgets('offers the place the server holds when it is well ahead', (
@@ -552,7 +563,7 @@ void main() {
     ) async {
       await show(t, ListenSettingsScreen(kit: kit));
       expect(kit.prefs.wifiOnly, isTrue);
-      await t.tap(find.text('Download on Wi-Fi only'));
+      await t.tap(find.text('Wi-Fi only'));
       await t.pumpAndSettle();
       expect(kit.prefs.wifiOnly, isFalse);
       final sent = backend.calls.where((c) => c.$1 == 'setSettings').last.$2!;

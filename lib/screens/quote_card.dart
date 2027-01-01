@@ -14,8 +14,8 @@ import '../text/text_direction.dart';
 import '../text/soft_breaks.dart';
 
 /// A quote drawn as a card: the words large, the translation under them, who and what it is from, and an
-/// edge in the quote's own colour. The same widget is what the reader sees and what becomes the picture
-/// they share or save, so the picture is never different from the screen.
+/// edge in the quote's own colour. No screen draws it, and only tests use it: the picture a reader shares or
+/// saves is `SharePicture` (lib/share/share_picture.dart), which [captureCard] below turns into a PNG.
 class QuoteCard extends StatelessWidget {
   const QuoteCard({
     super.key,
@@ -51,6 +51,11 @@ class QuoteCard extends StatelessWidget {
         color: scheme.surfaceContainerHigh,
         child: IntrinsicHeight(
           child: Row(
+            // the colour bar stands on the side the words start at
+            textDirection: textDirectionOf(
+              quote.text,
+              language: quote.language,
+            ),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(width: 8, color: quoteColour(quote.color)),

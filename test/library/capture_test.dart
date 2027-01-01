@@ -109,6 +109,26 @@ void main() {
     }
 
     testWidgets(
+      'the empty screen says what will happen and its two buttons fill the width',
+      (tester) async {
+        await open(tester);
+        final help = find.textContaining('the words are read on this phone');
+        expect(help, findsOneWidget);
+        for (final label in ['Take a photo', 'Choose a picture']) {
+          final button = find.ancestor(
+            of: find.text(label),
+            matching: find.byWidgetPredicate((w) => w is FilledButton),
+          );
+          expect(tester.getSize(button).width, 800 - 32, reason: label);
+        }
+        // once there is a picture, the text read from it says what to do
+        await tester.tap(find.text('Take a photo'));
+        await tester.pumpAndSettle();
+        expect(help, findsNothing);
+      },
+    );
+
+    testWidgets(
       'a photo is read in the chosen language and shown as editable text',
       (tester) async {
         await open(tester);

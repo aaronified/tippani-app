@@ -15,7 +15,7 @@
   unpaired; the Account page reads its own three answers through `getJsonKept` instead. A read of what was just saved is live (`getJsonLive`), so an old
   copy is never served in place of a timeout. A screen that shows a kept answer says so, with its date: by one broken-link mark and one toast for the whole app ([ADR-0033](ADR-0033-The-Broken-Link-Is-One-Mark-And-One-Toast.md)), not a note on each screen.
   Small writes outside anthologies and settings wait the same way (`OfflineWrites`, `outbox.writes`): a tag's name, colour or style, a tag deleted, an
-  item restored from the bin and a context rule. Each is applied at once to the kept copy of the screen it changes, goes up in order, and is dropped
+  item restored from the bin and a context rule; so does the note that a quote was shared (`POST /review/seen`, which changes no screen). Each of the others is applied at once to the kept copy of the screen it changes. All go up in order, and one is dropped
   with a line in the app log when the server refuses it. A change made when the server is back goes after the ones that waited. What cannot be undone
   (merging tags, deleting for good, emptying the bin) and what has to be answered (a password, a name check) stays online and says so.
   What a shelf and a work page draw is kept too (`keepWorkExtras`, after a sync): cover pictures, and each work's details and cast, at most 60
@@ -30,8 +30,9 @@
   screen that still holds the temporary id keeps working. A change the server refuses is dropped and shown. Preferences keep the settings changed offline
   apart, each with the value the phone held when it was made: it is sent only while the server still holds that value, so a setting changed on the web
   meanwhile wins, and the read-back never overwrites what is still waiting.
-- **The context of every synced quote is kept on the phone**, one file each (`FileContextStore`): after each sync run the phone asks which quotes of each
-  work have one (`/sources/context-ids`) and fetches those it does not hold, 150 a run. A quote the server lists but cannot find is noted as having none
+- **The context of every synced quote is kept on the phone**, one file each (`FileContextStore`): after each sync run the phone reads the list of source
+  files once (`/sources/all`), asks only the works whose files gave context which of their quotes have one (`/sources/context-ids`), and fetches those it
+  does not hold, 150 a run. A server older than 3.4.2 has no list, so each work is asked. A quote the server lists but cannot find is noted as having none
   for a week. With no server the widest window kept answers whatever was asked.
 - **The Server tab is everything the server holds.** Besides the connection, sync, devices, statistics, the bin, metadata, Checks, source files and
   administration, it carries **Your settings on the server**: the account, language, text and quotes, colours, sections (with how long the bin keeps

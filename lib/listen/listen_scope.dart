@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../app_controller.dart';
 import '../library/book_files.dart';
 import 'listen_kit.dart';
 import 'mirror/edition_store.dart';
@@ -14,6 +15,7 @@ class ListenScope extends InheritedWidget {
     this.openWork,
     this.openBookmarks,
     this.bookFiles,
+    this.controller,
     required super.child,
   });
 
@@ -22,6 +24,9 @@ class ListenScope extends InheritedWidget {
 
   /// A book's files on this phone (Grimmory's EPUB, PDF and so on) and the downloads of them; null where the app has none.
   final BookFiles? bookFiles;
+
+  /// The connection, for the server's part of the listening pages; null where the app has none (a test).
+  final AppController? controller;
 
   /// Opens Settings > Server > Audiobookshelf (the server route, ADR-0046) from a screen that finds Audiobookshelf
   /// not available ([AbsAccount.available]); null where the app has no such screen to open.
@@ -43,6 +48,7 @@ class ListenScope extends InheritedWidget {
       old.kit != kit ||
       old.editions != editions ||
       old.bookFiles != bookFiles ||
+      old.controller != controller ||
       (old.openAbsSettings == null) != (openAbsSettings == null) ||
       (old.openBookmarks == null) != (openBookmarks == null) ||
       (old.openWork == null) != (openWork == null);

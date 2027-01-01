@@ -9,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 import '../api/api_client.dart';
 import '../api/capabilities.dart';
 import '../app_controller.dart';
+import '../lookup/check.dart' show LocalCovers;
+import '../lookup/pictures.dart' show imageWidth;
 import '../sync/fingerprint.dart';
 import 'models.dart';
 import 'poster.dart';
@@ -24,6 +26,10 @@ abstract class CoverSource {
   /// wide when the server can make one, so a shelf does not download every cover at the size it was scanned. Never
   /// what the full-screen view or the work page show: those ask [fileFor], the original. By default the original.
   Future<File?> tileFor(String name, int pixels) => fileFor(name);
+
+  /// The best copy of [name] already on the phone, the original or a small one, without asking the server; null when
+  /// there is none. By default none.
+  Future<File?> keptCopy(String name) async => null;
 
   /// One asker of [name] no longer needs it (a tile scrolled away before its picture came). A fetch nobody is still
   /// waiting for is not started. Nothing by default.
@@ -73,7 +79,7 @@ final coverName = RegExp(r'^[0-9a-f]{16}\.(jpg|png|webp|gif|svg)$');
 /// server's copy at 120, 240 or 480 pixels wide (`?w=`, from a server that lists `cover-thumbnails`), for a tile
 /// ([tileFor]); it is never answered for the original, it goes when its cover goes, and Android's backup leaves its
 /// folder out (it is made again on request).
-class CoverCache implements CoverSource {
+class CoverCache implements CoverSource, LocalCovers {
   CoverCache(
     this._controller, {
     this._folder,
@@ -185,9 +191,17 @@ class CoverCache implements CoverSource {
     return null;
   }
 
+  @override
+  Future<int> widthOfKept(String name) async {
+    if (!coverName.hasMatch(name)) return 0;
+    final file = File('${(await _dir()).path}/$name');
+    return await file.exists() ? imageWidth(await file.readAsBytes()) : 0;
+  }
+
   /// Keeps [bytes], a picture chosen on the phone, under a name of the server's own shape and returns that
   /// name, so a screen draws it at once while the upload waits for the server. The server names the picture
   /// again when it takes it, and the screens follow that name.
+  @override
   Future<String> keepLocal(Uint8List bytes, String fileName) async {
     final dot = fileName.lastIndexOf('.');
     final ext = dot < 0 ? '' : fileName.substring(dot + 1).toLowerCase();
@@ -274,6 +288,18 @@ class CoverCache implements CoverSource {
       }
     }
     return gone;
+  }
+
+  @override
+  Future<File?> keptCopy(String name) async {
+    if (!coverName.hasMatch(name)) return null;
+    final original = File('${(await _dir()).path}/$name');
+    if (await original.exists()) return original;
+    for (final w in thumbWidths.reversed) {
+      final thumb = await _thumbOnDisk(name, w);
+      if (thumb != null) return thumb;
+    }
+    return null;
   }
 
   /// Whether a picture of [name] is already on the phone: the original, or a small copy of it.

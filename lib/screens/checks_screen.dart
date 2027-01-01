@@ -2,30 +2,35 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/message_bar.dart';
 import '../api/server_call.dart';
 import '../checks/checks_service.dart';
 import '../imports/import_picker.dart';
 import '../imports/import_service.dart';
 import '../imports/markdown_import.dart';
 import '../library/library_store.dart';
+import '../people/choices.dart';
 import '../sync/auto_sync.dart';
 import '../listen/listen_scope.dart';
+import 'checks_people.dart';
 import 'checks_tabs.dart';
 import 'listen/bookmarks_screen.dart';
 import 'duplicates_tab.dart';
+import 'imports_waiting_card.dart';
 import 'series_tab.dart';
 import 'staging_screen.dart';
 import '../l10n/l10n.dart';
-import '../widgets/edge_fade_row.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/fading_tabs.dart';
+import '../widgets/app_field.dart';
 
-/// The tab Import and checks opens on.
-enum ChecksTab { imports, bookmarks }
+/// The tab Import and checks opens on. One the screen does not draw (no server checks, no library) opens the first.
+enum ChecksTab { imports, bookmarks, marks, duplicates, people }
 
 /// Where the things that wait on the reader are: files imported into the server's queue, stray marks in the
-/// words, corrections from a work's own file, and times and places from it. Each tab carries a count of what is
-/// waiting. Importing a Markdown file into this phone works with no server.
+/// words, corrections from a work's own file, times and places from it, and names several people share (ADR-0164).
+/// Each tab carries a count of what is waiting. Importing a Markdown file into this phone works with no server.
 class ChecksScreen extends StatefulWidget {
   const ChecksScreen({
     super.key,
@@ -54,6 +59,12 @@ class _ChecksScreenState extends State<ChecksScreen> {
   int _duplicates = 0;
   int _series = 0;
 
+  /// The questions of who a name means, and whether their tab is drawn. A tab found to be wanted only after the
+  /// screen was built goes last, so no tab moves under the reader.
+  PeopleChoices? _choices;
+  bool _peopleNow = false, _peopleLater = false;
+  int _people = 0;
+
   bool get _server => widget.imports?.available == true;
 
   @override
@@ -61,11 +72,36 @@ class _ChecksScreenState extends State<ChecksScreen> {
     super.didChangeDependencies();
     if (!_counted) {
       _counted = true;
+      _choices = PeopleChoicesScope.of(context);
+      _peopleNow = _choices?.offeredNow ?? false;
+      _choices?.changes.addListener(_countPeople);
       _refreshCounts();
+      _countPeople();
     }
   }
 
   bool _counted = false;
+
+  @override
+  void dispose() {
+    _choices?.changes.removeListener(_countPeople);
+    super.dispose();
+  }
+
+  Future<void> _countPeople() async {
+    final choices = _choices;
+    if (choices == null) return;
+    try {
+      if (!_peopleNow && !_peopleLater) {
+        if (!await choices.offered() || !mounted) return;
+        setState(() => _peopleLater = true);
+      }
+      final rows = await choices.waiting();
+      if (mounted) setState(() => _people = rows.length);
+    } on ServerException {
+      // the tab says what went wrong when it opens
+    }
+  }
 
   Future<void> _refreshCounts() async {
     final lib = widget.library;
@@ -100,7 +136,10 @@ class _ChecksScreenState extends State<ChecksScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(label),
-        if (n > 0) ...[const SizedBox(width: 6), Badge(label: Text('$n'))],
+        if (n > 0) ...[
+          const SizedBox(width: 6),
+          Badge(label: Text(countText(n))),
+        ],
       ],
     ),
   );
@@ -109,6 +148,19 @@ class _ChecksScreenState extends State<ChecksScreen> {
   Widget build(BuildContext context) {
     final checks = widget.checks;
     final kit = ListenScope.of(context)?.kit;
+    // where each tab that can be asked for stands, as they are added
+    var opensOn = 0;
+    void note(ChecksTab tab, int at) {
+      if (widget.initialTab == tab) opensOn = at;
+    }
+
+    final choices = _choices;
+    final people = choices == null || !(_peopleNow || _peopleLater)
+        ? null
+        : (
+            _tab(context.tr('checks.tab.people.label'), _people),
+            PeopleTab(choices: choices),
+          );
     final tabs = <(Widget, Widget)>[
       (
         _tab(context.tr('staging.title'), _pending),
@@ -148,7 +200,21 @@ class _ChecksScreenState extends State<ChecksScreen> {
       ],
     ];
     final lib = widget.library;
+    if (kit != null) note(ChecksTab.bookmarks, 1);
+    if (checks != null) note(ChecksTab.marks, kit != null ? 2 : 1);
+    // third, where the reader sees it without sliding the row
+    if (people != null && _peopleNow) {
+      final at = tabs.length < 2 ? tabs.length : 2;
+      tabs.insert(at, people);
+      if (widget.initialTab == ChecksTab.marks &&
+          checks != null &&
+          opensOn >= at) {
+        opensOn++;
+      }
+      note(ChecksTab.people, at);
+    }
     if (lib != null) {
+      note(ChecksTab.duplicates, tabs.length);
       tabs.add((
         _tab(context.tr('app.duplicates.tab'), _duplicates),
         DuplicatesTab(library: lib, onChanged: _refreshCounts),
@@ -158,19 +224,23 @@ class _ChecksScreenState extends State<ChecksScreen> {
         SeriesTab(library: lib, onChanged: _refreshCounts),
       ));
     }
+    if (people != null && !_peopleNow) {
+      note(ChecksTab.people, tabs.length);
+      tabs.add(people);
+    }
     return DefaultTabController(
       length: tabs.length,
-      initialIndex: widget.initialTab == ChecksTab.bookmarks && kit != null
-          ? 1
-          : 0,
+      initialIndex: opensOn,
       child: Scaffold(
         appBar: ShellAppBar(
           title: Text(context.tr('app.checks_entry.import_and_checks')),
           bottom: tabs.length > 1
-              ? _FadingTabs([for (final t in tabs) t.$1])
+              ? FadingTabs([for (final t in tabs) t.$1])
               : null,
         ),
-        body: TabBarView(children: [for (final t in tabs) t.$2]),
+        body: AboveTheMessage(
+          child: TabBarView(children: [for (final t in tabs) t.$2]),
+        ),
       ),
     );
   }
@@ -303,25 +373,16 @@ class _ImportsTabState extends State<ImportsTab> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: _spaced([
         if (_server && pending > 0)
-          SurfaceCard(
-            color: scheme.primaryContainer,
-            child: ListTile(
-              leading: Icon(Ti.inbox, color: scheme.onPrimaryContainer),
-              title: Text(
-                trn('app.dashboard.imports_waiting', pending),
-                style: TextStyle(color: scheme.onPrimaryContainer),
-              ),
-              trailing: FilledButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => StagingScreen(
-                      service: widget.imports!,
-                      onApproved: widget.onApproved,
-                      onChanged: widget.onPending,
-                    ),
-                  ),
+          ImportsWaitingCard(
+            count: pending,
+            padding: EdgeInsets.zero,
+            onReview: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => StagingScreen(
+                  service: widget.imports!,
+                  onApproved: widget.onApproved,
+                  onChanged: widget.onPending,
                 ),
-                child: Text(context.tr('settings.section.review.label')),
               ),
             ),
           ),
@@ -578,14 +639,9 @@ class _ResultCardState extends State<_ResultCard> {
               Row(
                 children: [
                   Expanded(
-                    child: DropdownButtonFormField<String>(
-                      icon: const Icon(Ti.chevronDown),
-                      initialValue: _as,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: context.tr('import.read-as.label'),
-                        border: OutlineInputBorder(),
-                      ),
+                    child: AppDropdown<String>(
+                      value: _as,
+                      label: context.tr('import.read-as.label'),
                       items: [
                         for (final s in importSources)
                           DropdownMenuItem(value: s.kind, child: Text(s.title)),
@@ -625,21 +681,3 @@ List<Widget> _spaced(List<Widget> children) => [
     children[i],
   ],
 ];
-
-/// The tabs scroll sideways when they do not fit, so the edge they can still scroll toward fades, as every other
-/// sideways row does (ADR-0118); a tab and its count cut off hard at the screen's edge read as broken (F-053).
-class _FadingTabs extends StatelessWidget implements PreferredSizeWidget {
-  const _FadingTabs(this.tabs);
-
-  final List<Widget> tabs;
-
-  TabBar get _bar =>
-      TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: tabs);
-
-  @override
-  Size get preferredSize => _bar.preferredSize;
-
-  // under the title, on the bar's one surface, as a bar's tabs are (ADR-0121)
-  @override
-  Widget build(BuildContext context) => EdgeFade(child: _bar);
-}

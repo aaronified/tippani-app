@@ -5,6 +5,9 @@ import 'capture_screen.dart' show CapturedText;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/field_edge_fade.dart';
+import '../widgets/problem_note.dart';
+import '../widgets/app_field.dart';
 
 /// Turns speech into words: press the microphone, say them, press again, and correct the text. Pops a
 /// [CapturedText] for the quote form to put in the words. The app keeps no audio.
@@ -95,12 +98,9 @@ class _VoiceScreenState extends State<VoiceScreen> {
         builder: (context) => ListView(
           padding: PageHead.under(context, const EdgeInsets.all(16)),
           children: [
-            DropdownButtonFormField<String>(
-              icon: const Icon(Ti.chevronDown),
-              initialValue: _locale,
-              decoration: InputDecoration(
-                labelText: context.tr('app.voice.language_you_will_speak'),
-              ),
+            AppDropdown<String>(
+              value: _locale,
+              label: context.tr('app.voice.language_you_will_speak'),
               items: [
                 for (final e in voiceLocales.entries)
                   DropdownMenuItem(
@@ -136,28 +136,30 @@ class _VoiceScreenState extends State<VoiceScreen> {
             ],
             if (_problem != null) ...[
               const SizedBox(height: 16),
-              Text(_problem!, style: TextStyle(color: theme.colorScheme.error)),
+              ProblemNote(message: _problem!),
             ],
             const SizedBox(height: 16),
-            TextField(
-              textCapitalization: TextCapitalization.sentences,
-              controller: _text,
-              minLines: 4,
-              maxLines: 12,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: context.tr('app.voice.the_words_as_heard'),
-                helperText: context.tr(
-                  'app.voice.correct_anything_it_got_wrong',
-                ),
-                alignLabelWithHint: true,
+            FieldEdgeFade(
+              child: AppTextField(
+                textCapitalization: TextCapitalization.sentences,
+                controller: _text,
+                minLines: 4,
+                maxLines: 12,
+                onChanged: (_) => setState(() {}),
+                label: context.tr('app.quote_form.the_words'),
+                // nothing to correct before anything is heard, and new words would overwrite a correction
+                helper: _listening || _text.text.trim().isEmpty
+                    ? null
+                    : context.tr('app.voice.correct_anything_it_got_wrong'),
               ),
             ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _text.text.trim().isEmpty ? null : _use,
-              child: Text(context.tr('app.capture.use_this_text')),
-            ),
+            if (_text.text.trim().isNotEmpty) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _use,
+                child: Text(context.tr('app.capture.use_this_text')),
+              ),
+            ],
             const SizedBox(height: 12),
             Text(
               context.tr('app.voice.tippani_keeps_no_recording_your_phone'),

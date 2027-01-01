@@ -138,7 +138,7 @@ void main() {
     await show(t);
     expect(find.textContaining('Your server signs in once'), findsOne);
     expect(field('Host'), findsOneWidget);
-    expect(field('Port (optional)'), findsOneWidget);
+    expect(field('Port'), findsOneWidget);
     expect(find.text('Use HTTPS'), findsOneWidget);
     // the line that says a whole address can be pasted is in the form itself
     expect(find.textContaining('Paste a whole address'), findsOneWidget);
@@ -146,6 +146,23 @@ void main() {
     expect(field('Password'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Connect'), findsOneWidget);
     expect(find.text('Sync now'), findsNothing);
+  });
+
+  testWidgets('the password can be shown as it is typed', (t) async {
+    await show(t);
+    await t.enterText(field('Password'), 'hunter2');
+    bool hidden() => t
+        .widget<EditableText>(
+          find.descendant(
+            of: field('Password'),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .obscureText;
+    expect(hidden(), isTrue);
+    await t.tap(find.byTooltip('Show password'));
+    await t.pump();
+    expect(hidden(), isFalse);
   });
 
   testWidgets('Connect sends address, username and password, then forgets '
@@ -175,7 +192,7 @@ void main() {
       'the app has always sent', (t) async {
     await show(t);
     await t.enterText(field('Host'), '192.168.0.75');
-    await t.enterText(field('Port (optional)'), '13378');
+    await t.enterText(field('Port'), '13378');
     await t.tap(find.byType(SwitchListTile));
     await t.enterText(field('Username'), 'aro');
     await t.enterText(field('Password'), 'pw');
@@ -216,10 +233,7 @@ void main() {
     await t.enterText(field('Host'), 'http://192.168.0.75:3015');
     await t.pump();
     expect(t.widget<TextField>(field('Host')).controller!.text, '192.168.0.75');
-    expect(
-      t.widget<TextField>(field('Port (optional)')).controller!.text,
-      '3015',
-    );
+    expect(t.widget<TextField>(field('Port')).controller!.text, '3015');
     expect(
       t.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
       isFalse,
@@ -231,7 +245,7 @@ void main() {
   ) async {
     await show(t);
     await t.enterText(field('Host'), 'abs.example.net');
-    await t.enterText(field('Port (optional)'), '99999');
+    await t.enterText(field('Port'), '99999');
     await t.enterText(field('Username'), 'aro');
     await t.enterText(field('Password'), 'pw');
     await t.tap(find.widgetWithText(FilledButton, 'Connect'));
@@ -268,6 +282,48 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Connected'), findsNothing);
+  });
+
+  testWidgets('while it connects, the button spins and the screen says so', (
+    t,
+  ) async {
+    await show(t);
+    final wait = server.hold['PUT /integrations/abs'] = Completer<void>();
+    await t.enterText(field('Host'), 'https://abs.example.org');
+    await t.enterText(field('Username'), 'aro');
+    await t.enterText(field('Password'), 'pw');
+    expect(find.text('Connecting…'), findsNothing);
+    await t.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await t.pump();
+    expect(find.text('Connecting…'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(FilledButton, 'Connect'),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    wait.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Connecting…'), findsNothing);
+    expect(find.text('Connected'), findsOneWidget);
+  });
+
+  testWidgets('Sync now spins until the server has taken the press', (t) async {
+    server.status = connectedStatus();
+    await show(t);
+    final wait = server.hold['POST /integrations/abs/sync'] = Completer<void>();
+    await t.ensureVisible(find.widgetWithText(FilledButton, 'Sync now'));
+    await t.tap(find.widgetWithText(FilledButton, 'Sync now'));
+    await t.pump();
+    expect(find.text('Starting sync…'), findsOneWidget);
+    wait.complete();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('Starting sync…'), findsNothing);
+    // the run is followed for a while; let it give up before the test ends
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(minutes: 10));
   });
 
   testWidgets('Connect is not greyed out while the request runs', (t) async {
@@ -392,6 +448,40 @@ void main() {
     expect(find.text('Sync started'), findsOneWidget);
   });
 
+  testWidgets('Sync now says Synced, or why not, once the server has run it', (
+    t,
+  ) async {
+    for (final (ran, outcome, why, said) in [
+      ('2030-01-01T00:00:00Z', 'ok', '', 'Synced'),
+      (
+        '2030-01-02T00:00:00Z',
+        'failed',
+        'The disk is full.',
+        "Couldn't sync: The disk is full",
+      ),
+    ]) {
+      server.status = connectedStatus();
+      await show(t);
+      await t.tap(find.widgetWithText(FilledButton, 'Sync now'));
+      // the server is running it
+      server.status = {...connectedStatus(), 'syncing': true};
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Sync started'), findsOneWidget);
+      server.status = {
+        ...connectedStatus(),
+        'last_run_at': ran,
+        'last_outcome': outcome,
+        'last_message': why,
+      };
+      await t.pump(const Duration(seconds: 2));
+      await t.pumpAndSettle();
+      expect(find.text(said), findsOneWidget);
+      expect(find.text('Sync started'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('a refused Sync now says why and stays on screen', (t) async {
     server.status = connectedStatus();
     await show(t);
@@ -401,7 +491,10 @@ void main() {
     );
     await t.tap(find.widgetWithText(FilledButton, 'Sync now'));
     await t.pumpAndSettle();
-    expect(find.text('Audiobookshelf could not be reached.'), findsOneWidget);
+    expect(
+      find.text("Couldn't sync: Audiobookshelf could not be reached"),
+      findsOneWidget,
+    );
     expect(find.text('Sync started'), findsNothing);
   });
 
@@ -426,7 +519,7 @@ void main() {
       t.widget<TextField>(field('Host')).controller!.text,
       'abs.example.org',
     );
-    expect(t.widget<TextField>(field('Port (optional)')).controller!.text, '');
+    expect(t.widget<TextField>(field('Port')).controller!.text, '');
     expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isTrue);
     expect(t.widget<TextField>(field('Username')).controller!.text, 'aro');
     expect(t.widget<TextField>(field('Password')).controller!.text, isEmpty);
@@ -438,7 +531,7 @@ void main() {
       'nothing', (t) async {
     await show(t, features: const {});
     expect(
-      find.text('Update your Tippani server to 3.12 or newer.'),
+      find.text('Update your Tippani server to 3.19 or newer.'),
       findsOneWidget,
     );
     // the phone has had no sign-in of its own since ADR-0059, so the screen no longer promises one

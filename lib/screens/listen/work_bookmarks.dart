@@ -10,14 +10,16 @@ import '../../theme/tabler.dart';
 import 'bookmark_portion_screen.dart';
 import 'bookmarks_screen.dart' show bookmarkErrorToken;
 import 'listen_format.dart';
+import '../../widgets/app_chip.dart';
 
 /// The clips of a work's audiobooks that are not yet quotes, drawn as the same card as the pending imports above the
 /// quotes, and only when there is one to add (ADR-0113). Two rows show; the rest are behind "N more". Each row
 /// says when in the book it was pressed, the chapter, its first words (or that it is waiting for them) and whether
-/// they are ready; pressing a ready one opens the tuning screen, whose Add to annotations puts the quote on this page.
+/// they are ready; pressing one opens the tuning screen, whose Add to annotations puts the quote on this page. A row
+/// still waiting opens too, so its words can be typed (ADR-0055).
 ///
 /// Opening the page also puts words to the waiting clips (the native side refuses below 15% battery and while a
-/// book plays, and says which), because a clip cannot be tuned before it has words.
+/// book plays, and says which), because a clip cannot be added before it has words.
 class WorkBookmarks extends StatefulWidget {
   const WorkBookmarks({super.key, required this.workId, this.onAdded});
 
@@ -67,10 +69,7 @@ class _WorkBookmarksState extends State<WorkBookmarks> {
 
   List<BookmarkClip> _clips(ListenKit kit) => [
     for (final b in kit.player.bookmarks)
-      if (_items.contains(b.itemId) &&
-          b.stage != BookmarkStage.queued &&
-          b.stage != BookmarkStage.titled)
-        b,
+      if (_items.contains(b.itemId) && b.stage != BookmarkStage.queued) b,
   ];
 
   Future<void> _putWords(ListenKit kit) async {
@@ -164,8 +163,8 @@ class _WorkBookmarksState extends State<WorkBookmarks> {
           if (b.chapterTitle.isNotEmpty) b.chapterTitle,
         ].join(' · '),
       ),
-      trailing: Chip(
-        visualDensity: VisualDensity.compact,
+      trailing: AppChip(
+        compact: true,
         backgroundColor: ready
             ? scheme.primaryContainer
             : scheme.surfaceContainerHighest,
@@ -175,7 +174,7 @@ class _WorkBookmarksState extends State<WorkBookmarks> {
           ),
         ),
       ),
-      onTap: ready ? () => _tune(kit, b) : null,
+      onTap: () => _tune(kit, b),
     );
   }
 

@@ -139,7 +139,7 @@ void main() {
         ear.onWords!('simplfy');
         await tester.pump();
         await tester.enterText(
-          find.widgetWithText(TextField, 'The words, as heard'),
+          find.widgetWithText(TextField, 'The words'),
           'Simplify.',
         );
         await tester.tap(find.text('Use this text'));
@@ -154,10 +154,7 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      final button = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Use this text'),
-      );
-      expect(button.onPressed, isNull);
+      expect(find.text('Use this text'), findsNothing);
     });
   });
 
@@ -190,7 +187,7 @@ void main() {
       ear.onWords!('simplfy');
       await tester.pump();
       await tester.enterText(
-        find.widgetWithText(TextField, 'The words, as heard'),
+        find.widgetWithText(TextField, 'The words'),
         'Simplify.',
       );
       await tester.tap(find.text('Use this text'));

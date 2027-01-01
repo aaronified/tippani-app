@@ -14,6 +14,7 @@ void main() {
   testWidgets('an empty year reads "not said" in the same size as an empty '
       'language', (tester) async {
     await WorkPageRig.open(tester);
+    await WorkPageRig.showEmptyFields(tester);
     final year = tester.getSize(inRow('work-year', 'not said'));
     final language = tester.getSize(inRow('work-language', 'not said'));
     expect(year.height, language.height);
@@ -25,6 +26,19 @@ void main() {
     await WorkPageRig.open(tester);
     expect(inRow('work-creator', 'Author'), findsOneWidget);
     expect(inRow('work-creator', 'not said'), findsOneWidget);
+  });
+
+  testWidgets('an empty description being edited is bare: no "not said" to '
+      'type over', (tester) async {
+    await WorkPageRig.open(tester);
+    await tester.tap(find.byTooltip('Edit Description'));
+    await tester.pumpAndSettle();
+    final row = find.byKey(const ValueKey('work-description'));
+    expect(
+      find.descendant(of: row, matching: find.byType(TextField)),
+      findsOneWidget,
+    );
+    expect(inRow('work-description', 'not said'), findsNothing);
   });
 
   testWidgets('a work with no status shows Status as an outline, not a filled '

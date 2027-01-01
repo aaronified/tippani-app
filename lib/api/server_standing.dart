@@ -173,6 +173,11 @@ ServerStatus serverStatusOf({
   return ServerStatus(ServerStanding.connected, version: version);
 }
 
+/// The release to name where [feature] is missing: the one that brings everything [server] lacks, or, while the server
+/// has not answered, the feature's own.
+String versionToUpdateTo(ServerFeature feature, Capabilities? server) =>
+    (server == null ? null : serverVersionNeeded(server)) ?? feature.since;
+
 /// The release [server] must be updated to for everything the app offers, or null when it lacks nothing.
 String? serverVersionNeeded(Capabilities server) {
   String? needs;

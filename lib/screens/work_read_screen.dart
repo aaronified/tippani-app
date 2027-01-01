@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../library/quote_text.dart' show placeWords;
+import '../text/language_names.dart';
 import '../text/text_direction.dart';
 import '../theme/app_theme.dart';
 import '../share/share_subject.dart';
@@ -11,6 +13,10 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/chip_wrap.dart';
+import '../widgets/message_bar.dart';
+import '../widgets/app_chip.dart';
+import 'library_widgets.dart';
 
 /// A work's quotes as one document to read straight through, by chapter, in reading order. The reader sets
 /// the text size and whether translations and their own notes show, and can send the whole thing as text.
@@ -63,7 +69,9 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
             ? q.language
             : widget.work.language;
         if (!await _speaker.speak(q.text, language)) {
-          problem = tx('app.quote.no_voice_for', {'language': language});
+          problem = tx('app.quote.no_voice_for', {
+            'language': languageName(language),
+          });
           break;
         }
       }
@@ -84,96 +92,109 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
     final scheme = theme.colorScheme;
     final groups = groupByChapter(widget.quotes);
     return Scaffold(
-      appBar: ShellAppBar(
-        title: Text(widget.work.title),
-        actions: [
-          IconButton(
-            tooltip: _reading
-                ? context.tr('speech.stop.aria')
-                : context.tr('speech.play.aria'),
-            icon: Icon(_reading ? Ti.playerStop : Ti.volume),
-            onPressed: widget.quotes.isEmpty ? null : _toggleReading,
-          ),
-          IconButton(
-            tooltip: context.tr('app.work_read.share_all'),
-            icon: const Icon(Ti.share2),
-            onPressed: () => openShare(
-              context,
-              QuotesShare(
-                widget.quotes,
-                [widget.work],
-                work: widget.work,
-                // the switches this page already has
-                on: {
-                  'quote',
-                  if (_translations) 'translation',
-                  'chapter',
-                  'location',
-                  if (_notes) 'note',
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Material(
-            color: scheme.surfaceContainer,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Ti.textDecrease, size: IconSizes.dense),
-                      Expanded(
-                        child: Slider(
-                          value: _size,
-                          min: 14,
-                          max: 32,
-                          divisions: 9,
-                          label: context.tr('app.work_read.round', {
-                            'round': _size.round(),
-                          }),
-                          semanticFormatterCallback: (v) => context.tr(
-                            'app.work_read.text_size_round',
-                            {'round': v.round()},
-                          ),
-                          onChanged: (v) => setState(() => _size = v),
-                        ),
-                      ),
-                      const Icon(Ti.textIncrease, size: IconSizes.dense),
-                    ],
+      // the page runs under its top (ADR-0119), which is one floating surface (ADR-0121): the bar, and in it the text
+      // size and what shows
+      extendBodyBehindAppBar: true,
+      body: AboveTheMessage(
+        child: UnderTopBar(
+          bar: TopBarUnit(
+            children: [
+              ShellBarRow(
+                title: Text(widget.work.title),
+                actions: [
+                  IconButton(
+                    tooltip: _reading
+                        ? context.tr('speech.stop.aria')
+                        : context.tr('speech.play.aria'),
+                    icon: Icon(_reading ? Ti.playerStop : Ti.volume),
+                    onPressed: widget.quotes.isEmpty ? null : _toggleReading,
                   ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      FilterChip(
-                        label: Text(context.tr('app.work_read.translations')),
-                        selected: _translations,
-                        onSelected: (v) => setState(() => _translations = v),
+                  IconButton(
+                    tooltip: context.tr('app.work_read.share_all'),
+                    icon: const Icon(Ti.share2),
+                    onPressed: () => openShare(
+                      context,
+                      QuotesShare(
+                        widget.quotes,
+                        [widget.work],
+                        work: widget.work,
+                        // the switches this page already has
+                        on: {
+                          'quote',
+                          if (_translations) 'translation',
+                          'chapter',
+                          'location',
+                          if (_notes) 'note',
+                        },
                       ),
-                      FilterChip(
-                        label: Text(context.tr('app.work_read.my_notes')),
-                        selected: _notes,
-                        onSelected: (v) => setState(() => _notes = v),
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ),
-            ),
-          ),
-          Expanded(
-            child: widget.quotes.isEmpty
-                ? Center(
-                    child: Text(
-                      context.tr('app.work_read.no_quotes_from_this_work_yet'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Ti.textDecrease, size: IconSizes.dense),
+                        Expanded(
+                          child: Slider(
+                            value: _size,
+                            min: 14,
+                            max: 32,
+                            divisions: 9,
+                            label: context.tr('app.work_read.round', {
+                              'round': _size.round(),
+                            }),
+                            semanticFormatterCallback: (v) => context.tr(
+                              'app.work_read.text_size_round',
+                              {'round': v.round()},
+                            ),
+                            onChanged: (v) => setState(() => _size = v),
+                          ),
+                        ),
+                        const Icon(Ti.textIncrease, size: IconSizes.dense),
+                      ],
                     ),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+                    ChipWrap(
+                      children: [
+                        AppChip.filter(
+                          label: Text(context.tr('app.work_read.translations')),
+                          selected: _translations,
+                          onSelected: (v) => setState(() => _translations = v),
+                        ),
+                        AppChip.filter(
+                          label: Text(context.tr('app.work_read.my_notes')),
+                          selected: _notes,
+                          onSelected: (v) => setState(() => _notes = v),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          child: widget.quotes.isEmpty
+              ? Builder(
+                  // the middle of what is left under the bar: lying down, the middle of the screen is behind it
+                  builder: (context) => Padding(
+                    padding: PageHead.under(context),
+                    child: EmptyState(
+                      icon: Ti.quote,
+                      title: context.tr(
+                        'app.work_read.no_quotes_from_this_work_yet',
+                      ),
+                    ),
+                  ),
+                )
+              : Builder(
+                  builder: (context) => ListView(
+                    padding: PageHead.under(
+                      context,
+                      const EdgeInsets.fromLTRB(20, 16, 20, 40),
+                    ),
                     children: [
                       for (final g in groups) ...[
                         if (g.name.isNotEmpty)
@@ -206,7 +227,10 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
                                   Padding(
                                     padding: const EdgeInsets.only(top: 4),
                                     child: Text(
-                                      q.location.trim(),
+                                      placeWords(
+                                        q.location,
+                                        book: widget.work.kind == WorkKind.book,
+                                      ),
                                       style: theme.textTheme.labelMedium
                                           ?.copyWith(
                                             color: scheme.onSurfaceVariant,
@@ -241,8 +265,8 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
                       ],
                     ],
                   ),
-          ),
-        ],
+                ),
+        ),
       ),
     );
   }

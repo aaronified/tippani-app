@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../text/rich_description.dart';
 
 import 'package:tippani/theme/icon_sizes.dart';
@@ -9,6 +11,7 @@ import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import 'limit_dot.dart';
 import '../text/text_direction.dart';
+import '../widgets/app_field.dart';
 
 /// Thrown by an `onSave` that refused the value (and said why): the field stays open with what was typed, so a
 /// refusal does not cost the reader their words.
@@ -45,6 +48,28 @@ class NotSaid extends StatelessWidget {
   }
 }
 
+/// Whether [words] need more than the one line a labelled row of width [rowWidth] has beside its label: such a value
+/// goes under the label, across the card.
+bool wrapsBesideLabel(
+  BuildContext context,
+  String words,
+  TextStyle? style,
+  double rowWidth,
+) {
+  final measure =
+      TextPainter(
+        text: TextSpan(text: words, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout(
+        maxWidth: (rowWidth - 32 - 112 - _keyHeight).clamp(0, double.infinity),
+      );
+  final wraps = measure.didExceedMaxLines;
+  measure.dispose();
+  return wraps;
+}
+
 /// The pair that ends an edit: a tick that confirms and a cross that discards.
 ///
 /// The tick takes the accent fill only when [armed], meaning the value now differs from what is stored, so a control
@@ -57,40 +82,89 @@ class EditKeys extends StatelessWidget {
     required this.armed,
     required this.onSave,
     required this.onDiscard,
+    this.saveTip,
+    this.discardTip,
+    this.tickKey = const ValueKey('edit-tick'),
+    this.crossKey = const ValueKey('edit-cross'),
+    this.count,
   });
 
   /// What is being edited, for the buttons' names ("Save translation").
   final String label;
+
+  /// The buttons' names where "Save" and "Discard" with [label] would not be said.
+  final String? saveTip, discardTip;
+  final Key tickKey, crossKey;
   final bool armed;
+
+  /// How many things the tick will change, worn on it while it is armed.
+  final int? count;
   final VoidCallback onSave;
   final VoidCallback onDiscard;
+
+  /// How wide the count's badge is drawn at the reader's text size: its figures and Material's padding, and never
+  /// narrower than it is tall.
+  double _badgeWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: '${count ?? ''}',
+        style: Theme.of(context).textTheme.labelSmall,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final wide = [16.0, painter.height, painter.width + 8].reduce(math.max);
+    painter.dispose();
+    return wide;
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // both keys are discs that grow with their glyph. A compact button takes its padding off the top and foot only, so
+    // a grown glyph made the armed tick a wide pill off the cross's line: a square side and no padding keep it round
+    final side = (MediaQuery.textScalerOf(context).scale(IconSizes.inline) + 12)
+        .clamp(32.0, _keyHeight);
     return SizedBox(
       height: _keyHeight,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton.outlined(
-            key: const ValueKey('edit-tick'),
-            tooltip: context.tr('app.detail.save_x', {'x': label}),
-            visualDensity: VisualDensity.compact,
-            style: armed
-                ? IconButton.styleFrom(
-                    backgroundColor: scheme.primary,
-                    foregroundColor: scheme.onPrimary,
-                    side: BorderSide.none,
-                  )
-                : null,
-            icon: const Icon(Ti.check, size: IconSizes.inline),
-            onPressed: onSave,
+          Badge(
+            isLabelVisible: armed && count != null,
+            label: Text('${count ?? ''}'),
+            // the badge grows with the text from where it starts, toward the cross: it is drawn back to end where
+            // the tick does
+            offset: Offset(
+              Theme.of(context).badgeTheme.largeSize ?? 16,
+              -4,
+            ).translate(-_badgeWidth(context), 0),
+            backgroundColor: scheme.inverseSurface,
+            textColor: scheme.onInverseSurface,
+            child: IconButton.outlined(
+              key: tickKey,
+              tooltip: saveTip ?? context.tr('app.detail.save_x', {'x': label}),
+              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(
+                padding: EdgeInsets.zero,
+                fixedSize: Size.square(side),
+                backgroundColor: armed ? scheme.primary : null,
+                foregroundColor: armed ? scheme.onPrimary : null,
+                side: armed ? BorderSide.none : null,
+              ),
+              icon: const Icon(Ti.check, size: IconSizes.inline),
+              onPressed: onSave,
+            ),
           ),
           IconButton(
-            key: const ValueKey('edit-cross'),
-            tooltip: context.tr('app.detail.discard_x', {'x': label}),
+            key: crossKey,
+            tooltip:
+                discardTip ?? context.tr('app.detail.discard_x', {'x': label}),
             visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(
+              padding: EdgeInsets.zero,
+              fixedSize: Size.square(side),
+            ),
             icon: Icon(
               Ti.x,
               size: IconSizes.inline,
@@ -104,8 +178,36 @@ class EditKeys extends StatelessWidget {
   }
 }
 
-/// The pencil beside a value. [enabled] false greys it and, when pressed, says why in [whyNot] instead of doing
-/// nothing in silence.
+/// A pencil's room with no pencil in it: a value the server keeps, with no server to write to, offers nothing to press
+/// (ADR-0132), and keeps its place in the column of values above and below it.
+const Widget noKey = SizedBox(width: _keyHeight, height: _keyHeight);
+
+/// The one line at the top of a card with rows that cannot be changed from here, saying why.
+class ServerKeptNote extends StatelessWidget {
+  const ServerKeptNote(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(
+          text,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The pencil beside a value. [whyNot] greys it and, when pressed, says why instead of doing nothing in silence: for a
+/// value edited somewhere else (a quote's author, which is its work's).
 class PencilKey extends StatelessWidget {
   const PencilKey({
     super.key,
@@ -163,7 +265,8 @@ class InlineText extends StatefulWidget {
     this.hint,
     this.quoted = false,
     this.rich = false,
-    this.lockedReason,
+    this.locked = false,
+    this.view,
     this.keyboard,
     this.caps = TextCapitalization.sentences,
     this.limitedWhy,
@@ -185,8 +288,12 @@ class InlineText extends StatefulWidget {
   final String value;
   final Future<void> Function(String value) onSave;
 
-  /// When set the pencil is greyed and says this instead of editing (a field the server owns, with no server to write to).
-  final String? lockedReason;
+  /// A field the server keeps, with no server to write to: it is read, and draws no pencil.
+  final bool locked;
+
+  /// How a value that is there reads at rest, where it is more than words (an author's chips); the field still edits
+  /// the value as typed text.
+  final Widget Function(BuildContext context, String value)? view;
   final TextInputType? keyboard;
   final TextCapitalization caps;
 
@@ -206,8 +313,8 @@ class InlineText extends StatefulWidget {
   /// What an empty field says; defaults to "not said".
   final String? placeholder;
 
-  /// What the open editor shows before anything is typed (the shape a value takes); defaults to [placeholder]. It
-  /// is never shown as the field's value.
+  /// What the open editor shows before anything is typed (the shape a value takes); without it the editor is bare,
+  /// since "not said" is no help to someone saying it. It is never shown as the field's value.
   final String? hint;
 
   @override
@@ -265,14 +372,16 @@ class _InlineTextState extends State<InlineText> {
     }
   }
 
-  /// A long note, description or About is read a few lines at a time on a page that has more below it: past
+  /// A long quote, note, description or About is read a few lines at a time on a page that has more below it: past
   /// [_foldedLines] lines it folds, with Show more, so what follows the field is not pushed out of reach.
   Widget _fold(
     BuildContext context,
     TextStyle style,
     Widget Function(int? maxLines) view,
   ) {
-    if (!widget.multiline || !widget.stacked || widget.value.trim().isEmpty) {
+    if (!widget.multiline ||
+        !(widget.stacked || widget.quoted) ||
+        widget.value.trim().isEmpty) {
       return view(null);
     }
     return LayoutBuilder(
@@ -316,29 +425,17 @@ class _InlineTextState extends State<InlineText> {
       return _layout(context, widget.stacked);
     }
     return LayoutBuilder(
-      builder: (context, box) {
-        final theme = Theme.of(context);
-        final measure =
-            TextPainter(
-              text: TextSpan(
-                text: widget.quoted
-                    ? inQuoteMarks(widget.value, _direction(widget.value))
-                    : widget.value,
-                style: widget.style ?? theme.textTheme.bodyLarge,
-              ),
-              textDirection: Directionality.of(context),
-              textScaler: MediaQuery.textScalerOf(context),
-              maxLines: 1,
-            )..layout(
-              maxWidth: (box.maxWidth - 32 - 112 - _keyHeight).clamp(
-                0,
-                double.infinity,
-              ),
-            );
-        final wraps = measure.didExceedMaxLines;
-        measure.dispose();
-        return _layout(context, wraps);
-      },
+      builder: (context, box) => _layout(
+        context,
+        wrapsBesideLabel(
+          context,
+          widget.quoted
+              ? inQuoteMarks(widget.value, _direction(widget.value))
+              : widget.value,
+          widget.style ?? Theme.of(context).textTheme.bodyLarge,
+          box.maxWidth,
+        ),
+      ),
     );
   }
 
@@ -377,12 +474,15 @@ class _InlineTextState extends State<InlineText> {
                 child: TypedDirection(
                   controller: _c,
                   language: widget.language,
-                  builder: (context, typed) => TextField(
+                  builder: (context, typed) => AppTextField(
                     controller: _c,
                     focusNode: _focus,
+                    look: AppFieldLook.bare,
+                    hint: widget.hint,
                     // the words turn as they are typed: the first Arabic letter sets an empty field right to left
                     textDirection: typed,
-                    textAlign: TextAlign.start,
+                    // where the value stood: at the row's end beside its label, at the start under it
+                    textAlign: startAligned ? TextAlign.start : rowEnd,
                     textCapitalization: widget.caps,
                     keyboardType: widget.keyboard,
                     style: style,
@@ -397,16 +497,15 @@ class _InlineTextState extends State<InlineText> {
                         ? TextInputAction.newline
                         : TextInputAction.done,
                     onSubmitted: widget.multiline ? null : (_) => _save(),
-                    decoration: InputDecoration.collapsed(
-                      hintText:
-                          widget.hint ??
-                          widget.placeholder ??
-                          context.tr('app.detail.not_said'),
-                    ),
                   ),
                 ),
               ),
             ),
+          )
+        : widget.view != null && !empty
+        ? Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: widget.view!(context, widget.value),
           )
         : _fold(
             context,
@@ -481,11 +580,9 @@ class _InlineTextState extends State<InlineText> {
               onDiscard: _discard,
             ),
           )
-        : PencilKey(
-            label: widget.label,
-            onPressed: _begin,
-            whyNot: widget.lockedReason,
-          );
+        : widget.locked
+        ? noKey
+        : PencilKey(label: widget.label, onPressed: _begin);
     final label = widget.showLabel
         ? LimitedLabel(
             label: widget.label,
@@ -514,9 +611,14 @@ class _InlineTextState extends State<InlineText> {
               text
             else
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                // a chip stands by itself, so its pencil follows it and stands level with it
+                crossAxisAlignment: widget.view == null
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.center,
                 children: [
-                  Expanded(child: text),
+                  (_editing || widget.view == null
+                      ? Expanded.new
+                      : Flexible.new)(child: text),
                   keys,
                 ],
               ),
@@ -546,7 +648,7 @@ class _InlineTextState extends State<InlineText> {
 
 /// A field whose value is chosen from a picker rather than typed. The pencil opens the picker straight away; what is
 /// chosen shows in the row at once, with the tick and cross beside it, and nothing is stored until the tick. Touching
-/// the value reopens the picker.
+/// the value reopens the picker. A picker that saves by itself ([pickerSaves]) has no tick or cross.
 ///
 /// [open] gets the anchor to float the picker beside, the current draft, and a function that records a new one, so a
 /// picker that chooses as you tap (tags) and one that closes on a choice (colour) both fit.
@@ -561,20 +663,30 @@ class InlineDraft<T> extends StatefulWidget {
     this.same,
     this.showLabel = true,
     this.limitedWhy,
-    this.lockedReason,
+    this.locked = false,
+    this.pickerSaves = false,
     this.stacked = false,
+    this.words,
   });
 
   /// Set where Grimmory holds only a nearest form of this value: a dot beside the label says why.
   final String? limitedWhy;
   final String label;
 
-  /// When set the pencil is greyed and says this instead of opening, as [InlineText]'s does.
-  final String? lockedReason;
+  /// As [InlineText.locked]: read only, with no pencil.
+  final bool locked;
+
+  /// The picker is a dialog with a Save of its own: what it gives back is stored then, and the row shows no tick and
+  /// cross of its own, which would ask for the same change twice (ADR-0132).
+  final bool pickerSaves;
 
   /// The label and its pencil sit on a line of their own and the value takes the card's whole width under them, for a
   /// value that runs to several lines (a set of chips), as [InlineText.stacked] does for long text.
   final bool stacked;
+
+  /// The value as one line of words, where it is drawn as words: one too long to stand beside its label then goes
+  /// under it, as [InlineText]'s does.
+  final String Function(T value)? words;
 
   /// False where the value says what it is by itself (a person's chip under its own caption): no label column, and the
   /// value starts at the edge.
@@ -605,11 +717,17 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
     final at = _anchor.currentContext;
     if (at == null) return;
     await widget.open(at, _value, (v) {
-      if (mounted) setState(() => _draft = v);
+      if (!mounted) return;
+      if (!widget.pickerSaves) return setState(() => _draft = v);
+      if (!_same(v, widget.saved)) _store(v);
     });
   }
 
   void _begin() {
+    if (widget.pickerSaves) {
+      _open();
+      return;
+    }
     setState(() {
       _editing = true;
       _draft = widget.saved;
@@ -622,12 +740,16 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
   void _discard() => setState(() => _editing = false);
 
   Future<void> _save() async {
-    if (_busy) return;
     if (_same(_value, widget.saved)) return _discard();
+    await _store(_value);
+  }
+
+  Future<void> _store(T value) async {
+    if (_busy) return;
     setState(() => _busy = true);
     var keep = false;
     try {
-      await widget.onSave(_value);
+      await widget.onSave(value);
     } on KeepOpen {
       keep = true;
     } finally {
@@ -642,6 +764,25 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final words = widget.words;
+    if (words == null || widget.stacked || !widget.showLabel) {
+      return _row(context, widget.stacked && widget.showLabel);
+    }
+    // measured on what is stored, so the row does not move under the reader while they are choosing
+    return LayoutBuilder(
+      builder: (context, box) => _row(
+        context,
+        wrapsBesideLabel(
+          context,
+          words(widget.saved),
+          Theme.of(context).textTheme.bodyLarge,
+          box.maxWidth,
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, bool stacked) {
     final theme = Theme.of(context);
     final view = widget.view(context, _value, _editing);
     final label = LimitedLabel(
@@ -658,12 +799,9 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
             onSave: _save,
             onDiscard: _discard,
           )
-        : PencilKey(
-            label: widget.label,
-            onPressed: _begin,
-            whyNot: widget.lockedReason,
-          );
-    final stacked = widget.stacked && widget.showLabel;
+        : widget.locked
+        ? noKey
+        : PencilKey(label: widget.label, onPressed: _begin);
     final value = KeyedSubtree(
       key: _anchor,
       child: _editing

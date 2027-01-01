@@ -10,6 +10,7 @@ import 'package:tippani/settings/settings_store.dart';
 import '../support/fake_checks.dart';
 import '../support/fake_server.dart';
 import '../support/memory_library.dart';
+import '../support/settings_nav.dart';
 
 Future<void> _open(
   WidgetTester tester, {
@@ -44,12 +45,11 @@ Future<void> _open(
   await tester.pumpAndSettle();
   await tester.tap(find.text('Settings'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Library'));
-  await tester.pumpAndSettle();
+  await openSettingsGroup(tester, 'Library tools');
 }
 
 void main() {
-  testWidgets('Settings has Import and checks, badged with what waits', (
+  testWidgets('Library tools has Import and what waits, badged', (
     tester,
   ) async {
     final imports = FakeImports()
@@ -62,11 +62,9 @@ void main() {
       );
     await _open(tester, imports: imports, checks: FakeChecks());
 
-    expect(find.text('Import and checks'), findsOneWidget);
-    expect(
-      find.text('5 imported quotes wait for your approval'),
-      findsOneWidget,
-    );
+    expect(find.text('Import a file'), findsOneWidget);
+    expect(find.text('Waiting for approval'), findsOneWidget);
+    expect(find.text('Quotes to approve'), findsOneWidget);
     expect(find.widgetWithText(Badge, '5'), findsOneWidget);
   });
 
@@ -74,8 +72,8 @@ void main() {
     'it opens the screen, with a Markdown import that needs no server',
     (tester) async {
       await _open(tester);
-      await tester.ensureVisible(find.text('Import and checks'));
-      await tester.tap(find.text('Import and checks'));
+      await tester.ensureVisible(find.text('Import a file'));
+      await tester.tap(find.text('Import a file'));
       await tester.pumpAndSettle();
       expect(find.text('Import Markdown into this phone'), findsOneWidget);
     },

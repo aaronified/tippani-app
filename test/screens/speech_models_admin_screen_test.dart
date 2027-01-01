@@ -238,11 +238,17 @@ void main() {
     server.refuse[tinyFetch()] = (503, words);
     await t.tap(fetchButton.first);
     await settle(t);
-    expect(find.text(words), findsOneWidget);
+    expect(
+      find.text("Couldn't fetch: Offline mode: nothing is fetched"),
+      findsOneWidget,
+    );
     // the card is back to what the server says
     expect(find.text('Not on the server'), findsNWidgets(2));
     await t.pump(const Duration(seconds: 30));
-    expect(find.text(words), findsOneWidget);
+    expect(
+      find.text("Couldn't fetch: Offline mode: nothing is fetched"),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a 503 with no words still says offline mode', (t) async {
@@ -258,9 +264,9 @@ void main() {
     server.refuse[tinyFetch()] = (403, '');
     await t.tap(fetchButton.first);
     await settle(t);
-    expect(find.text('Admins only.'), findsOneWidget);
+    expect(find.text("Couldn't fetch: Admins only"), findsOneWidget);
     await t.pump(const Duration(seconds: 30));
-    expect(find.text('Admins only.'), findsOneWidget);
+    expect(find.text("Couldn't fetch: Admins only"), findsOneWidget);
   });
 
   testWidgets("a refused remove (409) shows the server's words", (t) async {

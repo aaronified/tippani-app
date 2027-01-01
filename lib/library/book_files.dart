@@ -13,6 +13,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 
+import '../api/capabilities.dart';
+import '../api/server_standing.dart';
 import '../harness/transfers.dart';
 import 'models.dart' show Work;
 
@@ -115,6 +117,7 @@ class BookFiles extends ChangeNotifier {
     http.Client Function()? client,
     Future<void> Function(String path)? opener,
     this.workOf,
+    this.capabilities,
     this.respite = const Respite(),
   }) : _client = client ?? http.Client.new,
        _opener = opener ?? _share;
@@ -123,6 +126,18 @@ class BookFiles extends ChangeNotifier {
 
   /// How long a lost connection is waited out before the download fails.
   final Respite respite;
+
+  /// What the server last said it can do, or null when it has not said.
+  final Capabilities? Function()? capabilities;
+
+  /// The release to name when the server hands out no file: the one the greyed rows name where the server lacks
+  /// book files (ADR-0138), else the first that has them.
+  String get versionNeeded {
+    final server = capabilities?.call();
+    return ServerFeature.grimmoryFiles.lackedBy(server)
+        ? versionToUpdateTo(ServerFeature.grimmoryFiles, server)
+        : ServerFeature.grimmoryFiles.since;
+  }
 
   /// The work with this id, to name a file on the Downloads screen; null leaves them unnamed.
   final Future<Work?> Function(int workId)? workOf;

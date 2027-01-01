@@ -52,6 +52,9 @@ extension WorkAsDraft on Work {
     int? year,
     bool? yearCirca,
     bool clearYear = false,
+    String? monthDay,
+    bool? monthDayMine,
+    bool byReader = false,
   }) => WorkDraft(
     title: title ?? this.title,
     kind: kind ?? this.kind,
@@ -59,13 +62,16 @@ extension WorkAsDraft on Work {
     year: clearYear ? null : (year ?? this.year),
     // a year that is gone has nothing to be a guess about
     yearCirca: clearYear ? false : (yearCirca ?? this.yearCirca),
+    monthDay: monthDay,
+    monthDayMine: monthDayMine,
+    byReader: byReader,
     language: language ?? this.language,
   );
 }
 
 /// A field of a quote the reader can set on many at once.
 enum QuoteField {
-  speaker('anthologies.form.fields.credit.label'),
+  speaker('common.field.speaker.label'),
   chapter('board.sort.chapter.label'),
   location('app.bulk_ops.page_or_position'),
   language('app.quote_form.language_of_the_words');
@@ -191,8 +197,9 @@ class BulkOps {
   Future<BulkResult> setWorkField(
     List<Work> works,
     WorkField field,
-    String value,
-  ) async => _together(() async {
+    String value, {
+    bool circa = false,
+  }) async => _together(() async {
     final v = value.trim();
     final year = field == WorkField.year ? int.tryParse(v) : null;
     if (field == WorkField.year && v.isNotEmpty && year == null) {
@@ -207,9 +214,8 @@ class BulkOps {
       final same = switch (field) {
         WorkField.creator => w.creator == v,
         WorkField.language => w.language == v,
-        // A year typed here is the whole statement of it, so it is exact: a work that had the same number as a
-        // guess changes too (ADR-0116, where the year and its circa are one edit). The sheet has no Circa switch.
-        WorkField.year => w.year == year && !w.yearCirca,
+        // a year and its circa are one edit (ADR-0116): a work that had the same number as a guess changes too
+        WorkField.year => w.year == year && w.yearCirca == circa,
       };
       if (same) continue;
       await store.updateWork(w.id, switch (field) {
@@ -217,8 +223,9 @@ class BulkOps {
         WorkField.language => w.toDraft(language: v),
         WorkField.year => w.toDraft(
           year: year,
-          yearCirca: false,
+          yearCirca: year != null && circa,
           clearYear: year == null,
+          byReader: true,
         ),
       });
       n++;

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/capture/page_adjuster.dart';
 import 'package:tippani/capture/page_geometry.dart';
@@ -245,6 +246,105 @@ void main() {
         );
       });
     }
+
+    // Android takes a swipe from either side of the screen as Back: a corner's round mark (18 across) has to sit clear
+    // of that strip, whether the phone states its width or not.
+    for (final (back, clear) in [(0.0, 23.0), (30.0, 30.0), (40.0, 40.0)]) {
+      testWidgets('a wide picture leaves its corners clear of a $back dp back '
+          'swipe strip', (tester) async {
+        tester.view.physicalSize = const Size(412, 860);
+        tester.view.devicePixelRatio = 1;
+        tester.view.systemGestureInsets = FakeViewPadding(
+          left: back,
+          right: back,
+        );
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AdjustScreen(
+              imagePath: '/no/page.jpg',
+              adjuster: _Adjuster(width: 1600, height: 200),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Reset'));
+        await tester.pump();
+        final left = tester.getCenter(find.byKey(const Key('crop-tl'))).dx;
+        final right = tester.getCenter(find.byKey(const Key('crop-br'))).dx;
+        expect(left - 9, greaterThanOrEqualTo(clear));
+        expect(412 - right - 9, greaterThanOrEqualTo(clear));
+      });
+    }
+
+    // What the eye sees of the track: the colour drawn at a quarter and at two thirds of the way along it.
+    testWidgets('the turn slider is filled from the middle, so no turn looks '
+        'like none', (tester) async {
+      tester.view.physicalSize = const Size(412, 860);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final shot = GlobalKey();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: shot,
+          child: MaterialApp(
+            home: AdjustScreen(
+              imagePath: '/no/page.jpg',
+              adjuster: _Adjuster(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<List<int>> along(List<double> at) async {
+        final track = tester.getRect(find.byType(Slider));
+        late List<int> colours;
+        await tester.runAsync(() async {
+          final image =
+              await (shot.currentContext!.findRenderObject()!
+                      as RenderRepaintBoundary)
+                  .toImage();
+          final data = (await image.toByteData())!;
+          colours = [
+            for (final f in at)
+              data.getUint32(
+                ((track.left + track.width * f).round() +
+                        track.center.dy.round() * image.width) *
+                    4,
+              ),
+          ];
+          image.dispose();
+        });
+        return colours;
+      }
+
+      // Turn anticlockwise five times from -2.5: -5, then to 0, then to 5 the other way.
+      Future<void> turn(String way, int times) async {
+        for (var i = 0; i < times; i++) {
+          await tester.tap(find.byTooltip(way));
+          await tester.pumpAndSettle();
+        }
+      }
+
+      await turn('Turn clockwise', 5);
+      expect(find.text('Turned 0.0°'), findsOneWidget);
+      final [left, right] = await along([0.25, 0.75]);
+      expect(left, right, reason: 'at no turn neither half is filled');
+      final empty = left;
+
+      await turn('Turn clockwise', 18);
+      expect(find.text('Turned 9.0°'), findsOneWidget);
+      var [before, after] = await along([0.35, 0.65]);
+      expect(before, empty, reason: 'nothing is filled left of the middle');
+      expect(after, isNot(empty), reason: 'filled from the middle to 9°');
+
+      await turn('Turn anticlockwise', 36);
+      expect(find.text('Turned -9.0°'), findsOneWidget);
+      [before, after] = await along([0.35, 0.65]);
+      expect(before, isNot(empty), reason: 'filled from the middle to -9°');
+      expect(after, empty, reason: 'nothing is filled right of the middle');
+    });
 
     testWidgets('starts from what the app worked out', (tester) async {
       await open(tester);

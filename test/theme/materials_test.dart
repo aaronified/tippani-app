@@ -403,9 +403,39 @@ void main() {
       },
     );
 
+    testWidgets(
+      'the previews stand two to a row, and a dial\'s value keeps off the card\'s edge as its name does',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 1800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final (_, widget) = await app(tester);
+        await tester.pumpWidget(widget);
+        await tester.pumpAndSettle();
+        Rect tile(String slot) =>
+            tester.getRect(find.byKey(ValueKey('specimen-$slot')));
+        expect(tile('ground').width, greaterThan(150));
+        expect(tile('shell').top, tile('ground').top);
+        expect(tile('card').top, greaterThan(tile('ground').bottom));
+        // the card starts 16 in from the screen's edge; its words keep 16 more on either side
+        for (final value in find.textContaining(RegExp(r'^\d+%$')).evaluate()) {
+          expect(
+            tester.getRect(find.byWidget(value.widget).first).right,
+            lessThanOrEqualTo(412 - 16 - 16),
+          );
+        }
+      },
+    );
+
     testWidgets('choosing a set saves it to the account', (tester) async {
-      final (r, widget) = await app(tester);
-      await tester.pumpWidget(widget);
+      // the set is chosen on Look & language, above the way to the surfaces
+      final (r, _) = await app(tester);
+      await tester.pumpWidget(
+        PrefsScope(
+          source: r.prefs,
+          child: const MaterialApp(home: Scaffold(body: MaterialSetTile())),
+        ),
+      );
       await tester.tap(find.byKey(const ValueKey('material-set')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bindery'));
@@ -416,7 +446,11 @@ void main() {
     testWidgets('changing one surface saves only that slot', (tester) async {
       final (r, widget) = await app(tester);
       await tester.pumpWidget(widget);
-      await tester.ensureVisible(find.byKey(const ValueKey('slot-card')));
+      // to the middle: at the top it would stand under the bar
+      await Scrollable.ensureVisible(
+        tester.element(find.byKey(const ValueKey('slot-card'))),
+        alignment: 0.5,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('slot-card')));
       await tester.pumpAndSettle();
@@ -438,7 +472,11 @@ void main() {
         'tileCard': 'marble',
       });
       await tester.pumpWidget(widget);
-      await tester.ensureVisible(find.byKey(const ValueKey('slot-card')));
+      // to the middle: at the top it would stand under the bar
+      await Scrollable.ensureVisible(
+        tester.element(find.byKey(const ValueKey('slot-card'))),
+        alignment: 0.5,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('slot-card')));
       await tester.pumpAndSettle();

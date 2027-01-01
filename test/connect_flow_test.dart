@@ -10,6 +10,9 @@ import 'package:tippani/harness/harness.dart';
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/theme/tabler.dart';
+import 'package:tippani/text/soft_breaks.dart';
+
+import 'support/settings_nav.dart';
 
 late SettingsStore _store;
 
@@ -60,7 +63,7 @@ void main() {
   testWidgets('with no server it offers to connect', (tester) async {
     final c = await controllerAnswering((r) async => caps());
     await start(tester, c);
-    expect(find.text('Not connected to a server yet.'), findsOneWidget);
+    expect(find.text('Not connected to a server yet'), findsOneWidget);
     expect(find.text('Connect to your server'), findsOneWidget);
   });
 
@@ -79,9 +82,7 @@ void main() {
       expect(c.serverUrl, 'https://192.168.1.20:8124');
       // not "Connected" beside "Pair this phone": the phone cannot use the server until it is paired (issue #253)
       expect(
-        find.text(
-          'Tippani 3.6.2 answers here. This phone is not paired with it yet.',
-        ),
+        find.text('Found Tippani 3.6.2. This phone is not paired with it yet.'),
         findsOneWidget,
       );
       expect(find.textContaining('Connected'), findsNothing);
@@ -105,9 +106,7 @@ void main() {
       await openConnect(tester);
       await enterAndCheck(tester, '192.168.1.20:8124');
       expect(
-        find.text(
-          'Tippani 3.6.2 answers here. This phone is not paired with it yet.',
-        ),
+        find.text('Found Tippani 3.6.2. This phone is not paired with it yet.'),
         findsOneWidget,
       );
       // the bundled Bengali is read from the assets, which is real input and output
@@ -118,11 +117,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text(
-          'এখানে টিপ্পনী 3.6.2 সাড়া দিচ্ছে। এই ফোন এখনও তার সঙ্গে যুক্ত হয়নি।',
+          'টিপ্পনী 3.6.2 পাওয়া গেছে। এই ফোন এখনও তার সঙ্গে যুক্ত হয়নি।',
         ),
         findsOneWidget,
       );
-      expect(find.textContaining('answers here'), findsNothing);
+      expect(find.textContaining('Found Tippani'), findsNothing);
     },
   );
 
@@ -141,8 +140,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     final icon = tester.getCenter(find.byIcon(Ti.server)).dy;
-    final text = tester.getRect(find.textContaining('Tippani 3.6.2 answers'));
-    final title = tester.getRect(find.text('Server'));
+    final text = tester.getRect(find.textContaining('Found Tippani 3.6.2'));
+    final title = tester.getRect(find.byType(BreakableText));
     final middle = (title.top + text.bottom) / 2;
     expect((icon - middle).abs(), lessThan(8));
   });
@@ -220,7 +219,8 @@ void main() {
     await start(tester, c);
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Servers and sync'));
+    await openSettingsGroup(tester, 'Server and sync');
+    await tester.tap(find.text('Disconnect this phone'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Forget this server'));
     await tester.pumpAndSettle();

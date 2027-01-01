@@ -12,9 +12,10 @@ import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/listen/speech/speech_check.dart';
 import 'package:tippani/listen/speech/speech_model_engine.dart';
 import 'package:tippani/listen/speech/speech_model_files.dart';
-import 'package:tippani/screens/listen/listen_settings_screen.dart';
 import 'package:tippani/screens/listen/speech_check_screen.dart';
+import 'package:tippani/screens/settings/clips_page.dart';
 import 'package:tippani/settings/preference_scope.dart';
+import 'package:tippani/theme/material_surface.dart' show SurfaceCard;
 
 import '../support/fake_abs.dart';
 import '../support/fake_tippani.dart';
@@ -367,11 +368,14 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Download'), findsNothing);
-      // a model that is not in this version cannot be tested: its Test is greyed, and pressing it does nothing
-      expect(t.widget<FilledButton>(testIn('speech-own')).enabled, isFalse);
-      await t.tap(testIn('speech-own'), warnIfMissed: false);
-      await t.pumpAndSettle();
-      expect(text('Not available yet'), findsNothing);
+      // a model that is not in this version cannot be tested, so its row offers no button at all
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('speech-own')),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+        findsNothing,
+      );
       expect(kit.prefs.speechResults, isEmpty);
     });
 
@@ -404,6 +408,24 @@ void main() {
       expect((await engine.test()).available, isFalse);
     });
   });
+
+  // issue #333: on a plain card the three rows were the page's own colour in the dark
+  testWidgets(
+    'each route is on the app\'s raised card, as settings groups are',
+    (t) async {
+      await show(t);
+      for (final row in ['speech-phone', 'speech-own', 'speech-online']) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey(row)),
+            matching: find.byType(SurfaceCard),
+          ),
+          findsOneWidget,
+          reason: row,
+        );
+      }
+    },
+  );
 
   group('the screen never locks', () {
     testWidgets('a test in progress says so while other rows stay usable', (
@@ -452,7 +474,7 @@ void main() {
     });
 
     testWidgets(
-      'a server too old says to update it to 3.12, the release that brought the models',
+      'a server too old says to update it, to the one release that brings all it lacks',
       (t) async {
         final models = _Models(
           state: SpeechModelState.unavailable,
@@ -463,9 +485,16 @@ void main() {
         expect(
           text(
             'Your Tippani server does not have speech models yet. '
-            'Update it to 3.12 or newer.',
+            'Update it to 3.19 or newer.',
           ),
           findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('speech-own')),
+            matching: find.text('Test'),
+          ),
+          findsNothing,
         );
         await t.tap(find.text('Check again'));
         expect(models.asked, contains('refresh'));
@@ -683,12 +712,11 @@ void main() {
     });
   });
 
-  testWidgets('Settings > Bookmarks has the Speech check row that opens it', (
-    t,
-  ) async {
-    await show(t, screen: ListenSettingsScreen(kit: kit));
-    await t.scrollUntilVisible(find.text('Speech check'), 200);
-    await t.tap(find.text('Speech check'));
+  testWidgets('Settings > Clips into words has the row that opens the speech '
+      'check', (t) async {
+    await show(t, screen: ClipsPage(kit: kit));
+    await t.scrollUntilVisible(find.text('Try each way on a sample'), 200);
+    await t.tap(find.text('Try each way on a sample'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('speech-phone')), findsOneWidget);
   });

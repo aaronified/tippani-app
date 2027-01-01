@@ -344,10 +344,12 @@ void main() {
       'with no server the card reads and explains, and does not send',
       (tester) async {
         await open(tester, paired: false);
-        await tester.tap(find.byKey(const ValueKey('shelf-reading')));
-        await tester.pumpAndSettle();
+        // nothing to press that could not work, and nothing said of a server the phone does not have
+        expect(find.byType(ChoiceChip), findsNothing);
+        expect(find.byType(Slider), findsNothing);
+        expect(find.textContaining('server'), findsNothing);
+        expect(find.textContaining('Status'), findsOneWidget);
         expect(shelf.puts, isEmpty);
-        expect(find.textContaining('kept on your server'), findsOneWidget);
       },
     );
 
@@ -379,6 +381,56 @@ void main() {
       await tester.pumpAndSettle();
       expect(shelf.puts.single.$1, 'paused');
     });
+  });
+
+  testWidgets('the sheet and the date typed in it stay above the keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => DetailsScope(
+          source: _Shelf(),
+          child: WorkEditScope(service: _Edit(), child: child!),
+        ),
+        home: Scaffold(
+          body: ShelfButton(
+            work: _work(
+              details: const WorkDetails(
+                status: 'completed',
+                reads: [
+                  ReadEntry(
+                    id: 11,
+                    startedAt: '2016-01-03',
+                    finishedAt: '2016-01-28',
+                    outcome: 'finished',
+                  ),
+                ],
+              ),
+            ),
+            store: MemoryLibrary(),
+            onChanged: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('shelf-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('read-ended-11')),
+        matching: find.textContaining('2016'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final typing = find.byType(EditableText);
+    expect(typing, findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 340);
+    await tester.showKeyboard(typing);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(typing).bottom, lessThanOrEqualTo(800 - 340));
   });
 
   group('the reads in the sheet', () {
@@ -425,8 +477,8 @@ void main() {
       tester,
     ) async {
       final edit = await open(tester);
-      expect(find.text('2016-01-03'), findsOneWidget);
-      expect(find.text('2016-01-28'), findsOneWidget);
+      expect(find.text('3 January 2016'), findsOneWidget);
+      expect(find.text('28 January 2016'), findsOneWidget);
       await tester.tap(find.byTooltip('Delete'));
       await tester.pumpAndSettle();
       expect(edit.calls, isEmpty);

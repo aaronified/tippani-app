@@ -34,6 +34,36 @@ object ChunkPacker {
     /// stopped and not where the room ran out.
     const val CHOICE_SECONDS = 14.0
 
+    /// The audio given to the model before a chunk's first speech. The detector calls something speech only once it has
+    /// heard a quarter of a second of it without a break, and starts the piece there: a short first word and the stop
+    /// after it ("Not to...") lie before that, and were never read (#435).
+    const val LEAD_ROOM = 0.5
+
+    /// The audio given after a chunk's last speech, for a soft last sound the detector had already stopped hearing.
+    const val TAIL_ROOM = 0.35
+
+    /// The most audio one chunk may be, room included. sherpa-onnx reads 29.5 s of it and drops the rest.
+    const val MAX_WINDOW = 29.4
+
+    /// The stretch of a clip of [clipSeconds] to give the model for each of [chunks]: its speech with [LEAD_ROOM] before
+    /// and [TAIL_ROOM] after. Two neighbours never share audio, which would write a word twice: where the pause between
+    /// them is too short for both rooms, the earlier takes at most half of it and the later the rest.
+    fun windows(chunks: List<List<Span>>, clipSeconds: Double): List<Span> = chunks.indices.map { i ->
+        val start = chunks[i].first().start
+        val end = chunks[i].last().end
+        val before = if (i == 0) start else max(0.0, start - chunks[i - 1].last().end)
+        val after = if (i == chunks.size - 1) Double.MAX_VALUE else max(0.0, chunks[i + 1].first().start - end)
+        // What the chunk before takes of the pause is not this one's to read.
+        var lead = if (i == 0) min(LEAD_ROOM, before) else min(LEAD_ROOM, before - min(TAIL_ROOM, before / 2))
+        var tail = min(TAIL_ROOM, after / 2)
+        val spare = max(0.0, MAX_WINDOW - (end - start))
+        if (lead + tail > spare) {
+            tail = min(tail, spare / 2)
+            lead = min(lead, spare - tail)
+        }
+        Span(max(0.0, start - lead), min(clipSeconds, end + tail))
+    }
+
     /// [spans] in order, grouped. Each group runs from its first span's start to its last span's end, never more than
     /// [maxSeconds] unless a single span is longer (the detector's own limit keeps that from happening).
     fun pack(spans: List<Span>, maxSeconds: Double = MAX_SECONDS, choiceSeconds: Double = CHOICE_SECONDS): List<List<Span>> {
@@ -67,6 +97,9 @@ object ChunkPacker {
 /// Turns what the engine gave for one chunk into timed words.
 object WordTimes {
     private val SPACE = Regex("\\s+")
+
+    /// How long before the speech a chunk's first word may be said to start.
+    private const val FIRST_WORD_ROOM = 0.15
 
     /// The words of [text] with times worked out, not measured: each speech span gets a share of the letters equal to
     /// its share of the speech, and each word a share of its span by its length. Every word is marked estimated.
@@ -139,12 +172,18 @@ object WordTimes {
         }
         val want = text.trim().split(SPACE).count { it.isNotEmpty() }
         if (pieces.isEmpty() || Math.abs(pieces.size - want) > max(2, want / 5)) return null
+        // The model's alignment starts its first word where the audio it was given starts, silence and all. That one time
+        // is held to just before the speech, or before the second word when that is earlier: the detector missed what
+        // came first.
+        val speechFrom = spans.first().start
+        val earliest = min(speechFrom, pieces.getOrNull(1)?.start ?: speechFrom) - FIRST_WORD_ROOM
         return pieces.mapIndexed { i, p ->
             val next = if (i + 1 < pieces.size) pieces[i + 1].start else chunkEnd
+            val start = if (i == 0) max(p.start, earliest) else p.start
             // With no duration a word lasts until the next one, but never over the pause after the speech it is in.
-            val bound = spans.firstOrNull { p.start >= it.start - 0.05 && p.start < it.end }?.end ?: next
-            val end = (p.end ?: min(next, bound)).coerceIn(p.start, max(p.start, next))
-            TimedWord(p.text.toString(), p.start, end)
+            val bound = spans.firstOrNull { start >= it.start - 0.05 && start < it.end }?.end ?: next
+            val end = (p.end ?: min(next, bound)).coerceIn(start, max(start, next))
+            TimedWord(p.text.toString(), start, end)
         }
     }
 

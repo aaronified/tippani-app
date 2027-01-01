@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
-import '../detail/year_dialog.dart';
+import '../text/text_direction.dart';
+import '../library/quote_text.dart' show placeWords;
+import '../text/human_date.dart';
 import 'match_text.dart';
 import '../library/search_match.dart' show hiddenWorkMatch, hiddenQuoteMatch;
 import '../library/quote_chips.dart';
@@ -18,6 +20,7 @@ import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../speech/quote_speech.dart';
+import '../tags/tag_ops.dart' show foldTag;
 import '../widgets/edge_fade_row.dart';
 import '../library/cover_cache.dart' show WorkCover;
 import '../theme/app_theme.dart';
@@ -30,11 +33,12 @@ import '../library/work_order.dart' show readingOrder;
 import 'shelf_card.dart' show shelfStatusLabel;
 import 'work_form_screen.dart' show workKindLabel;
 import '../l10n/l10n.dart';
-import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../text/soft_breaks.dart';
+import '../widgets/large_text.dart';
+import 'shelf_row.dart';
 
 /// One quote in a list, as a card: the work it is from in a header (cover, title, who made it and where in it), the
 /// words in the serif beside a bar in the quote's colour, the people on it as chips, and a footer with its tags and
@@ -53,7 +57,11 @@ class QuoteTile extends StatelessWidget {
     this.onLongPress,
     this.selected = false,
     this.highlight = '',
+    this.leadTag,
   });
+
+  /// The tag this list is of: shown first among the card's tags, so it is seen without scrolling the row.
+  final String? leadTag;
 
   /// What the reader searched for; marked in the words, the work's title and the line under it, with a line of
   /// its own for a match in a place the card does not show (the note, the translation, who said it, a tag).
@@ -84,6 +92,14 @@ class QuoteTile extends StatelessWidget {
 
   Work? get _source => chipWork ?? work;
 
+  /// The card's tags, [leadTag] first.
+  List<String> get _tags {
+    final lead = leadTag;
+    if (lead == null) return quote.tags;
+    bool led(String t) => foldTag(t) == foldTag(lead);
+    return [...quote.tags.where(led), ...quote.tags.where((t) => !led(t))];
+  }
+
   static Widget _maybeTap(VoidCallback? onTap, Widget child) =>
       onTap == null ? child : InkWell(onTap: onTap, child: child);
 
@@ -113,20 +129,21 @@ class QuoteTile extends StatelessWidget {
       if (quote.speaker.isNotEmpty && !chips && !speakerHead) quote.speaker,
       if (work != null && work!.creator.isNotEmpty) work!.creator,
       if (quote.chapter.isNotEmpty) quote.chapter,
-      if (quote.location.isNotEmpty) quote.location,
+      if (quote.location.isNotEmpty)
+        placeWords(quote.location, book: _source?.kind == WorkKind.book),
       if (work == null && chipWork == null)
         context.tr('app.quote_card.noted_on', {
           'date': humanDay(quote.notedAt.toLocal()),
         }),
     ].join(' · ');
 
-    final star = IconButton(
+    final heart = IconButton(
       tooltip: quote.favorite
           ? context.tr('common.action.favourite.off.label')
           : context.tr('common.field.favourite.label'),
       visualDensity: VisualDensity.compact,
       icon: Icon(
-        quote.favorite ? Ti.starFilled : Ti.star,
+        quote.favorite ? Ti.heartFilled : Ti.heart,
         size: IconSizes.dense,
         color: quote.favorite ? scheme.primary : scheme.onSurfaceVariant,
       ),
@@ -134,14 +151,20 @@ class QuoteTile extends StatelessWidget {
     );
     // The bar in the quote's colour runs the height of the words. It stands behind them, pinned to their top and
     // bottom, rather than being measured first: a card measured twice was every card in a long list laid out twice.
+    // It stands on the side the words start at.
+    final rtl =
+        textDirectionOf(quote.text, language: quote.language) ==
+        TextDirection.rtl;
     final words = Stack(
       children: [
-        PositionedDirectional(
-          start: 0,
+        Positioned(
+          left: rtl ? null : 0,
+          right: rtl ? 0 : null,
           top: 0,
           bottom: 0,
           width: 5,
           child: DecoratedBox(
+            key: const ValueKey('quote-bar'),
             decoration: BoxDecoration(
               color: quoteColour(quote.color),
               borderRadius: BorderRadius.circular(3),
@@ -151,7 +174,7 @@ class QuoteTile extends StatelessWidget {
         // as wide as the card gives, as the row it replaces was
         Container(
           width: double.infinity,
-          padding: const EdgeInsetsDirectional.only(start: 17),
+          padding: EdgeInsets.only(left: rtl ? 0 : 17, right: rtl ? 17 : 0),
           child: matchText(
             context,
             quote.text,
@@ -219,11 +242,12 @@ class QuoteTile extends StatelessWidget {
                                   ),
                                 )
                               else if (speakerChip != null)
+                                // as wide as a cover and the note's box, so names start in one line down the list
                                 PersonFace(
                                   chip: speakerChip,
-                                  radius: 20,
+                                  radius: 18,
                                   fallback: CircleAvatar(
-                                    radius: 20,
+                                    radius: 18,
                                     backgroundColor: scheme.secondaryContainer,
                                     child: Text(
                                       speakerChip.name.characters.first
@@ -250,43 +274,47 @@ class QuoteTile extends StatelessWidget {
                                 ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    matchText(
-                                      context,
-                                      work?.title ??
-                                          (speakerHead
-                                              ? quote.speaker.trim()
-                                              : kindName.isNotEmpty
-                                              ? kindName
-                                              : context.tr(
-                                                  'app.quote_card.note',
-                                                )),
-                                      highlight,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: text.titleSmall,
-                                    ),
-                                    if (where.isNotEmpty)
+                                // its own context: the text size builds these words again, not the card's surface
+                                child: Builder(
+                                  builder: (context) => Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
                                       matchText(
                                         context,
-                                        where,
+                                        work?.title ??
+                                            (speakerHead
+                                                ? quote.speaker.trim()
+                                                : kindName.isNotEmpty
+                                                ? kindName
+                                                : context.tr(
+                                                    'app.quote_card.note',
+                                                  )),
                                         highlight,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: text.bodySmall?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                        ),
+                                        maxLines: nameLines(context, 1),
+                                        overflow: nameOverflow(context),
+                                        style: text.titleSmall,
                                       ),
-                                  ],
+                                      if (where.isNotEmpty)
+                                        matchText(
+                                          context,
+                                          where,
+                                          highlight,
+                                          maxLines: nameLines(context, 2),
+                                          overflow: nameOverflow(context),
+                                          style: text.bodySmall?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ),
-                      star,
+                      heart,
                     ],
                   ),
                 if (header)
@@ -304,7 +332,7 @@ class QuoteTile extends StatelessWidget {
                           child: words,
                         ),
                       ),
-                      star,
+                      heart,
                     ],
                   ),
                 if (hiddenQuoteMatch(quote, work, highlight) case final line?)
@@ -327,17 +355,13 @@ class QuoteTile extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
+                      // a card with no tags says nothing of them
                       child: quote.tags.isEmpty
-                          ? Text(
-                              context.tr('app.quote_card.no_tags'),
-                              style: text.labelMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            )
+                          ? const SizedBox.shrink()
                           : EdgeFadeRow(
                               gap: 6,
                               children: [
-                                for (final t in quote.tags)
+                                for (final t in _tags)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 8,
@@ -417,7 +441,7 @@ class _CardActions extends StatelessWidget {
           Ti.share2,
           QuoteAction.share,
         ),
-        // the star is the card's own button too, so the menu leaves Favourite out
+        // the heart is the card's own button too, so the menu leaves Favourite out
         QuoteMenuButton(
           menu: menu,
           onCard: quoteCardButtons,
@@ -508,7 +532,7 @@ List<_FormChip> _quoteChips(
     _FormChip(
       Ti.quote,
       forms.quotes > 0
-          ? context.tr('app.library.form_quotes_n', {'n': forms.quotes})
+          ? countWords('quote', forms.quotes)
           : context.tr('app.library.form_no_quotes'),
     ),
 ];
@@ -654,8 +678,7 @@ class WorkTile extends StatelessWidget {
     final makers = creditNames(work.creator);
     final meta = [
       if (work.creator.isNotEmpty) work.creator,
-      if (work.year != null)
-        workYearText(context, work.year!, circa: work.yearCirca),
+      if (work.year != null) yearText(work.year!, circa: work.yearCirca),
     ].join(' \u00b7 ');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
@@ -672,115 +695,100 @@ class WorkTile extends StatelessWidget {
           onLongPress: onLongPress,
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    WorkCover(
-                      work: work,
-                      width: 56,
-                      height: 80,
-                      fallback: MonogramCover(
-                        work: work,
-                        width: 56,
-                        height: 80,
-                      ),
-                    ),
-                    // where the reader is with it, under the cover and never over it (ADR-0074)
-                    WorkStatusBar(work: work, width: 56),
-                  ],
+            child: ShelfRow(
+              cover: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  WorkCover(
+                    work: work,
+                    width: 56,
+                    height: 80,
+                    fallback: MonogramCover(work: work, width: 56, height: 80),
+                  ),
+                  // where the reader is with it, under the cover and never over it (ADR-0074)
+                  WorkStatusBar(work: work, width: 56),
+                ],
+              ),
+              words: (context) => [
+                // the title is what the reader is here to read: whole at any text size (ADR-0151)
+                matchText(
+                  context,
+                  work.title,
+                  highlight,
+                  style: theme.textTheme.titleMedium,
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                // with no one and no year there is no line, rather than an empty one under the title
+                if (meta.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  // the faces lead the creator's line: they are that creator's
+                  Row(
                     children: [
-                      matchText(
-                        context,
-                        work.title,
-                        highlight,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium,
+                      FaceStack(
+                        names: makers,
+                        ringColor:
+                            theme.cardTheme.color ?? scheme.surfaceContainerLow,
+                        gap: 6,
                       ),
-                      // with no one and no year there is no line, rather than an empty one under the title
-                      if (meta.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        // the faces lead the creator's line: they are that creator's
-                        Row(
-                          children: [
-                            FaceStack(
-                              names: makers,
-                              ringColor:
-                                  theme.cardTheme.color ??
-                                  scheme.surfaceContainerLow,
-                              gap: 6,
-                            ),
-                            Expanded(
-                              child: matchText(
-                                context,
-                                meta,
-                                highlight,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      if (hiddenWorkMatch(work, highlight) case final line?)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: MatchLineText(line: line, query: highlight),
-                        ),
-                      const SizedBox(height: 8),
-                      if (forms != null) ...[
-                        WorkFormsRow(work: work, forms: forms!),
-                        const SizedBox(height: 6),
-                      ],
-                      Text(
-                        workKindLabel(work.kind).toUpperCase(),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.primary,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                      if (work.details.status.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          work.details.progress > 0 &&
-                                  work.details.status != 'completed'
-                              ? '${shelfStatusLabel(context, work.details.status)} · ${work.details.progress}%'
-                              : shelfStatusLabel(context, work.details.status),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: work.details.status == 'completed'
-                                ? scheme.tertiary
-                                : scheme.secondary,
-                            fontWeight: FontWeight.w600,
+                      Expanded(
+                        child: matchText(
+                          context,
+                          meta,
+                          highlight,
+                          maxLines: nameLines(context, 1),
+                          overflow: nameOverflow(context),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
-                        if (work.details.progress > 0 &&
-                            work.details.status != 'completed' &&
-                            work.details.status != 'abandoned')
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(2),
-                              child: LinearProgressIndicator(
-                                value: work.details.progress / 100,
-                                minHeight: 3,
-                              ),
-                            ),
-                          ),
-                      ],
+                      ),
                     ],
                   ),
+                ],
+                if (hiddenWorkMatch(work, highlight) case final line?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: MatchLineText(line: line, query: highlight),
+                  ),
+                const SizedBox(height: 8),
+                if (forms != null) ...[
+                  WorkFormsRow(work: work, forms: forms!),
+                  const SizedBox(height: 6),
+                ],
+                Text(
+                  workKindLabel(work.kind).toUpperCase(),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.primary,
+                    letterSpacing: 1.2,
+                  ),
                 ),
-                Icon(Ti.chevronRight, color: scheme.onSurfaceVariant),
+                if (work.details.status.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    work.details.progress > 0 &&
+                            work.details.status != 'completed'
+                        ? '${shelfStatusLabel(context, work.details.status)} · ${work.details.progress}%'
+                        : shelfStatusLabel(context, work.details.status),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: work.details.status == 'completed'
+                          ? scheme.tertiary
+                          : scheme.secondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (work.details.progress > 0 &&
+                      work.details.status != 'completed' &&
+                      work.details.status != 'abandoned')
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: LinearProgressIndicator(
+                          value: work.details.progress / 100,
+                          minHeight: 3,
+                        ),
+                      ),
+                    ),
+                ],
               ],
             ),
           ),
@@ -879,6 +887,54 @@ class MonogramCover extends StatelessWidget {
   }
 }
 
+/// A work's cover beside its name in a list on Import and checks, where works of one name have to be told apart.
+/// The one Duplicates and Series rows both draw, with [workYearKind] under the name.
+class WorkRowCover extends StatelessWidget {
+  const WorkRowCover({super.key, required this.work});
+
+  final Work work;
+
+  @override
+  Widget build(BuildContext context) => WorkCover(
+    work: work,
+    width: 40,
+    height: 56,
+    fallback: MonogramCover(work: work, width: 40, height: 56),
+  );
+}
+
+/// "1897 · Book": the year, where there is one, and the kind.
+String workYearKind(BuildContext context, Work work) => [
+  if (work.year != null) yearText(work.year!, circa: work.yearCirca),
+  workKindLabel(work.kind),
+].join(' \u00b7 ');
+
+/// The answers at the foot of a card on Import and checks: a gap under the words, then one row at the card's end with
+/// the way out first and the action last, wrapping where large text leaves no room.
+class CheckCardActions extends StatelessWidget {
+  const CheckCardActions({super.key, required this.children, this.gap = 12});
+
+  final List<Widget> children;
+
+  /// The room above the row.
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(top: gap),
+    child: SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
+        children: children,
+      ),
+    ),
+  );
+}
+
 /// What a list says when it is empty: a quiet icon, a line, and what to do about it. The one empty state of the app:
 /// centred in the room the page has, and scrolling rather than spilling where that room is short (a small phone, large
 /// text).
@@ -886,13 +942,27 @@ class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.icon,
-    required this.title,
+    this.title,
     this.hint,
     this.foot = 0,
+    this.actions = const [],
+    this.problem = false,
+    this.below,
   });
 
+  /// Whether this is something that went wrong rather than something empty: the icon wears the error colours.
+  final bool problem;
+
+  /// What stands under the buttons, when asked for (the server's own words about a failure).
+  final Widget? below;
+
+  /// Buttons under the words: what the reader can do from here.
+  final List<Widget> actions;
+
   final IconData icon;
-  final String title;
+
+  /// A few words in large type. A state told in a sentence or two has only a [hint].
+  final String? title;
   final String? hint;
 
   /// The room at the foot of the page that something floats over (the tabs, an add button: [PageFoot]), so the state
@@ -903,32 +973,42 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final disc = math.max(
+      88.0,
+      MediaQuery.textScalerOf(context).scale(IconSizes.empty) + 40,
+    );
     final body = Padding(
       padding: const EdgeInsets.all(40),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 88,
-            height: 88,
+            // the circle grows with the glyph, which grows with the text: at twice the size it spilled out
+            width: disc,
+            height: disc,
             decoration: BoxDecoration(
-              color: scheme.secondaryContainer,
+              color: problem
+                  ? scheme.errorContainer
+                  : scheme.secondaryContainer,
               shape: BoxShape.circle,
             ),
             child: Icon(
               icon,
               size: IconSizes.empty,
-              color: scheme.onSecondaryContainer,
+              color: problem
+                  ? scheme.onErrorContainer
+                  : scheme.onSecondaryContainer,
             ),
           ),
           const SizedBox(height: 24),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge,
-          ),
+          if (title != null)
+            Text(
+              title!,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge,
+            ),
           if (hint != null) ...[
-            const SizedBox(height: 8),
+            if (title != null) const SizedBox(height: 8),
             Text(
               hint!,
               textAlign: TextAlign.center,
@@ -937,6 +1017,16 @@ class EmptyState extends StatelessWidget {
               ),
             ),
           ],
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: actions,
+            ),
+          ],
+          if (below != null) ...[const SizedBox(height: 16), below!],
         ],
       ),
     );

@@ -10,7 +10,7 @@ import 'package:tippani/listen/mirror/edition_store.dart';
 import 'package:tippani/listen/mirror/mirror_controller.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
-import 'package:tippani/screens/libraries_screen.dart';
+import 'package:tippani/screens/listen/mirror_section.dart';
 import 'package:tippani/screens/listen/abs_book_screen.dart';
 import 'package:tippani/theme/tabler.dart';
 import 'package:tippani/screens/listen/work_formats.dart';
@@ -69,7 +69,12 @@ void main() {
 
   group('the mirror section', () {
     testWidgets('nothing is mirrored until a library is ticked', (t) async {
-      await show(t, Scaffold(body: AbsTab(kit: kit)));
+      await show(
+        t,
+        Scaffold(
+          body: ListView(children: [MirrorSection(kit: kit)]),
+        ),
+      );
       await t.pumpAndSettle();
       expect(find.text('Mirror into your library'), findsOneWidget);
       expect(find.text('My Books'), findsOneWidget);
@@ -77,7 +82,12 @@ void main() {
     });
 
     testWidgets('ticking a library mirrors it and reports', (t) async {
-      await show(t, Scaffold(body: AbsTab(kit: kit)));
+      await show(
+        t,
+        Scaffold(
+          body: ListView(children: [MirrorSection(kit: kit)]),
+        ),
+      );
       await t.pumpAndSettle();
       await t.tap(find.byType(CheckboxListTile));
       await t.pumpAndSettle();
@@ -90,7 +100,12 @@ void main() {
     testWidgets('undo asks first, then removes the works of the run', (
       t,
     ) async {
-      await show(t, Scaffold(body: AbsTab(kit: kit)));
+      await show(
+        t,
+        Scaffold(
+          body: ListView(children: [MirrorSection(kit: kit)]),
+        ),
+      );
       await t.pumpAndSettle();
       await t.tap(find.byType(CheckboxListTile));
       await t.pumpAndSettle();
@@ -141,7 +156,7 @@ void main() {
       await show(t, Scaffold(body: WorkFormats(work: w, quotes: 4)));
       await t.pumpAndSettle();
       expect(find.byTooltip('Audiobook · Stream only'), findsOneWidget);
-      expect(find.byTooltip('Quotes 4 · Offline'), findsOneWidget);
+      expect(find.byTooltip('4 quotes · Offline'), findsOneWidget);
       await t.tap(find.byTooltip('Audiobook · Stream only'));
       await t.pumpAndSettle();
       expect(find.text('Resume at 0:30'), findsOneWidget);
@@ -198,7 +213,7 @@ void main() {
       await show(t, Scaffold(body: WorkFormats(work: w, quotes: 4)));
       await t.pumpAndSettle();
       expect(find.byTooltip('Audiobook · Stream only'), findsNothing);
-      expect(find.byTooltip('Quotes 4 · Offline'), findsOneWidget);
+      expect(find.byTooltip('4 quotes · Offline'), findsOneWidget);
     });
   });
 }

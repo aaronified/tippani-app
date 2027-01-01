@@ -13,6 +13,11 @@ import 'play_item.dart';
 import 'abs_cover.dart';
 import 'listen_format.dart';
 import '../../theme/elevation.dart';
+import '../../widgets/fading_tabs.dart';
+import '../../widgets/row_card.dart';
+import '../../widgets/app_field.dart';
+import '../library_widgets.dart';
+import '../../widgets/problem_note.dart';
 
 /// One book in a list: cover, title, author, length, and how far the listener is.
 class AbsBookTile extends StatelessWidget {
@@ -35,67 +40,61 @@ class AbsBookTile extends StatelessWidget {
     final fraction = p == null || p.duration <= 0
         ? 0.0
         : (p.currentTime / p.duration).clamp(0.0, 1.0);
-    return ListTile(
-      onTap: onTap,
-      leading: AbsCover(
-        uri: client.coverUri(book.id, width: 160, stamp: book.updatedAt),
-      ),
-      title: Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (book.author.isNotEmpty)
-            Text(book.author, maxLines: 1, overflow: TextOverflow.ellipsis),
-          if (book.duration > 0) Text(spanWords(context.tr, book.duration)),
-          if (fraction > 0 && !(p?.finished ?? false)) ...[
-            const SizedBox(height: 4),
-            LinearProgressIndicator(value: fraction),
+    return RowCard(
+      child: ListTile(
+        onTap: onTap,
+        leading: AbsCover(
+          uri: client.coverUri(book.id, width: 160, stamp: book.updatedAt),
+        ),
+        title: Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (book.author.isNotEmpty)
+              Text(book.author, maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (book.duration > 0) Text(spanWords(context.tr, book.duration)),
+            if (fraction > 0 && !(p?.finished ?? false)) ...[
+              const SizedBox(height: 4),
+              LinearProgressIndicator(value: fraction),
+            ],
+            if (p?.finished ?? false)
+              Text(
+                context.tr('app.listen.finished'),
+                style: TextStyle(color: Theme.of(context).colorScheme.primary),
+              ),
           ],
-          if (p?.finished ?? false)
-            Text(
-              context.tr('app.listen.finished'),
-              style: TextStyle(color: Theme.of(context).colorScheme.primary),
-            ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// A server problem in words, with Try again, for any screen that loads from ABS.
+/// A server problem in words, with Try again, for any screen that loads from ABS. [inline] is for one part of a page
+/// that could not be read; else it is the page. A refused sign-in offers no Try again: it needs a new sign-in.
 class AbsProblem extends StatelessWidget {
-  const AbsProblem({super.key, required this.error, required this.onRetry});
+  const AbsProblem({
+    super.key,
+    required this.error,
+    required this.onRetry,
+    this.inline = false,
+  });
 
   final Object error;
   final VoidCallback onRetry;
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
     final unauth =
         error is AbsException &&
         (error as AbsException).failure == AbsFailure.unauthorised;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              context.tr(
-                unauth ? 'app.listen.sign_in_again' : absProblemToken(error),
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            if (!unauth)
-              OutlinedButton(
-                onPressed: onRetry,
-                child: Text(context.tr('app.listen.try_again')),
-              ),
-          ],
-        ),
-      ),
+    final words = context.tr(
+      unauth ? 'app.listen.sign_in_again' : absProblemToken(error),
     );
+    final again = unauth ? null : onRetry;
+    return inline
+        ? ProblemNote(message: words, onRetry: again)
+        : ProblemState(cause: words, onRetry: again);
   }
 }
 
@@ -173,71 +172,70 @@ class _AbsBrowseScreenState extends State<AbsBrowseScreen> {
   Widget build(BuildContext context) {
     final c = _client;
     final lib = _library;
-    return Scaffold(
-      appBar: ShellAppBar(
-        title: Text(lib?.name ?? context.tr('app.listen.abs_title')),
-        actions: [
-          if (_libraries.length > 1)
-            PopupMenuButton<AbsLibrary>(
-              icon: const Icon(Ti.books),
-              onSelected: (l) => setState(() => _library = l),
-              itemBuilder: (_) => [
-                for (final l in _libraries)
-                  PopupMenuItem(value: l, child: Text(l.name)),
-              ],
-            ),
-        ],
-      ),
-      body: UnderTheBar.padded(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-            ? AbsProblem(error: _error!, onRetry: _load)
-            : c == null || lib == null
-            ? Center(child: Text(context.tr('app.listen.no_book_library')))
-            : DefaultTabController(
-                length: 3,
-                child: Column(
+    // the tabs stand in the bar, as Import and checks holds its own (#332); not where there is nothing to switch
+    final tabbed = _error == null && (_loading || (c != null && lib != null));
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: ShellAppBar(
+          title: Text(lib?.name ?? context.tr('app.listen.abs_title')),
+          actions: [
+            if (_libraries.length > 1)
+              PopupMenuButton<AbsLibrary>(
+                icon: const Icon(Ti.books),
+                onSelected: (l) => setState(() => _library = l),
+                itemBuilder: (_) => [
+                  for (final l in _libraries)
+                    PopupMenuItem(value: l, child: Text(l.name)),
+                ],
+              ),
+          ],
+          bottom: !tabbed
+              ? null
+              : FadingTabs([
+                  Tab(text: context.tr('app.listen.tab_continue')),
+                  Tab(text: context.tr('app.listen.tab_library')),
+                  Tab(text: context.tr('app.listen.tab_series')),
+                ]),
+        ),
+        body: UnderTheBar.padded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+              ? AbsProblem(error: _error!, onRetry: _load)
+              : c == null || lib == null
+              ? EmptyState(
+                  icon: Ti.headphones,
+                  title: context.tr('app.listen.no_book_library'),
+                )
+              : TabBarView(
                   children: [
-                    TabBar(
-                      tabs: [
-                        Tab(text: context.tr('app.listen.tab_continue')),
-                        Tab(text: context.tr('app.listen.tab_library')),
-                        Tab(text: context.tr('app.listen.tab_series')),
-                      ],
+                    _InProgress(client: c, progress: _progress, onOpen: _open),
+                    _AllBooks(
+                      key: ValueKey(lib.id),
+                      client: c,
+                      library: lib,
+                      progress: _progress,
+                      onOpen: _open,
                     ),
-                    Expanded(
-                      child: TabBarView(
-                        children: [
-                          _InProgress(
-                            client: c,
-                            progress: _progress,
-                            onOpen: _open,
-                          ),
-                          _AllBooks(
-                            key: ValueKey(lib.id),
-                            client: c,
-                            library: lib,
-                            progress: _progress,
-                            onOpen: _open,
-                          ),
-                          _SeriesList(
-                            key: ValueKey('s${lib.id}'),
-                            client: c,
-                            library: lib,
-                            progress: _progress,
-                            onOpen: _open,
-                          ),
-                        ],
-                      ),
+                    _SeriesList(
+                      key: ValueKey('s${lib.id}'),
+                      client: c,
+                      library: lib,
+                      progress: _progress,
+                      onOpen: _open,
                     ),
                   ],
                 ),
-              ),
+        ),
       ),
     );
   }
 }
+
+/// The air a tab's cards keep under the bar, and over the phone's gesture strip.
+EdgeInsets _listRoom(BuildContext context) =>
+    EdgeInsets.only(top: 8, bottom: 8 + MediaQuery.paddingOf(context).bottom);
 
 class _InProgress extends StatefulWidget {
   const _InProgress({
@@ -277,9 +275,13 @@ class _InProgressState extends State<_InProgress>
         }
         final books = snap.data!;
         if (books.isEmpty) {
-          return Center(child: Text(context.tr('app.listen.nothing_started')));
+          return EmptyState(
+            icon: Ti.headphones,
+            title: context.tr('app.listen.nothing_started'),
+          );
         }
         return ListView(
+          padding: _listRoom(context),
           children: [
             for (final b in books)
               AbsBookTile(
@@ -400,16 +402,11 @@ class _AllBooksState extends State<_AllBooks>
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Raised(
             borderRadius: BorderRadius.circular(4),
-            child: TextField(
+            child: AppSearchField(
               controller: _query,
+              dense: true,
+              hint: context.tr('app.listen.search'),
               onChanged: _search,
-              textCapitalization: TextCapitalization.none,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Ti.search),
-                hintText: context.tr('app.listen.search'),
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
             ),
           ),
         ),
@@ -423,7 +420,10 @@ class _AllBooksState extends State<_AllBooks>
                   },
                 )
               : found != null && shown.isEmpty
-              ? Center(child: Text(context.tr('app.listen.nothing_found')))
+              ? EmptyState(
+                  icon: Ti.search,
+                  title: context.tr('app.listen.nothing_found'),
+                )
               : ListView.builder(
                   controller: _scroll,
                   itemCount: shown.length + (_loading ? 1 : 0),
@@ -494,28 +494,32 @@ class _SeriesListState extends State<_SeriesList>
         }
         final list = snap.data!;
         if (list.isEmpty) {
-          return Center(child: Text(context.tr('app.listen.no_series')));
+          return EmptyState(
+            icon: Ti.books,
+            title: context.tr('app.listen.no_series'),
+          );
         }
         return ListView(
+          padding: _listRoom(context),
           children: [
             for (final s in list)
-              ListTile(
-                leading: AbsCover(
-                  uri: s.books.isEmpty
-                      ? null
-                      : widget.client.coverUri(s.books.first.id, width: 160),
-                ),
-                title: Text(s.name),
-                subtitle: Text(
-                  context.tr('app.listen.books_count', {'n': s.books.length}),
-                ),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => _SeriesBooks(
-                      series: s,
-                      client: widget.client,
-                      progress: widget.progress,
-                      onOpen: widget.onOpen,
+              RowCard(
+                child: ListTile(
+                  leading: AbsCover(
+                    uri: s.books.isEmpty
+                        ? null
+                        : widget.client.coverUri(s.books.first.id, width: 160),
+                  ),
+                  title: Text(s.name),
+                  subtitle: Text(countWords('book', s.books.length)),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => _SeriesBooks(
+                        series: s,
+                        client: widget.client,
+                        progress: widget.progress,
+                        onOpen: widget.onOpen,
+                      ),
                     ),
                   ),
                 ),

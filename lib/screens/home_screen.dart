@@ -5,6 +5,7 @@ import 'connect_screen.dart';
 import 'pair_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/top_bar.dart';
+import '../widgets/problem_note.dart';
 
 /// The first screen. For now it says whether a server is set and whether it answers; the screens that
 /// do things (capture, quotes) arrive in later phases and take their own destinations in the bar.
@@ -50,11 +51,8 @@ class HomeScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 if (controller.revoked) ...[
                   const SizedBox(height: 8),
-                  Text(
+                  ErrorLine(
                     context.tr('app.home.this_phone_was_unpaired_from_the'),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
                   ),
                 ],
                 const SizedBox(height: 8),

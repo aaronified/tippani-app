@@ -1,9 +1,10 @@
 /// An audiobook bookmark as the native side keeps it: the moment, its clip, and how far its words have got.
 library;
 
-/// pending (a row, no clip yet) -> clipped -> transcribed -> queued (added to the annotations, or sent to Pending imports before ADR-0113) -> titled (the
-/// Audiobookshelf bookmark carries an excerpt).
-enum BookmarkStage { pending, clipped, transcribed, queued, titled }
+/// pending (a row, no clip yet) -> clipped -> transcribed -> queued (added to the annotations, or sent to Pending imports
+/// before ADR-0113). Only queued is added. The phone's `titled` is a transcribed row whose words have also reached its
+/// Audiobookshelf bookmark, so it is read as transcribed (ADR-0113).
+enum BookmarkStage { pending, clipped, transcribed, queued }
 
 /// One word of a clip with the seconds it starts and ends, counted from the start of the clip.
 class ClipWord {
@@ -116,9 +117,9 @@ class BookmarkClip {
   /// The portion the reader chose, in seconds in the whole book; null until they have.
   final double? portionStart, portionEnd;
 
-  /// Whether the portion screen can work on this row: it knows where its clip lies.
-  bool get canChoosePortion =>
-      clipStart != null && (clipSeconds ?? 0) > 0 && hasWords;
+  /// Whether the portion screen can work on this row: it knows where its clip lies. A clip with no words still opens, so
+  /// the reader can type them (ADR-0055).
+  bool get canChoosePortion => clipStart != null && (clipSeconds ?? 0) > 0;
 
   /// Whether [seconds] in the book is within what this bookmark stands for: the portion chosen, else the clip taken around
   /// the press, else the second pressed. The player's mark is lit for all of it (the same rule the engine applies).
@@ -166,6 +167,17 @@ class BookmarkClip {
           ),
   ];
 
+  /// The row's stage. Words typed by hand do not move a row on natively, and a row that has words is not waiting for
+  /// them, whoever wrote them: it reads as ready. That is how the phone's `titled` is read, too: it has words.
+  static BookmarkStage _stage(String state, String transcript) =>
+      switch (state) {
+        'transcribed' => BookmarkStage.transcribed,
+        'queued' => BookmarkStage.queued,
+        _ when transcript.trim().isNotEmpty => BookmarkStage.transcribed,
+        'clipped' => BookmarkStage.clipped,
+        _ => BookmarkStage.pending,
+      };
+
   static BookmarkClip? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final id = _s(raw['uuid']);
@@ -187,13 +199,7 @@ class BookmarkClip {
       createdAt: at is num
           ? DateTime.fromMillisecondsSinceEpoch(at.toInt())
           : null,
-      stage: switch (_s(raw['state'])) {
-        'clipped' => BookmarkStage.clipped,
-        'transcribed' => BookmarkStage.transcribed,
-        'queued' => BookmarkStage.queued,
-        'titled' => BookmarkStage.titled,
-        _ => BookmarkStage.pending,
-      },
+      stage: _stage(_s(raw['state']), _s(raw['transcript'])),
       transcript: _s(raw['transcript']),
       hasClip: raw['hasClip'] == true,
       transcribeError: err.isEmpty ? null : err,

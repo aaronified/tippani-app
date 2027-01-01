@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,9 +15,12 @@ import 'package:tippani/library/quote_chips.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/account_screen.dart';
 import 'package:tippani/screens/prefs_screens.dart';
+import 'package:tippani/screens/widget_key_row.dart';
 import 'package:tippani/screens/prefs_widgets.dart';
 import 'package:tippani/screens/tools_screens.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/theme/app_theme.dart';
+import 'package:tippani/theme/theme_choice.dart';
 
 import '../support/fake_server.dart';
 import '../support/fake_tools.dart';
@@ -461,7 +466,7 @@ void main() {
     });
 
     testWidgets('a credit separator is switched off and saved', (tester) async {
-      final (r, widget) = await app(tester, const ReadingScreen());
+      final (r, widget) = await app(tester, const CreditNamesScreen());
       await tester.pumpWidget(widget);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('sep-amp')),
@@ -491,6 +496,122 @@ void main() {
       await tester.pumpAndSettle();
       expect(r.server.prefWrites.last, {'catName2': 'Doubt'});
       expect(find.text('Doubt'), findsOneWidget);
+    });
+
+    testWidgets('a colour name over 15 letters is refused in words, with Save '
+        'off', (tester) async {
+      final (r, widget) = await app(tester, const ColoursScreen());
+      await tester.pumpWidget(widget);
+      // the first colour's line says when it is used, not its name again
+      expect(find.text('Used when none is picked'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('slot-blue')));
+      await tester.pumpAndSettle();
+      final dialog = find.byType(AlertDialog);
+      // the colour being named is shown, and the empty field names it as it was built
+      expect(
+        find.descendant(of: dialog, matching: find.byType(CircleAvatar)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text('Fact')),
+        findsOneWidget,
+      );
+      final save = find.widgetWithText(FilledButton, 'Save');
+      await tester.enterText(find.byType(TextField), 'Things to doubt!');
+      await tester.pump();
+      expect(find.text('At most 15 letters'), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).enabled, isFalse);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(dialog, findsOneWidget, reason: 'Enter does not get past it');
+      expect(r.server.prefWrites, isEmpty);
+      await tester.enterText(find.byType(TextField), 'Things to doubt');
+      await tester.pumpAndSettle();
+      expect(find.text('At most 15 letters'), findsNothing);
+      expect(find.text('15/15'), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).enabled, isTrue);
+    });
+
+    testWidgets('the password fields stand apart, and each can be shown', (
+      tester,
+    ) async {
+      final r = (await tester.runAsync(rig))!;
+      await tester.runAsync(r.controller.refresh);
+      await tester.pumpWidget(
+        PrefsScope(
+          source: r.prefs,
+          child: MaterialApp(
+            theme: buildTheme(ColorScheme.fromSeed(seedColor: tippaniSeed)),
+            home: AccountScreen(account: PairedAccount(r.controller)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change password'));
+      await tester.pumpAndSettle();
+      final boxes = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(InputDecorator),
+      );
+      expect(boxes, findsNWidgets(3));
+      for (var i = 1; i < 3; i++) {
+        expect(
+          tester.getRect(boxes.at(i)).top -
+              tester.getRect(boxes.at(i - 1)).bottom,
+          greaterThanOrEqualTo(12),
+        );
+      }
+      bool hidden(int i) => tester
+          .widget<EditableText>(
+            find.descendant(
+              of: boxes.at(i),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .obscureText;
+      expect([hidden(0), hidden(1), hidden(2)], [true, true, true]);
+      // the dialog's own eyes: the page under it has one for the Pushover token
+      Finder eyes(String tooltip) => find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byTooltip(tooltip),
+      );
+      await tester.tap(eyes('Show password').at(1));
+      await tester.pump();
+      expect([hidden(0), hidden(1), hidden(2)], [true, false, true]);
+      await tester.tap(eyes('Hide password'));
+      await tester.pump();
+      expect(hidden(1), isTrue);
+    });
+
+    testWidgets('the Pushover app token can be shown, and says one is saved', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final r = (await tester.runAsync(rig))!;
+      r.server.hasAppToken = true;
+      await tester.pumpWidget(
+        PrefsScope(
+          source: r.prefs,
+          child: MaterialApp(
+            home: AccountScreen(account: PairedAccount(r.controller)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final token = find.widgetWithText(TextField, 'Pushover app token');
+      expect(find.textContaining('One is saved'), findsOneWidget);
+      await tester.enterText(token, 'abc123');
+      bool hidden() => tester
+          .widget<EditableText>(
+            find.descendant(of: token, matching: find.byType(EditableText)),
+          )
+          .obscureText;
+      expect(hidden(), isTrue);
+      await tester.tap(find.byTooltip('Show password'));
+      await tester.pump();
+      expect(hidden(), isFalse);
     });
 
     testWidgets('the account page shows who you are and changes the password', (
@@ -537,6 +658,36 @@ void main() {
       expect(r.server.password, 'brandnewpass');
       expect(find.text('Password changed.'), findsOneWidget);
     });
+
+    testWidgets(
+      'on a small phone at large text the widget key line is not squeezed into a column beside its button',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final r = (await tester.runAsync(rig))!;
+        await tester.pumpWidget(
+          PrefsScope(
+            source: r.prefs,
+            child: MaterialApp(
+              home: Scaffold(
+                body: ListView(
+                  children: [
+                    WidgetKeyRow(account: PairedAccount(r.controller)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        // one line of 16pt text at 150% is well under 48 high
+        expect(tester.getSize(find.text('No key yet')).height, lessThan(48));
+        expect(find.text('Make a key'), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'the account page with the server out of reach says so and can try again, instead of staying blank',
@@ -711,23 +862,134 @@ void main() {
       },
     );
 
-    testWidgets(
-      'the seeing multiplier reads 1.0× at rest, the number the note under it names',
-      (tester) async {
-        tester.view.physicalSize = const Size(800, 5000);
+    testWidgets('the longer wait for a seen quote reads Off at rest, then its '
+        'multiplier', (tester) async {
+      tester.view.physicalSize = const Size(800, 5000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final (r, widget) = await app(tester, const ReviewPrefsScreen());
+      await tester.runAsync(() => r.prefs.save({'srSeen': 1.0}));
+      await tester.pumpWidget(widget);
+      await tester.pumpAndSettle();
+      expect(find.text('Off'), findsOneWidget);
+      expect(find.text('1.0×'), findsNothing);
+      await tester.runAsync(() => r.prefs.save({'srSeen': 1.05}));
+      await tester.pumpAndSettle();
+      expect(find.text('1.05×'), findsOneWidget);
+    });
+
+    testWidgets('daily review is worded without the scheduler\'s terms', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 5000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final (_, widget) = await app(tester, const ReviewPrefsScreen());
+      await tester.pumpWidget(widget);
+      await tester.pumpAndSettle();
+      for (final jargon in ['half-life', 'interval', 'deck', 'Off: ']) {
+        expect(find.textContaining(jargon), findsNothing, reason: jargon);
+      }
+      expect(find.text('QUESTIONS IN THE DAILY REVIEW'), findsOneWidget);
+      expect(find.text('QUESTIONS IN PRACTICE'), findsOneWidget);
+      expect(find.text('A new quote counts as'), findsOneWidget);
+      expect(find.text('New to you'), findsOneWidget);
+      // a token built from the kind of question has no scan to catch a missing one
+      expect(find.textContaining('app.prefs.'), findsNothing);
+      for (final file in ['app.en.txt', 'app.bn.txt']) {
+        final keys = parseLocale(File('assets/l10n/$file').readAsStringSync())
+            .keys;
+        for (final kind in ServerPrefs.questionKinds) {
+          expect(keys, contains('app.prefs.hint_$kind'), reason: file);
+        }
+      }
+    });
+
+    // the left edge of a slider's track, as it is painted
+    double trackLeft(WidgetTester tester, Finder slider) {
+      var left = double.infinity;
+      expect(
+        tester.renderObject(slider),
+        paints..everything((method, args) {
+          if (method == #drawRRect) {
+            left = math.min(left, (args.first as RRect).left);
+          }
+          return true;
+        }),
+      );
+      return tester.getTopLeft(slider).dx + left;
+    }
+
+    for (final size in const [Size(412, 860), Size(360, 640)]) {
+      testWidgets('a settings card has one inner margin, at ${size.width}', (
+        tester,
+      ) async {
+        tester.view.physicalSize = Size(size.width, 5000);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        final (r, widget) = await app(tester, const ReviewPrefsScreen());
-        await tester.runAsync(() => r.prefs.save({'srSeen': 1.0}));
-        await tester.pumpWidget(widget);
+        final r = (await tester.runAsync(rig))!;
+        Widget under(Widget screen) => PrefsScope(
+          source: r.prefs,
+          child: MaterialApp(
+            theme: buildTheme(
+              ColorScheme.fromSeed(seedColor: const Color(0xFFB4482D)),
+            ),
+            home: screen,
+          ),
+        );
+        double left(String text) => tester.getTopLeft(find.text(text)).dx;
+
+        await tester.pumpWidget(under(const ReviewPrefsScreen()));
         await tester.pumpAndSettle();
-        expect(find.text('1.0×'), findsOneWidget);
-        expect(find.textContaining('1.0× turns this off'), findsOneWidget);
-        await tester.runAsync(() => r.prefs.save({'srSeen': 1.05}));
+        final margin = left('How hard the questions are');
+        for (final row in ['Drawn from', 'Wait longer for quotes you see']) {
+          expect(left(row), margin, reason: row);
+        }
+        expect(
+          trackLeft(tester, find.byType(Slider)),
+          moreOrLessEquals(margin, epsilon: 0.5),
+        );
+
+        await tester.pumpWidget(
+          under(
+            Scaffold(
+              body: ListView(
+                children: const [
+                  PrefGroup(title: 'Daily review', children: [CardsADay()]),
+                ],
+              ),
+            ),
+          ),
+        );
         await tester.pumpAndSettle();
-        expect(find.text('1.05×'), findsOneWidget);
-      },
-    );
+        expect(left('Cards a day'), margin, reason: 'Cards a day');
+        expect(
+          trackLeft(tester, find.byType(Slider)),
+          moreOrLessEquals(margin, epsilon: 0.5),
+        );
+
+        await tester.pumpWidget(
+          under(Scaffold(body: ListView(children: const [TextSettings()]))),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          trackLeft(tester, find.byType(Slider).first),
+          moreOrLessEquals(margin, epsilon: 0.5),
+        );
+
+        await tester.pumpWidget(
+          under(AccountScreen(account: PairedAccount(r.controller))),
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(find.byType(TextField).first).dx,
+          left('Daily review is ready'),
+        );
+      });
+    }
 
     testWidgets(
       'switching a question off sends the whole srQuestions document and leaves the other deck alone',

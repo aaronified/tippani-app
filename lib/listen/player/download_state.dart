@@ -32,6 +32,9 @@ class DownloadItem {
   bool get isActive =>
       stage == DownloadStage.queued || stage == DownloadStage.downloading;
 
+  /// Held until the phone is on Wi-Fi: the native side starts it again by itself.
+  bool get isWaitingForWifi => !isDone && problem == DownloadProblem.wifi;
+
   /// 0 to 1, or 0 while the size is not known.
   double get fraction =>
       bytesTotal <= 0 ? 0 : (bytesDone / bytesTotal).clamp(0.0, 1.0);

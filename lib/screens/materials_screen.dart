@@ -7,8 +7,49 @@ import '../theme/materials.dart';
 import '../theme/tabler.dart';
 import 'prefs_widgets.dart';
 
-/// What the app's surfaces are made of, the same as on the web: a material set, a different material for any one of the
-/// four surfaces, and how each material catches the light. Saved to the account, so the web wears the same look.
+/// The material set, as Look & language offers it; the surfaces under it are [MaterialsScreen]'s.
+class MaterialSetTile extends StatelessWidget {
+  const MaterialSetTile({super.key, this.paired = false});
+
+  /// Whether this phone is paired: a paired phone whose account has sent no materials is told why, not told to pair
+  /// (F-020).
+  final bool paired;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PrefsScope.of(context);
+    // Nothing to choose from until the account has answered: a pick saved now would have no set to sit on.
+    if (!p.raw.containsKey('materialSet')) {
+      return ListTile(
+        leading: const Icon(Ti.layoutBoard),
+        title: Text(context.tr('app.hub.material')),
+        subtitle: Text(
+          context.tr(
+            paired ? 'app.materials.not_sent' : 'app.materials.not_yet',
+          ),
+          key: const ValueKey('materials-not-yet'),
+        ),
+      );
+    }
+    return ChoiceTile<String>(
+      key: const ValueKey('material-set'),
+      title: context.tr('app.hub.material'),
+      subtitle:
+          '${context.tr('app.materials.set_hint')}\n'
+          '${context.tr('app.materials.sets_note')}',
+      icon: Ti.layoutBoard,
+      value: MaterialLook.fromPrefs(p).set,
+      choices: [
+        for (final name in materialSets.keys)
+          Choice(name, context.tr('settings.material.$name.label')),
+      ],
+      onChanged: (v) => savePrefs(context, {'materialSet': v}),
+    );
+  }
+}
+
+/// What each of the app's four surfaces is made of and how it catches the light, the same as on the web. Saved to the
+/// account, so the web wears the same look.
 class MaterialsScreen extends StatelessWidget {
   const MaterialsScreen({super.key, this.paired = false});
 
@@ -30,7 +71,7 @@ class MaterialsScreen extends StatelessWidget {
     if (!p.raw.containsKey('materialSet')) {
       // Nothing to choose from until the account has answered: a pick saved now would have no set to sit on.
       return PrefPage(
-        title: context.tr('app.materials.title'),
+        title: context.tr('app.hub.surfaces'),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(28, 16, 24, 16),
@@ -45,27 +86,9 @@ class MaterialsScreen extends StatelessWidget {
       );
     }
     return PrefPage(
-      title: context.tr('app.materials.title'),
+      title: context.tr('app.hub.surfaces'),
       children: [
         _Specimens(look: look, scheme: scheme),
-        PrefGroup(
-          title: context.tr('settings.appearance.group.material.title'),
-          footer: context.tr('settings.appearance.matset.info.body'),
-          children: [
-            ChoiceTile<String>(
-              key: const ValueKey('material-set'),
-              title: context.tr('settings.appearance.matset.title'),
-              subtitle: context.tr('settings.appearance.matset.hint'),
-              icon: Ti.palette,
-              value: look.set,
-              choices: [
-                for (final name in materialSets.keys)
-                  Choice(name, context.tr('settings.material.$name.label')),
-              ],
-              onChanged: (v) => savePrefs(context, {'materialSet': v}),
-            ),
-          ],
-        ),
         PrefGroup(
           title: context.tr('app.materials.each_surface'),
           footer: context.tr('app.materials.each_surface_hint'),
@@ -112,8 +135,16 @@ class MaterialsScreen extends StatelessWidget {
         else
           PrefGroup(
             title: context.tr('settings.appearance.phys.open.tip'),
-            footer: context.tr('app.materials.dials_hint'),
             children: [
+              // what each dial does, before the dials rather than under the last of them
+              Padding(
+                padding: const EdgeInsets.fromLTRB(prefInset, 16, prefInset, 4),
+                child: Text(
+                  context.tr('app.materials.dials_explained'),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ),
               for (final name in look.materialsInUse)
                 _Dials(
                   key: ValueKey('dials-$name'),
@@ -145,36 +176,48 @@ class _Specimens extends StatelessWidget {
       'card': scheme.surfaceContainerLow,
       'cover': scheme.surfaceContainerHighest,
     };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Row(
-        children: [
-          for (final slot in slots)
-            Expanded(
+    // a height that follows the reader's text, so a wide screen does not grow them to fill it
+    final height = MediaQuery.textScalerOf(context)
+        .scale(96)
+        .clamp(96.0, 144.0);
+    Widget tile(String slot) => Expanded(
+      child: SizedBox(
+        height: height,
+        // an edge, so a tile is told from the page where its material is nearly the page's own colour
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: scheme.outlineVariant, width: 1.5),
+          ),
+          child: MaterialSurface(
+            key: ValueKey('specimen-$slot'),
+            slot: slot,
+            color: colours[slot]!,
+            look: look,
+            borderRadius: BorderRadius.circular(14),
+            child: Align(
+              alignment: Alignment.bottomLeft,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: AspectRatio(
-                  aspectRatio: 0.8,
-                  child: MaterialSurface(
-                    key: ValueKey('specimen-$slot'),
-                    slot: slot,
-                    color: colours[slot]!,
-                    look: look,
-                    borderRadius: BorderRadius.circular(14),
-                    child: Align(
-                      alignment: Alignment.bottomLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Text(
-                          context.tr('app.materials.slot.$slot'),
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                      ),
-                    ),
-                  ),
+                padding: const EdgeInsets.all(10),
+                child: Text(
+                  context.tr('app.materials.slot.$slot'),
+                  style: Theme.of(context).textTheme.labelMedium,
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+    // two to a row, on the cards' edges: large enough to show a grain, and a name fits at large text
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        spacing: 8,
+        children: [
+          for (var i = 0; i < slots.length; i += 2)
+            Row(spacing: 8, children: [tile(slots[i]), tile(slots[i + 1])]),
         ],
       ),
     );
@@ -227,7 +270,8 @@ class _DialsState extends State<_Dials> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+      // the values end as far in from the card's edge as the names start
+      padding: const EdgeInsets.fromLTRB(prefInset, 12, prefInset, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -262,22 +306,33 @@ class _DialsState extends State<_Dials> {
                   ),
                 ),
                 Expanded(
-                  child: Slider(
-                    key: ValueKey('dial-${widget.name}-$dial'),
-                    value: _drag[dial] ?? _value(dial).toDouble(),
-                    min: 0,
-                    max: 100,
-                    divisions: 100,
-                    label: '${(_drag[dial] ?? _value(dial)).round()}%',
-                    onChanged: (v) => setState(() => _drag[dial] = v),
-                    onChangeEnd: (v) {
-                      final now = {
-                        for (final (d, _) in physDials)
-                          d: d == dial ? v.round() : _value(d),
-                      };
-                      setState(() => _drag[dial] = v);
-                      _save(now);
-                    },
+                  // a smaller halo than Material's, so the wider margin does not shorten the track
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 12,
+                      ),
+                    ),
+                    child: SizedBox(
+                      height: 48,
+                      child: Slider(
+                        key: ValueKey('dial-${widget.name}-$dial'),
+                        value: _drag[dial] ?? _value(dial).toDouble(),
+                        min: 0,
+                        max: 100,
+                        divisions: 100,
+                        label: '${(_drag[dial] ?? _value(dial)).round()}%',
+                        onChanged: (v) => setState(() => _drag[dial] = v),
+                        onChangeEnd: (v) {
+                          final now = {
+                            for (final (d, _) in physDials)
+                              d: d == dial ? v.round() : _value(d),
+                          };
+                          setState(() => _drag[dial] = v);
+                          _save(now);
+                        },
+                      ),
+                    ),
                   ),
                 ),
                 SizedBox(

@@ -3,16 +3,25 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/date_field.dart';
+import '../text/human_date.dart';
+import '../detail/empty_fold.dart';
 import '../detail/detail_frame.dart';
 import '../detail/image_viewer.dart';
-import '../detail/year_dialog.dart' show livedYear, yearText;
 import '../detail/inline_edit.dart';
+import 'choose_person_screen.dart';
 import 'person_parts.dart';
 import '../theme/danger.dart';
 
 import '../api/server_call.dart';
 import '../capture/photo_source.dart';
 import '../library/quote_chips.dart';
+import '../lookup/kept_people.dart';
+import '../lookup/lookups.dart';
+import '../lookup/namesakes.dart' show PersonFamily, familyOf;
+import '../lookup/notes.dart';
+import '../lookup/people_doors.dart';
+import '../people/choices.dart';
 import '../people/people_console.dart';
 import '../people/people_directory.dart';
 import '../people/people_service.dart';
@@ -20,7 +29,9 @@ import '../people/frame_dialog.dart';
 import '../people/picture.dart';
 import '../theme/app_theme.dart';
 import 'people_console_actions.dart';
+import 'role_name.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
@@ -84,7 +95,7 @@ class _Parts {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DetailLabel(context.tr('nav.tab.quotes.label')),
+        DetailLabel(context.tr('account.widget.field.quotes')),
         for (final l in lines)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -108,7 +119,7 @@ class _Parts {
                             Padding(
                               padding: const EdgeInsets.only(right: 6),
                               child: Icon(
-                                Ti.starFilled,
+                                Ti.heartFilled,
                                 size: IconSizes.inline,
                                 color: scheme.primary,
                               ),
@@ -133,18 +144,20 @@ class _Parts {
           ),
         if (total > lines.length)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               context.tr('app.person.showing_n_of_total_show_their', {
                 'n': lines.length,
                 'total': total,
+                // the words on the button above, which counts the shared lines too
+                'button': trn('app.person.show_n_quotes', total + shared),
               }),
               style: theme.textTheme.bodySmall,
             ),
           ),
         if (shared > 0)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               trn('app.person.shared_more', shared),
               style: theme.textTheme.bodySmall,
@@ -208,9 +221,6 @@ class _Parts {
       ],
     ],
   );
-
-  static String cap(String s) =>
-      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }
 
 /// A person: portrait, dates, bio, links, signature, other spellings, the works they are credited on, the parts
@@ -246,6 +256,8 @@ class PersonScreen extends StatefulWidget {
 }
 
 class _PersonScreenState extends State<PersonScreen> {
+  final _emptyDetails = EmptyFold();
+
   /// The record's id: the page's own, until the reader makes a record for a name the server did not hold.
   late int _id = widget.id;
   PersonDetail? _p;
@@ -253,9 +265,17 @@ class _PersonScreenState extends State<PersonScreen> {
   /// The work chosen on the strip, an index into the credits; -1 is every work.
   int _scope = -1;
   bool _loaded = false;
+  final _bigName = GlobalKey();
+
+  /// The portrait Reframe can work on: the record's, once the phone has shown it can draw it ('' until then).
+  String _framable = '';
   ServerException? _error;
   PeopleService? _service;
   PeopleDirectory? _dir;
+  PeopleChoices? _choices;
+
+  /// This phone's own question about the name, while it waits.
+  ChoiceKey? _phoneAsks;
 
   @override
   void didChangeDependencies() {
@@ -263,8 +283,117 @@ class _PersonScreenState extends State<PersonScreen> {
     if (_service == null) {
       _service = PeopleServiceScope.of(context);
       _dir = PeopleDirectoryScope.of(context);
+      _choices = PeopleChoicesScope.of(context);
+      _choices?.changes.addListener(_choicesChanged);
+      _lookForQuestion();
       _load();
     }
+  }
+
+  @override
+  void dispose() {
+    _choices?.changes.removeListener(_choicesChanged);
+    super.dispose();
+  }
+
+  Future<void> _lookForQuestion() async {
+    final key = await _choices?.waitingOnPhone(widget.name);
+    if (mounted && key != _phoneAsks) setState(() => _phoneAsks = key);
+  }
+
+  /// A question was raised or answered: what the page draws may have changed with it.
+  Future<void> _choicesChanged() async {
+    // an answer waiting to be sent is known at once: the line goes before anything is read again
+    if (mounted) setState(() {});
+    await _lookForQuestion();
+    await _dir?.refresh();
+    if (mounted) await _load();
+  }
+
+  /// Several people share the name: the chooser at once, or the line saying it was answered "None of these".
+  Future<void> _asked(ChoiceAsked asked) async {
+    final choices = _choices;
+    if (choices == null) return;
+    final kind = await _askKind();
+    if (!mounted) return;
+    await showAsked(
+      context,
+      choices,
+      asked,
+      name: _p?.name.isNotEmpty == true ? _p!.name : widget.name,
+      personId: _id,
+      kind: kind,
+      identified: _identified,
+    );
+  }
+
+  /// Whether the server's record already says who this is.
+  bool get _identified => _p?.sourceId.isNotEmpty ?? false;
+
+  /// Whether the page is about a studio or a publisher, whose words say company: by the record's credits (a game's
+  /// director is its studio) or its roles, and before there is either, by the role it was looked up or opened as.
+  bool get _company {
+    bool company(String kind) => familyOf(kind) == PersonFamily.company;
+    final p = _p;
+    if (p != null && (p.credits.isNotEmpty || p.kinds.isNotEmpty)) {
+      return p.kinds.any(company) ||
+          p.credits.any(
+            (c) =>
+                company(c.role) ||
+                (c.role == 'director' && c.mediaType == 'game'),
+          );
+    }
+    return company(_lookups?.kept(widget.name)?.kind ?? widget.kind);
+  }
+
+  /// The role the name is asked about as.
+  Future<String> _askKind() async {
+    final kinds = _p?.kinds ?? const <String>[];
+    if (kinds.length == 1) return kinds.first;
+    final l = _lookups;
+    return l == null ? widget.kind : _role(l);
+  }
+
+  /// "Not this person?": everybody of the name, asked for again, whatever the record already says.
+  Future<void> _askAgain() async {
+    final choices = _choices;
+    if (choices == null) return;
+    final name = _p?.name.isNotEmpty == true ? _p!.name : widget.name;
+    final kind = await _askKind();
+    if (!mounted) return;
+    await openChooser(
+      context,
+      choices: choices,
+      name: name,
+      load: () => choices.askAgain(
+        personId: _id,
+        name: name,
+        kind: kind,
+        identified: _identified,
+      ),
+    );
+  }
+
+  /// The question waiting about this name, if one is: the server's on the record, or this phone's own.
+  ChoiceKey? get _waiting {
+    final theirs = _p?.choice;
+    if (theirs != null && theirs.waiting && theirs.options > 0) {
+      final key = (id: theirs.id, onPhone: false);
+      // answered here and not sent yet: the page does not ask a second time
+      return (_choices?.queued(key) ?? false) ? null : key;
+    }
+    return _phoneAsks;
+  }
+
+  Future<void> _chooseWho(ChoiceKey key) async {
+    final choices = _choices;
+    if (choices == null) return;
+    await openChooser(
+      context,
+      choices: choices,
+      name: _p?.name.isNotEmpty == true ? _p!.name : widget.name,
+      load: () => choices.choice(key),
+    );
   }
 
   Future<void> _load() async {
@@ -281,6 +410,7 @@ class _PersonScreenState extends State<PersonScreen> {
         _error = null;
         _loaded = true;
       });
+      _lookAtPortrait(p?.image ?? '');
     } on ServerException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -290,19 +420,170 @@ class _PersonScreenState extends State<PersonScreen> {
     }
   }
 
-  Future<void> _run(Future<void> Function(PeopleService s) job) async {
+  Future<void> _lookAtPortrait(String image) async {
+    if (image.isEmpty) return;
+    final ok = await canReframe(await _dir?.file(image));
+    if (mounted) setState(() => _framable = ok ? image : '');
+  }
+
+  Future<void> _run(
+    Future<void> Function(PeopleService s) job, {
+    bool fetching = false,
+  }) async {
     final s = _service;
     if (s == null) return;
     final messenger = ScaffoldMessenger.of(context);
+    final keys = keysAction(context);
     try {
       await job(s);
       await _dir?.refresh();
       await _load();
     } on ServerException catch (e) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      _say(messenger, e, keys, fetching: fetching);
+    } on ChoiceAsked catch (asked) {
+      // the record now says a question stands on it
+      await _load();
+      await _asked(asked);
     }
+  }
+
+  /// The failure in its own words (with [fetching], as a fetch that could not be done), with the way to the keys
+  /// where a source lacked one.
+  void _say(
+    ScaffoldMessengerState messenger,
+    ServerException e,
+    SnackBarAction? keys, {
+    bool fetching = false,
+  }) => sayOutcome(
+    messenger,
+    fetching ? notFetchedWords(e) : e.message,
+    action: e is LookupProblem && e.needsKey ? keys : null,
+  );
+
+  /// This phone's own lookups of who the page is about, where the app has them.
+  PersonLookups? get _lookups {
+    final Object? s = _service;
+    return s is PersonLookups ? s : null;
+  }
+
+  /// A step of a lookup this phone makes with no record to file it on.
+  Future<void> _onPhone(Future<String?> Function(PersonLookups l) step) async {
+    final l = _lookups;
+    if (l == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final keys = keysAction(context);
+    try {
+      final said = await step(l);
+      if (said != null) sayOutcome(messenger, said);
+    } on NothingFound {
+      sayOutcome(messenger, fetchedWords(const []));
+    } on ServerException catch (e) {
+      _say(messenger, e, keys, fetching: true);
+    } on ChoiceAsked catch (asked) {
+      await _lookForQuestion();
+      await _asked(asked);
+    }
+    await _dir?.refresh();
+    if (mounted) setState(() {});
+  }
+
+  Future<String> _role(PersonLookups l) => l.roleOf(widget.name, widget.kind);
+
+  // that this phone looked is said by the line on the page (PhoneNote), so the message says only what was filled
+  Future<void> _lookUpHere() => _onPhone(
+    (l) async => fetchedWords(
+      await l.lookUp(await _role(l), widget.name, serverId: _id),
+    ),
+  );
+
+  /// [_lookUpSignature] for a page with no record: found, shown, and kept on the phone when accepted.
+  Future<void> _signatureHere() => _onPhone((l) async {
+    final none = context.tr('identity.signature.fetch.none');
+    final kept = fetchedWords([context.tr('common.field.signature.label')]);
+    final role = await _role(l);
+    final found = await l.findSignature(role, widget.name);
+    if (found == null) return none;
+    if (!mounted || !await _wantsSignature(found, widget.name)) return null;
+    await l.keepSignature(role, widget.name, found, serverId: _id);
+    return kept;
+  });
+
+  Future<bool> _wantsSignature(Uint8List found, String name) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            context.tr('identity.signature.dialog.title', {'name': name}),
+          ),
+          content: Image.memory(found, fit: BoxFit.contain),
+          actions: [
+            TextButton(
+              style: dangerTextStyle(context),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(context.tr('app.person.discard')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(context.tr('identity.signature.save.tip')),
+            ),
+          ],
+        ),
+      ) ==
+      true;
+
+  /// What this phone kept about a name with no record to draw.
+  List<Widget> _keptRows(BuildContext context, KeptPerson k) {
+    final p = k.asDetail();
+    final rows = [
+      for (final (key, label, value, lived) in [
+        ('person-born', 'common.field.born.label', p.born, true),
+        ('person-died', 'common.field.died.label', p.died, true),
+        ('person-about', 'app.person.about', p.bio, false),
+      ])
+        if (value.isNotEmpty)
+          lived
+              ? InlineDate(
+                  key: ValueKey(key),
+                  label: context.tr(label),
+                  value: value,
+                  spec: DateSpec.lived,
+                  locked: true,
+                  onSave: (_, _) async {},
+                )
+              : InlineText(
+                  key: ValueKey(key),
+                  label: context.tr(label),
+                  value: value,
+                  multiline: true,
+                  stacked: true,
+                  locked: true,
+                  onSave: (_) async {},
+                ),
+    ];
+    return [
+      const PhoneNote(
+        KeptByPhone(),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+      ),
+      if (rows.isNotEmpty) ...[
+        DetailLabel(context.tr('app.person.about')),
+        DetailCard(child: _Parts.divided(context, rows)),
+      ],
+      if (p.links.isNotEmpty)
+        LinksSection(value: p.links, locked: true, onSave: (_) async {}),
+      if (p.signature.isNotEmpty) ...[
+        DetailLabel(context.tr('common.field.signature.label')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: StoredPicture(
+            name: p.signature,
+            height: 56,
+            fit: BoxFit.contain,
+            tint: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
+      ],
+    ];
   }
 
   Future<void> _choose({required bool signature}) async {
@@ -313,7 +594,14 @@ class _PersonScreenState extends State<PersonScreen> {
       );
       if (pick == null || !mounted) return;
       if (pick is FromLink) {
-        await _run((s) => s.setPortraitFromLink(_id, pick.url));
+        final messenger = ScaffoldMessenger.of(context);
+        final got = fetchedWords([
+          context.tr('app.metadata_tools.field_portrait'),
+        ]);
+        await _run((s) async {
+          await s.setPortraitFromLink(_id, pick.url);
+          sayOutcome(messenger, got);
+        }, fetching: true);
         return;
       }
     }
@@ -357,13 +645,15 @@ class _PersonScreenState extends State<PersonScreen> {
     final s = _service;
     if (s == null) return;
     final messenger = ScaffoldMessenger.of(context);
+    final keys = keysAction(context);
     final Uint8List? found;
     try {
       found = await s.lookUpSignature(_id);
     } on ServerException catch (e) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      _say(messenger, e, keys, fetching: true);
+      return;
+    } on ChoiceAsked catch (asked) {
+      await _asked(asked);
       return;
     }
     if (!mounted) return;
@@ -375,33 +665,15 @@ class _PersonScreenState extends State<PersonScreen> {
         );
       return;
     }
-    final keep = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          context.tr('identity.signature.dialog.title', {
-            'name': _p?.name ?? widget.name,
-          }),
-        ),
-        content: Image.memory(found!, fit: BoxFit.contain),
-        actions: [
-          TextButton(
-            style: dangerTextStyle(context),
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.person.discard')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('identity.signature.save.tip')),
-          ),
-        ],
-      ),
-    );
-    if (keep != true || !mounted) return;
-    await _run(
-      (s) =>
-          s.uploadSignature(_id, found!, 'signature.png', source: 'wikidata'),
-    );
+    if (!await _wantsSignature(found, _p?.name ?? widget.name) || !mounted) {
+      return;
+    }
+    final bytes = found;
+    final kept = fetchedWords([context.tr('common.field.signature.label')]);
+    await _run((s) async {
+      await s.uploadSignature(_id, bytes, 'signature.png', source: 'wikidata');
+      sayOutcome(messenger, kept);
+    });
   }
 
   PeopleConsole? get _console {
@@ -499,74 +771,73 @@ class _PersonScreenState extends State<PersonScreen> {
   }
 
   List<Widget> _rows(BuildContext context, PersonDetail p, bool canEdit) {
-    final lock = canEdit ? null : context.tr('app.work.server_keeps_this');
+    final lock = !canEdit;
     final console = _console;
     return [
-      InlineText(
-        key: const ValueKey('person-name'),
-        label: context.tr('common.field.name.label'),
-        value: p.name,
-        caps: TextCapitalization.words,
-        lockedReason: lock,
-        onSave: (v) =>
-            v.isEmpty ? Future<void>.value() : _saveField(PersonEdit(name: v)),
-      ),
-      InlineText(
-        key: const ValueKey('person-sort'),
-        label: context.tr('app.person.sort_name'),
-        value: p.sortName,
-        caps: TextCapitalization.words,
-        lockedReason: lock,
-        onSave: (v) => _saveField(PersonEdit(sortName: v)),
-      ),
-      InlineText(
-        key: const ValueKey('person-born'),
-        label: context.tr('common.field.born.label'),
-        value: p.born,
-        caps: TextCapitalization.none,
-        // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
-        shown: (v) => livedYear(context, v),
-        lockedReason: lock,
-        onSave: (v) => _saveField(PersonEdit(born: v)),
-      ),
-      InlineText(
-        key: const ValueKey('person-died'),
-        label: context.tr('common.field.died.label'),
-        value: p.died,
-        caps: TextCapitalization.none,
-        // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
-        shown: (v) => livedYear(context, v),
-        lockedReason: lock,
-        onSave: (v) => _saveField(PersonEdit(died: v)),
-      ),
-      InlineText(
-        key: const ValueKey('person-about'),
-        label: context.tr('app.person.about'),
-        value: p.bio,
-        multiline: true,
-        stacked: true,
-        lockedReason: lock,
-        onSave: (v) => _saveField(PersonEdit(bio: v)),
-      ),
-      InlineText(
-        key: const ValueKey('person-aliases'),
-        label: context.tr('app.person.also_written_as'),
-        value: joinAliases(p.aliases),
-        caps: TextCapitalization.words,
-        lockedReason: console == null
-            ? context.tr('app.work.server_keeps_this')
-            : null,
-        onSave: (v) => _saveAliases(splitAliases(v)),
-      ),
-      InlineText(
-        key: const ValueKey('person-note'),
-        label: context.tr('identity.field.note'),
-        value: p.note,
-        multiline: true,
-        stacked: true,
-        lockedReason: lock,
-        onSave: (v) => _saveField(PersonEdit(note: v)),
-      ),
+      if (lock || console == null)
+        ServerKeptNote(context.tr('app.person.kept_on_server')),
+      ..._emptyDetails.apply(context, [
+        InlineText(
+          key: const ValueKey('person-name'),
+          label: context.tr('common.field.name.label'),
+          value: p.name,
+          caps: TextCapitalization.words,
+          locked: lock,
+          onSave: (v) => v.isEmpty
+              ? Future<void>.value()
+              : _saveField(PersonEdit(name: v)),
+        ),
+        InlineText(
+          key: const ValueKey('person-sort'),
+          label: context.tr('app.person.sort_name'),
+          value: p.sortName,
+          caps: TextCapitalization.words,
+          locked: lock,
+          onSave: (v) => _saveField(PersonEdit(sortName: v)),
+        ),
+        InlineDate(
+          key: const ValueKey('person-born'),
+          label: context.tr('common.field.born.label'),
+          value: p.born,
+          spec: DateSpec.lived,
+          locked: lock,
+          onSave: (v, _) => _saveField(PersonEdit(born: v)),
+        ),
+        InlineDate(
+          key: const ValueKey('person-died'),
+          label: context.tr('common.field.died.label'),
+          value: p.died,
+          spec: DateSpec.lived,
+          locked: lock,
+          onSave: (v, _) => _saveField(PersonEdit(died: v)),
+        ),
+        InlineText(
+          key: const ValueKey('person-about'),
+          label: context.tr('app.person.about'),
+          value: p.bio,
+          multiline: true,
+          stacked: true,
+          locked: lock,
+          onSave: (v) => _saveField(PersonEdit(bio: v)),
+        ),
+        InlineText(
+          key: const ValueKey('person-aliases'),
+          label: context.tr('app.person.also_written_as'),
+          value: joinAliases(p.aliases),
+          caps: TextCapitalization.words,
+          locked: console == null,
+          onSave: (v) => _saveAliases(splitAliases(v)),
+        ),
+        InlineText(
+          key: const ValueKey('person-note'),
+          label: context.tr('identity.field.note'),
+          value: p.note,
+          multiline: true,
+          stacked: true,
+          locked: lock,
+          onSave: (v) => _saveField(PersonEdit(note: v)),
+        ),
+      ], onChanged: () => setState(() {})),
     ];
   }
 
@@ -600,16 +871,27 @@ class _PersonScreenState extends State<PersonScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final id = await s.ensure(widget.kind, widget.name);
+      var said = '';
+      ChoiceAsked? asked;
       try {
-        await s.fetch(id);
-      } on ServerException {
-        // the record is made; a source that has nothing, or is down, leaves it plain for now
+        said = await s.fetch(id);
+      } on ServerException catch (e) {
+        // the record is made all the same: a source that is down leaves it plain for now
+        said = notFetchedWords(e);
+      } on ChoiceAsked catch (e) {
+        asked = e;
       }
       await _dir?.refresh();
       if (!mounted) return;
       setState(() => _id = id);
       await _load();
+      if (asked != null) return await _asked(asked);
+      sayOutcome(messenger, said);
     } on ServerException catch (e) {
+      // no server to file them on: looked up here, and filed when it answers
+      if (_lookups != null && mounted && phoneShouldTry(e)) {
+        return _lookUpHere();
+      }
       messenger
         ..clearSnackBars()
         ..showSnackBar(SnackBar(content: Text(e.message)));
@@ -622,7 +904,17 @@ class _PersonScreenState extends State<PersonScreen> {
     final scheme = theme.colorScheme;
     final p = _p;
     final name = p?.name.isNotEmpty == true ? p!.name : widget.name;
-    final image = p?.image ?? _dir?.anyPerson(widget.name)?.image ?? '';
+    // with no record, what this phone looked up itself
+    final kept = p == null ? _lookups?.kept(widget.name) : null;
+    final seen = _dir?.anyPerson(widget.name)?.image ?? '';
+    final image = p?.image ?? (seen.isNotEmpty ? seen : kept?.portrait ?? '');
+    // offered where there is no server to ask, or it did not answer
+    final error = _error;
+    final onPhone =
+        p == null &&
+        _lookups != null &&
+        (!(_service?.available ?? false) ||
+            (error != null && phoneShouldTry(error)));
     final canEdit = p != null && (_service?.available ?? false);
     final credits = [...?p?.credits]
       ..sort((a, b) {
@@ -631,22 +923,34 @@ class _PersonScreenState extends State<PersonScreen> {
       });
     final scope = _scope >= 0 && _scope < credits.length ? _scope : -1;
     String creditLine(PersonCredit c) => [
-      if (c.role.isNotEmpty) _Parts.cap(c.role),
-      if (c.year != 0) yearText(context, c.year),
+      if (c.role.isNotEmpty) roleName(context, c.role),
+      if (c.year != 0) yearText(c.year),
     ].join(' · ');
     final lived = p == null
         ? ''
         : p.died.isNotEmpty
-        ? '${p.born.isEmpty ? '?' : livedYear(context, p.born)} – '
-              '${livedYear(context, p.died)}'
-        : livedYear(context, p.born);
+        ? '${p.born.isEmpty ? '?' : humanPartialDate(p.born)} – '
+              '${humanPartialDate(p.died)}'
+        : humanPartialDate(p.born);
+    // beside the look-ups, well before "Delete this person"
+    final notThem =
+        (canEdit || kept != null) && (_choices?.canAskAgain ?? false)
+        ? ToolPill(
+            label: context.tr(
+              _company
+                  ? 'people.choice.not-this-company.label'
+                  : 'people.choice.not-this.label',
+            ),
+            onPressed: _askAgain,
+          )
+        : null;
     final pills = <Widget>[
       if (canEdit) ...[
         ToolPill(
           label: context.tr('app.person.choose_a_portrait'),
           onPressed: () => _choose(signature: false),
         ),
-        if (p.image.isNotEmpty)
+        if (p.image.isNotEmpty && p.image == _framable)
           ToolPill(
             label: context.tr('frame.reframe.label'),
             onPressed: () => _reframe(p.image),
@@ -660,12 +964,13 @@ class _PersonScreenState extends State<PersonScreen> {
           label: context.tr('app.person.look_up_portrait_and_details'),
           onPressed: () {
             final messenger = ScaffoldMessenger.of(context);
-            _run((s) async {
-              final said = await s.fetch(_id);
-              messenger.showSnackBar(SnackBar(content: Text(said)));
-            });
+            _run(
+              (s) async => sayOutcome(messenger, await s.fetch(_id)),
+              fetching: true,
+            );
           },
         ),
+        ?notThem,
         ToolPill(
           label: context.tr('app.person.choose_a_signature'),
           onPressed: () => _choose(signature: true),
@@ -697,9 +1002,31 @@ class _PersonScreenState extends State<PersonScreen> {
             onPressed: _remove,
           ),
       ],
+      if (onPhone) ...[
+        ToolPill(
+          label: context.tr('app.person.look_up_portrait_and_details'),
+          onPressed: _lookUpHere,
+        ),
+        ToolPill(
+          label: context.tr('app.person.look_up_a_signature'),
+          onPressed: _signatureHere,
+        ),
+      ],
+      if (!canEdit) ?notThem,
+      if (kept != null)
+        ToolPill(
+          label: context.tr('app.lookup.discard_kept'),
+          onPressed: () => _onPhone((l) async {
+            await l.forget(widget.name);
+            return null;
+          }),
+        ),
     ];
+    // no record: the server has none, or there is no server to ask
+    final noRecord = p == null && (_id == 0 || _error?.status == 404);
     return DetailFrame(
       title: name,
+      bigTitle: _loaded ? _bigName : null,
       subtitle: context.tr('app.person.kind_person'),
       children: !_loaded
           ? const [
@@ -712,6 +1039,7 @@ class _PersonScreenState extends State<PersonScreen> {
               PersonHero(
                 image: image,
                 name: name,
+                nameKey: _bigName,
                 viewerActions: [
                   if (canEdit) ...[
                     ViewerAction(
@@ -719,7 +1047,7 @@ class _PersonScreenState extends State<PersonScreen> {
                       () => _choose(signature: false),
                       icon: Ti.photo,
                     ),
-                    if (p.image.isNotEmpty)
+                    if (p.image.isNotEmpty && p.image == _framable)
                       ViewerAction(
                         context.tr('frame.reframe.label'),
                         () => _reframe(p.image),
@@ -727,10 +1055,28 @@ class _PersonScreenState extends State<PersonScreen> {
                   ],
                 ],
                 lines: [
-                  if (p != null && p.kinds.isNotEmpty) p.kinds.join(' · '),
+                  if (p != null && p.kinds.isNotEmpty)
+                    p.kinds.map((k) => roleName(context, k)).join(' · '),
+                  if (kept != null) roleName(context, kept.kind),
                   if (lived.isNotEmpty) lived,
                 ],
               ),
+              // a name several people share says so before anything else on the page
+              if (_waiting case final asks?)
+                _WhoIsIt(company: _company, onChoose: () => _chooseWho(asks)),
+              // what is missing is said before what can still be done about it
+              if (p == null && kept == null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: _missing(
+                    context,
+                    _error,
+                    _id,
+                    name,
+                    _load,
+                    paired: _service?.available ?? false,
+                  ),
+                ),
               // nothing to show is not offered: a button that opens an empty list is a dead end
               if (p == null || p.quotes + p.sharedLines > 0)
                 Padding(
@@ -742,9 +1088,11 @@ class _PersonScreenState extends State<PersonScreen> {
                         widget.onFilter(ChipFilter(widget.name));
                         Navigator.of(context).pop();
                       },
-                      icon: const Icon(Ti.quote),
+                      icon: Icon(noRecord ? Ti.search : Ti.quote),
                       label: Text(
-                        p == null
+                        noRecord
+                            ? context.tr('app.person.search_your_quotes')
+                            : p == null
                             ? context.tr('app.person.show_their_quotes')
                             : trn(
                                 'app.person.show_n_quotes',
@@ -783,21 +1131,9 @@ class _PersonScreenState extends State<PersonScreen> {
                     },
                   ),
               ],
-              if (p == null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: _missing(
-                    context,
-                    _error,
-                    _id,
-                    name,
-                    _load,
-                    paired: _service?.available ?? false,
-                  ),
-                ),
               if (p == null && _id == 0 && (_service?.available ?? false))
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton.icon(
@@ -810,7 +1146,13 @@ class _PersonScreenState extends State<PersonScreen> {
                     ),
                   ),
                 ),
+              if (kept != null) ..._keptRows(context, kept),
               if (p != null) ...[
+                // the server's record, with what this phone added to it
+                PhoneNote(
+                  _service,
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                ),
                 DetailLabel(
                   context.tr('app.person.about'),
                   trailing: _Parts.reaches(context),
@@ -852,9 +1194,7 @@ class _PersonScreenState extends State<PersonScreen> {
               if (p != null)
                 LinksSection(
                   value: p.links,
-                  lockedReason: canEdit
-                      ? null
-                      : context.tr('app.work.server_keeps_this'),
+                  locked: !canEdit,
                   onSave: (v) => _saveField(PersonEdit(links: v)),
                 ),
               if (p != null && p.signature.isNotEmpty) ...[
@@ -902,12 +1242,17 @@ class CharacterScreen extends StatefulWidget {
 }
 
 class _CharacterScreenState extends State<CharacterScreen> {
+  final _emptyDetails = EmptyFold();
   late int _id = widget.id;
   CharacterDetail? _c;
 
   /// The work chosen on the strip, an index into the appearances; -1 is every work.
   int _scope = -1;
   bool _loaded = false;
+  final _bigName = GlobalKey();
+
+  /// The picture Reframe can work on, once the phone has shown it can draw it ('' until then).
+  String _framable = '';
   ServerException? _error;
   PeopleService? _service;
   PeopleDirectory? _dir;
@@ -935,6 +1280,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
         _c = c;
         _loaded = true;
       });
+      _lookAtPicture(c?.image ?? '');
     } on ServerException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -942,6 +1288,12 @@ class _CharacterScreenState extends State<CharacterScreen> {
         _loaded = true;
       });
     }
+  }
+
+  Future<void> _lookAtPicture(String image) async {
+    if (image.isEmpty) return;
+    final ok = await canReframe(await _dir?.file(image));
+    if (mounted) setState(() => _framable = ok ? image : '');
   }
 
   PeopleConsole? get _console {
@@ -983,64 +1335,63 @@ class _CharacterScreenState extends State<CharacterScreen> {
   }
 
   List<Widget> _rows(BuildContext context, CharacterDetail ch) {
-    final lock = _console == null
-        ? context.tr('app.work.server_keeps_this')
-        : null;
+    final lock = _console == null;
     return [
-      InlineText(
-        key: const ValueKey('character-name'),
-        label: context.tr('common.field.name.label'),
-        value: ch.name,
-        caps: TextCapitalization.words,
-        lockedReason: lock,
-        onSave: (v) => v.isEmpty
-            ? Future<void>.value()
-            : _saveField(CharacterEdit(name: v)),
-      ),
-      InlineText(
-        key: const ValueKey('character-sort'),
-        label: context.tr('app.person.sort_name'),
-        value: ch.sortName,
-        caps: TextCapitalization.words,
-        lockedReason: lock,
-        onSave: (v) => _saveField(CharacterEdit(sortName: v)),
-      ),
-      InlineText(
-        key: const ValueKey('character-born'),
-        label: context.tr('common.field.born.label'),
-        value: ch.born,
-        caps: TextCapitalization.none,
-        // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
-        shown: (v) => livedYear(context, v),
-        lockedReason: lock,
-        onSave: (v) => _saveField(CharacterEdit(born: v)),
-      ),
-      InlineText(
-        key: const ValueKey('character-about'),
-        label: context.tr('app.person.about'),
-        value: ch.description,
-        multiline: true,
-        stacked: true,
-        lockedReason: lock,
-        onSave: (v) => _saveField(CharacterEdit(description: v)),
-      ),
-      InlineText(
-        key: const ValueKey('character-aliases'),
-        label: context.tr('app.person.also_written_as'),
-        value: joinAliases(ch.aliases),
-        caps: TextCapitalization.words,
-        lockedReason: lock,
-        onSave: (v) => _saveAliases(splitAliases(v)),
-      ),
-      InlineText(
-        key: const ValueKey('character-note'),
-        label: context.tr('identity.field.note'),
-        value: ch.note,
-        multiline: true,
-        stacked: true,
-        lockedReason: lock,
-        onSave: (v) => _saveField(CharacterEdit(note: v)),
-      ),
+      if (lock) ServerKeptNote(context.tr('app.person.kept_on_server')),
+      ..._emptyDetails.apply(context, [
+        InlineText(
+          key: const ValueKey('character-name'),
+          label: context.tr('common.field.name.label'),
+          value: ch.name,
+          caps: TextCapitalization.words,
+          locked: lock,
+          onSave: (v) => v.isEmpty
+              ? Future<void>.value()
+              : _saveField(CharacterEdit(name: v)),
+        ),
+        InlineText(
+          key: const ValueKey('character-sort'),
+          label: context.tr('app.person.sort_name'),
+          value: ch.sortName,
+          caps: TextCapitalization.words,
+          locked: lock,
+          onSave: (v) => _saveField(CharacterEdit(sortName: v)),
+        ),
+        InlineDate(
+          key: const ValueKey('character-born'),
+          label: context.tr('common.field.born.label'),
+          value: ch.born,
+          spec: DateSpec.lived,
+          locked: lock,
+          onSave: (v, _) => _saveField(CharacterEdit(born: v)),
+        ),
+        InlineText(
+          key: const ValueKey('character-about'),
+          label: context.tr('app.person.about'),
+          value: ch.description,
+          multiline: true,
+          stacked: true,
+          locked: lock,
+          onSave: (v) => _saveField(CharacterEdit(description: v)),
+        ),
+        InlineText(
+          key: const ValueKey('character-aliases'),
+          label: context.tr('app.person.also_written_as'),
+          value: joinAliases(ch.aliases),
+          caps: TextCapitalization.words,
+          locked: lock,
+          onSave: (v) => _saveAliases(splitAliases(v)),
+        ),
+        InlineText(
+          key: const ValueKey('character-note'),
+          label: context.tr('identity.field.note'),
+          value: ch.note,
+          multiline: true,
+          stacked: true,
+          locked: lock,
+          onSave: (v) => _saveField(CharacterEdit(note: v)),
+        ),
+      ], onChanged: () => setState(() {})),
     ];
   }
 
@@ -1101,10 +1452,16 @@ class _CharacterScreenState extends State<CharacterScreen> {
       return;
     }
     if (pick is FromLink) {
+      final messenger = ScaffoldMessenger.of(context);
+      final got = fetchedWords([
+        context.tr('app.metadata_tools.field_portrait'),
+      ]);
       if (await consoleCall(
         context,
         () => c.setCharacterImageFromLink(ch.id, pick.url),
+        fetching: true,
       )) {
+        sayOutcome(messenger, got);
         await _afterChange();
       }
       return;
@@ -1353,8 +1710,10 @@ class _CharacterScreenState extends State<CharacterScreen> {
     final apps = c?.appearances ?? const <CastAppearance>[];
     final scope = _scope >= 0 && _scope < apps.length ? _scope : -1;
     final canTool = c != null && _console != null;
+    final noRecord = c == null && (_id == 0 || _error?.status == 404);
     return DetailFrame(
       title: name,
+      bigTitle: _loaded ? _bigName : null,
       subtitle: context.tr('app.person.kind_character'),
       children: !_loaded
           ? const [
@@ -1367,6 +1726,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
               PersonHero(
                 image: image,
                 name: name,
+                nameKey: _bigName,
                 viewerActions: [
                   if (canTool) ...[
                     ViewerAction(
@@ -1374,7 +1734,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
                       _picture,
                       icon: Ti.photo,
                     ),
-                    if (c.image.isNotEmpty)
+                    if (c.image.isNotEmpty && c.image == _framable)
                       ViewerAction(context.tr('frame.reframe.label'), _reframe),
                   ],
                 ],
@@ -1385,6 +1745,18 @@ class _CharacterScreenState extends State<CharacterScreen> {
                     context.tr('app.person.kind_character'),
                 ],
               ),
+              if (c == null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: _missing(
+                    context,
+                    _error,
+                    _id,
+                    name,
+                    _load,
+                    paired: _service?.available ?? false,
+                  ),
+                ),
               // nothing to show is not offered: a button that opens an empty list is a dead end
               if (c == null || c.quotes + c.sharedLines > 0)
                 Padding(
@@ -1396,9 +1768,11 @@ class _CharacterScreenState extends State<CharacterScreen> {
                         widget.onFilter(ChipFilter(widget.name));
                         Navigator.of(context).pop();
                       },
-                      icon: const Icon(Ti.quote),
+                      icon: Icon(noRecord ? Ti.search : Ti.quote),
                       label: Text(
-                        c == null
+                        noRecord
+                            ? context.tr('app.person.search_your_quotes')
+                            : c == null
                             ? context.tr('app.person.show_their_quotes')
                             : trn(
                                 'app.person.show_n_quotes',
@@ -1447,21 +1821,9 @@ class _CharacterScreenState extends State<CharacterScreen> {
                     ),
                 ],
               ],
-              if (c == null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: _missing(
-                    context,
-                    _error,
-                    _id,
-                    name,
-                    _load,
-                    paired: _service?.available ?? false,
-                  ),
-                ),
               if (c == null && _id == 0 && _console != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton.icon(
@@ -1517,9 +1879,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
               if (c != null && c.links.isNotEmpty)
                 LinksSection(
                   value: c.links,
-                  lockedReason: _console == null
-                      ? context.tr('app.work.server_keeps_this')
-                      : null,
+                  locked: _console == null,
                   onSave: (v) => _saveField(CharacterEdit(links: v)),
                 ),
               if (c != null)
@@ -1531,7 +1891,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
                       label: context.tr('app.person.choose_a_picture'),
                       onPressed: _picture,
                     ),
-                    if (c.image.isNotEmpty)
+                    if (c.image.isNotEmpty && c.image == _framable)
                       ToolPill(
                         label: context.tr('frame.reframe.label'),
                         onPressed: _reframe,
@@ -1602,12 +1962,55 @@ Widget _missing(
       ),
     );
   }
-  return ProblemNote(
-    // the server's own words are a detail: the sentence is the page's
-    message: error.detail.isEmpty
-        ? error.message
-        : context.tr('app.person.could_not_load'),
+  return ProblemState(
+    // the server's own words are a detail: the sentences are the page's
+    title: context.tr('app.person.could_not_load'),
+    cause: causeWords(context, error),
     detail: error.detail,
     onRetry: retry,
+  );
+}
+
+/// On the page of a name several people share, while the reader has not said which is meant.
+class _WhoIsIt extends StatelessWidget {
+  const _WhoIsIt({required this.company, required this.onChoose});
+
+  final bool company;
+  final VoidCallback onChoose;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+    child: SurfaceCard(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              context.tr(
+                company
+                    ? 'people.choice.panel.waiting-company'
+                    : 'people.choice.panel.waiting',
+              ),
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.tonal(
+                onPressed: onChoose,
+                child: Text(
+                  context.tr(
+                    company
+                        ? 'people.choice.panel.choose-company'
+                        : 'people.choice.panel.choose',
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }

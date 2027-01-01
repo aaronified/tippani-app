@@ -1,25 +1,31 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/floating_button.dart';
-
+import '../widgets/message_bar.dart';
 import '../detail/detail_frame.dart';
-
-import '../theme/danger.dart';
 
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../library/quote_chips.dart';
+import '../people/choices.dart';
 import '../people/people_console.dart';
+import '../widgets/outcome.dart';
 import '../people/people_directory.dart';
 import '../people/picture.dart';
 import 'people_console_actions.dart';
 import 'person_screen.dart';
+import 'role_name.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/page_foot.dart';
-import '../text/text_direction.dart';
+import '../widgets/bar_search.dart';
+import '../widgets/row_card.dart';
+import '../widgets/sharing_tabs.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/problem_note.dart';
+import 'library_widgets.dart';
 
 /// Every person and character the server keeps: search them, see which have no photo, open one, rename its
 /// spellings, merge two that are the same, remove one, make a character, and ask the server to fetch the photos
@@ -180,7 +186,12 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
   }
 
   Future<void> _fetch() async {
-    if (await consoleCall(context, widget.console.fetchMissing) && mounted) {
+    if (await consoleCall(
+          context,
+          widget.console.fetchMissing,
+          fetching: true,
+        ) &&
+        mounted) {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
@@ -192,34 +203,47 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             ),
           ),
         );
+      await _sayWhatWaits();
     }
+  }
+
+  /// Follows the fetch the reader started to its end, and says how many names are left for them to tell apart, with
+  /// the way to them. Only of a server that keeps those questions.
+  Future<void> _sayWhatWaits() async {
+    final Object console = widget.console;
+    final choices = PeopleChoicesScope.of(context);
+    final open = PeopleChoicesScope.listOf(context);
+    if (console is! FollowsFetch || !(choices?.offeredNow ?? false)) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final n = await console.peopleToChoose(alive: () => mounted);
+    if (n <= 0 || !mounted) return;
+    sayOutcome(
+      messenger,
+      trn('app.choices.need', n),
+      action: open == null
+          ? null
+          : SnackBarAction(
+              label: context.tr('people.choice.go'),
+              onPressed: () {
+                if (navigator.mounted) open(navigator.context);
+              },
+            ),
+    );
   }
 
   Future<void> _prune() async {
     final n = _orphans.total;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.people_console.remove_what_nothing_uses')),
-        content: Text(
-          context.tr('app.people_console.orphans', {
-            'people': countWords('person', _orphans.people),
-            'characters': countWords('character', _orphans.characters),
-            'n': n,
-          }),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('common.action.remove.label')),
-          ),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: context.tr('app.people_console.remove_what_nothing_uses'),
+      body: context.tr('app.people_console.orphans', {
+        'people': countWords('person', _orphans.people),
+        'characters': countWords('character', _orphans.characters),
+        'n': n,
+      }),
+      yes: context.tr('common.action.remove.label'),
+      danger: true,
     );
     if (ok != true || !mounted) return;
     if (await consoleCall(context, widget.console.prune)) await _changed();
@@ -316,69 +340,67 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
   }) {
     final scheme = Theme.of(context).colorScheme;
     final picked = _picked.contains(id);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: SurfaceCard(
-        color: picked ? scheme.secondaryContainer : null,
-        child: ListTile(
-          leading: picked
-              ? CircleAvatar(
-                  radius: 24,
-                  backgroundColor: scheme.primary,
-                  child: Icon(Ti.check, color: scheme.onPrimary),
-                )
-              : _face(image, name),
-          title: LibraryText(name),
-          subtitle: Text(
-            [
-              if (sub.isNotEmpty) sub,
-              if (spellings.isNotEmpty)
-                context.tr('app.people_console.also', {
-                  'names': spellings.take(3).join(', '),
-                }),
-            ].join('\n'),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-          isThreeLine: sub.isNotEmpty && spellings.isNotEmpty,
-          onTap: () {
-            if (_picked.isNotEmpty) {
-              setState(() => picked ? _picked.remove(id) : _picked.add(id));
-            } else {
-              _open(name, id, character: character);
-            }
-          },
-          onLongPress: () => setState(() => _picked.add(id)),
-          trailing: _picked.isNotEmpty
-              ? null
-              : PopupMenuButton<String>(
-                  icon: const Icon(Ti.dotsVertical),
-                  tooltip: context.tr(
-                    'settings.appearance.contrast.more.label',
-                  ),
-                  onSelected: (v) => _rowMenu(
-                    v,
-                    id: id,
-                    name: name,
-                    spellings: spellings,
-                    character: character,
-                  ),
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 'names',
-                      child: Text(
-                        context.tr(
-                          'app.people_console_actions.names_and_spellings',
-                        ),
+    return RowCard(
+      color: picked ? scheme.secondaryContainer : null,
+      buttonAtEnd: _picked.isEmpty,
+      child: NamedTile(
+        name: name,
+        pictureWidth: 48,
+        picture: picked
+            ? CircleAvatar(
+                radius: 24,
+                backgroundColor: scheme.primary,
+                child: Icon(Ti.check, color: scheme.onPrimary),
+              )
+            : _face(image, name),
+        subtitle: Text(
+          [
+            if (sub.isNotEmpty) sub,
+            if (spellings.isNotEmpty)
+              context.tr('app.people_console.also', {
+                'names': spellings.take(3).join(', '),
+              }),
+          ].join('\n'),
+          // a fourth line so the counts are not cut at large text on a narrow phone
+          maxLines: 4,
+          overflow: TextOverflow.ellipsis,
+        ),
+        onTap: () {
+          if (_picked.isNotEmpty) {
+            setState(() => picked ? _picked.remove(id) : _picked.add(id));
+          } else {
+            _open(name, id, character: character);
+          }
+        },
+        onLongPress: () => setState(() => _picked.add(id)),
+        endIsButton: true,
+        end: _picked.isNotEmpty
+            ? null
+            : PopupMenuButton<String>(
+                icon: const Icon(Ti.dotsVertical),
+                tooltip: context.tr('settings.appearance.contrast.more.label'),
+                onSelected: (v) => _rowMenu(
+                  v,
+                  id: id,
+                  name: name,
+                  spellings: spellings,
+                  character: character,
+                ),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'names',
+                    child: Text(
+                      context.tr(
+                        'app.people_console_actions.names_and_spellings',
                       ),
                     ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text(context.tr('common.action.remove.label')),
-                    ),
-                  ],
-                ),
-        ),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(context.tr('common.action.remove.label')),
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -411,12 +433,12 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
       children: [
         _filters([
           for (final k in kinds)
-            FilterChip(
+            AppChip.filter(
               label: Text(_kindName(k)),
               selected: _kind == k,
               onSelected: (v) => setState(() => _kind = v ? k : ''),
             ),
-          FilterChip(
+          AppChip.filter(
             label: Text(
               context.tr('app.people_console.no_photo_n', {
                 'n': all.where((p) => p.noPhoto).length,
@@ -426,7 +448,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             onSelected: (v) =>
                 setState(() => _show = v ? _Show.noPhoto : _Show.all),
           ),
-          FilterChip(
+          AppChip.filter(
             label: Text(
               context.tr('app.people_console.no_links_n', {
                 'n': all.where((p) => p.noLinks).length,
@@ -443,16 +465,13 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             child: shown.isEmpty
                 ? ListView(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(48),
-                        child: Text(
-                          all.isEmpty
-                              ? context.tr(
-                                  'app.people_console.no_one_is_saved_yet_people',
-                                )
-                              : context.tr('app.people_console.no_one_matches'),
-                          textAlign: TextAlign.center,
-                        ),
+                      EmptyState(
+                        icon: Ti.users,
+                        hint: all.isEmpty
+                            ? context.tr(
+                                'app.people_console.no_one_is_saved_yet_people',
+                              )
+                            : context.tr('app.people_console.no_one_matches'),
                       ),
                     ],
                   )
@@ -466,9 +485,11 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
                           image: p.image,
                           sub: [
                             if (p.kinds.isNotEmpty)
-                              p.kinds.map(_kindName).join(', '),
+                              p.kinds
+                                  .map((k) => roleName(context, k))
+                                  .join(', '),
                             countsHint(p.works, p.quotes),
-                          ].where((s) => s.isNotEmpty).join(' · '),
+                          ].where((s) => s.isNotEmpty).join('\u00A0· '),
                           spellings: p.spellings,
                           character: false,
                         ),
@@ -491,7 +512,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
     return Column(
       children: [
         _filters([
-          FilterChip(
+          AppChip.filter(
             label: Text(
               context.tr('app.people_console.no_picture_n', {
                 'n': all.where((c) => c.image.isEmpty).length,
@@ -508,23 +529,18 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             child: shown.isEmpty
                 ? ListView(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(48),
-                        child: Text(
-                          all.isEmpty
-                              ? context.tr(
-                                  'app.people_console.no_character_is_saved_yet_add',
-                                )
-                              : context.tr('app.people_console.no_one_matches'),
-                          textAlign: TextAlign.center,
-                        ),
+                      EmptyState(
+                        icon: Ti.users,
+                        hint: all.isEmpty
+                            ? context.tr(
+                                'app.people_console.no_character_is_saved_yet_add',
+                              )
+                            : context.tr('app.people_console.no_one_matches'),
                       ),
                     ],
                   )
                 : ListView(
-                    padding: EdgeInsets.only(
-                      bottom: PageFoot.of(context, withButton: _picked.isEmpty),
-                    ),
+                    padding: EdgeInsets.only(bottom: PageFoot.of(context)),
                     children: [
                       for (final c in shown)
                         _row(
@@ -535,7 +551,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
                             if (c.worksIn.isNotEmpty)
                               c.worksIn.take(2).map((w) => w.title).join(', '),
                             countsHint(c.works, c.quotes),
-                          ].where((s) => s.isNotEmpty).join(' · '),
+                          ].where((s) => s.isNotEmpty).join('\u00A0· '),
                           spellings: const [],
                           character: true,
                         ),
@@ -553,7 +569,12 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
     'director' => context.tr('stats.breakdown.directors.label'),
     'speaker' => context.tr('stats.breakdown.speakers.label'),
     'creator' => context.tr('app.people_console.creators'),
-    _ => k.isEmpty ? k : '${k[0].toUpperCase()}${k.substring(1)}',
+    'translator' => context.tr('app.people_console.translators'),
+    'editor' => context.tr('app.people_console.editors'),
+    'studio' => context.tr('metadata.people.kind.studio.label'),
+    'publisher' => context.tr('metadata.people.kind.publisher.label'),
+    // a role the app has no word for is the server's own
+    _ => roleName(context, k),
   };
 
   @override
@@ -580,6 +601,13 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
               onPressed: _merge,
               icon: const Icon(Ti.arrowsJoin),
               label: Text(context.tr('staging.move.merge.button.label')),
+            ),
+          // in the top bar: a floating button lay on the characters' own menus (ADR-0128)
+          if (_onCharacters && !selecting)
+            IconButton(
+              tooltip: context.tr('cast.add.aria'),
+              icon: const Icon(Ti.plus),
+              onPressed: _addCharacter,
             ),
           if (!selecting)
             PopupMenuButton<String>(
@@ -613,81 +641,62 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             ),
         ],
         bottom: PreferredSize(
-          // the search, its room, and the tabs: what the bar's surface holds under the title
-          preferredSize: const Size.fromHeight(56 + 4 + kTextTabBarHeight),
+          // the search and the tabs: what the bar's surface holds under the title
+          preferredSize: Size.fromHeight(
+            BarSearch.heightFor(
+                  context,
+                  context.tr('app.people_console.search_names_and_spellings'),
+                ) +
+                kTextTabBarHeight,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                child: SearchBar(
-                  hintText: context.tr(
-                    'app.people_console.search_names_and_spellings',
-                  ),
-                  leading: const Icon(Ti.search),
-                  onChanged: (v) => setState(() => _query = v.trim()),
+              BarSearch(
+                hintText: context.tr(
+                  'app.people_console.search_names_and_spellings',
                 ),
+                onChanged: (v) => setState(() => _query = v.trim()),
               ),
               // the tabs under the search, on the bar's one surface (ADR-0121)
-              TabBar(
+              SharingTabs(
                 controller: _tabs,
-                tabs: [
-                  Tab(
-                    text: people == null
-                        ? context.tr('common.field.people.label')
-                        : context.tr('app.people_console.people_n', {
-                            'n': people.length,
-                          }),
-                  ),
-                  Tab(
-                    text: characters == null
-                        ? context.tr('stats.breakdown.characters.label')
-                        : context.tr('app.people_console.characters_n', {
-                            'n': characters.length,
-                          }),
-                  ),
+                labels: [
+                  people == null
+                      ? context.tr('common.field.people.label')
+                      : context.tr('app.people_console.people_n', {
+                          'n': people.length,
+                        }),
+                  characters == null
+                      ? context.tr('stats.breakdown.characters.label')
+                      : context.tr('app.people_console.characters_n', {
+                          'n': characters.length,
+                        }),
                 ],
               ),
             ],
           ),
         ),
       ),
-      floatingActionButton: _onCharacters && !selecting
-          ? FloatingButton(
-              heroTag: 'add-character',
-              onPressed: _addCharacter,
-              icon: const Icon(Ti.plus),
-              label: Text(context.tr('cast.add.aria')),
-            )
-          : null,
-      body: Column(
-        children: [
-          Expanded(
-            child: _problem != null && people == null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(_problem!, textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: _read,
-                            child: Text(context.tr('common.source.retry')),
-                          ),
-                        ],
-                      ),
+      body: AboveTheMessage(
+        child: Column(
+          children: [
+            Expanded(
+              child: _problem != null && people == null
+                  ? ProblemState(
+                      cause: _problem!,
+                      onRetry: _read,
+                      retryLabel: context.tr('common.source.retry'),
+                    )
+                  : people == null || characters == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : TabBarView(
+                      controller: _tabs,
+                      children: [_peopleList(), _charactersList()],
                     ),
-                  )
-                : people == null || characters == null
-                ? const Center(child: CircularProgressIndicator())
-                : TabBarView(
-                    controller: _tabs,
-                    children: [_peopleList(), _charactersList()],
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

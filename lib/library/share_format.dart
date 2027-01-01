@@ -1,4 +1,6 @@
 import 'models.dart';
+import 'quote_text.dart' show placeWords;
+import '../text/human_date.dart';
 import '../l10n/l10n.dart';
 import '../text/text_direction.dart';
 
@@ -33,7 +35,23 @@ class ShareField {
 
 /// Parts that start switched off, as on the web: where in the work, the save date and the work's year are facts
 /// the credit line already carries or a reader does not need.
-const shareOffByDefault = {'location', 'noted', 'year'};
+const shareOffByDefault = {'location', 'locator', 'noted', 'year'};
+
+/// The parts that credit a quote, in the order they read. A quote of a work has its author, work, year, chapter and
+/// location; a quote of no work has its recipient, source title, occasion (the chapter column), date, place (the
+/// location column) and page.
+const _creditOrder = [
+  'speaker',
+  'recipient',
+  'author',
+  'work',
+  'year',
+  'chapter',
+  'when',
+  'place',
+  'location',
+  'locator',
+];
 
 String _date(DateTime d) {
   final u = d.toLocal();
@@ -51,17 +69,39 @@ List<ShareField> shareFieldsOf(Quote q, Work? w) {
   add('quote', tx('common.field.quote.label'), q.text);
   add('translation', tx('common.field.translation.label'), q.translation);
   add('speaker', tx('common.field.speaker.label'), q.speaker);
-  if (w != null) {
+  final k = q.kindFields;
+  if (w == null) {
+    if (k.kind == 'letter' && k.recipient.trim().isNotEmpty) {
+      add(
+        'recipient',
+        tx('common.field.recipient.label'),
+        tx('quote.attribution.letter-to', {'name': k.recipient.trim()}),
+      );
+    }
+    add('work', tx('common.field.work-title.label'), k.workTitle);
+    add('chapter', tx('share.field.occasion.label'), q.chapter);
+    add(
+      'when',
+      tx('share.field.when.label'),
+      humanPartialDate(k.occasionDate, circa: k.occasionCirca),
+    );
+    add('place', tx('share.field.place.label'), q.location);
+    add('locator', tx('common.field.locator.label'), k.locator);
+  } else {
     add('author', tx('common.field.author.label'), w.creator);
     add('work', tx('anthologies.group.work'), w.title);
     add(
       'year',
       tx('common.field.year.label'),
-      w.year == null ? '' : '${w.year}',
+      w.year == null || w.year == 0 ? '' : yearText(w.year!),
+    );
+    add('chapter', tx('board.sort.chapter.label'), q.chapter);
+    add(
+      'location',
+      tx('common.field.location.label'),
+      placeWords(q.location, book: w.kind == WorkKind.book),
     );
   }
-  add('chapter', tx('board.sort.chapter.label'), q.chapter);
-  add('location', tx('common.field.location.label'), q.location);
   add('noted', tx('share.field.noted.label'), _date(q.notedAt));
   add(
     'tags',
@@ -81,7 +121,7 @@ Set<String> shareDefaults(List<ShareField> fields) => {
 /// Who and where, on one line, from the switched-on parts: "Thoreau, Walden, Economy".
 String shareCredit(Quote q, Work? w, Set<String> on) {
   final fields = {for (final f in shareFieldsOf(q, w)) f.id: f.value};
-  return ['speaker', 'author', 'work', 'year', 'chapter', 'location']
+  return _creditOrder
       .where(on.contains)
       .map((id) => fields[id] ?? '')
       .where((s) => s.isNotEmpty)
@@ -120,14 +160,7 @@ String buildShareText(Quote q, Work? w, Set<String> on, ShareFormat format) {
     out.add(quoted(_italic(fields['translation']!, format)));
   }
   final credit = <String>[
-    for (final id in [
-      'speaker',
-      'author',
-      'work',
-      'year',
-      'chapter',
-      'location',
-    ])
+    for (final id in _creditOrder)
       if (on.contains(id) && fields[id] != null)
         switch (id) {
           'speaker' || 'author' => _bold(fields[id]!, format),
@@ -152,12 +185,7 @@ String buildShareText(Quote q, Work? w, Set<String> on, ShareFormat format) {
 const _partOrder = [
   'quote',
   'translation',
-  'speaker',
-  'author',
-  'work',
-  'year',
-  'chapter',
-  'location',
+  ..._creditOrder,
   'noted',
   'tags',
   'note',

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/floating_button.dart';
-
 import '../admin/admin_service.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
@@ -10,6 +8,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
 import '../text/soft_breaks.dart';
+import '../widgets/text_prompt.dart';
 
 /// The accounts on the server: add one, make one an admin or step them down, remove one. The server refuses to
 /// remove yourself or another admin, and says why; its words are shown as they come.
@@ -23,21 +22,66 @@ class AdminUsersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(title: Text(context.tr('app.admin_users.users'))),
-      body: UnderTheBar(
-        builder: (context) => Loader<List<AdminUser>>(
-          load: service.users,
-          builder: (context, users, reload) => _Users(
-            service: service,
-            users: users,
-            reload: reload,
-            myName: myName,
-          ),
+    return Loader<List<AdminUser>>(
+      load: service.users,
+      frame: (context, body, users, reload) => Scaffold(
+        extendBodyBehindAppBar: true,
+        appBar: ShellAppBar(
+          title: Text(context.tr('app.admin_users.users')),
+          // in the top bar: a floating button lay on the users' own menus (ADR-0128)
+          actions: [
+            if (users != null)
+              IconButton(
+                tooltip: context.tr('app.admin_users.add_a_user'),
+                icon: const Icon(Ti.userPlus),
+                onPressed: () => _add(context, reload),
+              ),
+          ],
         ),
+        body: UnderTheBar(builder: (context) => body),
+      ),
+      builder: (context, users, reload) => _Users(
+        service: service,
+        users: users,
+        reload: reload,
+        myName: myName,
       ),
     );
+  }
+
+  Future<void> _add(
+    BuildContext context,
+    Future<void> Function() reload,
+  ) async {
+    final name = await askText(
+      context,
+      title: context.tr('app.admin_users.new_user'),
+      label: context.tr('common.field.username.label'),
+      action: context.tr('common.date.picker.next.aria'),
+      needed: false,
+      trim: false,
+    );
+    if (name == null || name.trim().isEmpty || !context.mounted) return;
+    final pass = await askText(
+      context,
+      title: context.tr('app.admin_users.a_password_for_trim', {
+        'trim': name.trim(),
+      }),
+      label: context.tr('common.field.password.label'),
+      secret: true,
+      action: context.tr('common.action.add.label'),
+      needed: false,
+      trim: false,
+    );
+    if (pass == null || pass.isEmpty || !context.mounted) return;
+    if (await attempt(context, () => service.addUser(name.trim(), pass)) &&
+        context.mounted) {
+      say(
+        context,
+        context.tr('app.admin_users.is_added', {'name': name.trim()}),
+      );
+      await reload();
+    }
   }
 }
 
@@ -53,34 +97,6 @@ class _Users extends StatelessWidget {
   final List<AdminUser> users;
   final Future<void> Function() reload;
   final String myName;
-
-  Future<void> _add(BuildContext context) async {
-    final name = await askText(
-      context,
-      title: context.tr('app.admin_users.new_user'),
-      label: context.tr('common.field.username.label'),
-      yes: context.tr('common.date.picker.next.aria'),
-    );
-    if (name == null || name.trim().isEmpty || !context.mounted) return;
-    final pass = await askText(
-      context,
-      title: context.tr('app.admin_users.a_password_for_trim', {
-        'trim': name.trim(),
-      }),
-      label: context.tr('common.field.password.label'),
-      secret: true,
-      yes: context.tr('common.action.add.label'),
-    );
-    if (pass == null || pass.isEmpty || !context.mounted) return;
-    if (await attempt(context, () => service.addUser(name.trim(), pass)) &&
-        context.mounted) {
-      say(
-        context,
-        context.tr('app.admin_users.is_added', {'name': name.trim()}),
-      );
-      await reload();
-    }
-  }
 
   Future<void> _toggleAdmin(BuildContext context, AdminUser u) async {
     final make = !u.isAdmin;
@@ -127,100 +143,77 @@ class _Users extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Stack(
-      children: [
-        RefreshIndicator(
-          edgeOffset: PageHead.bar(context),
-          onRefresh: reload,
-          child: ListView(
-            padding: PageHead.under(
-              context,
-              EdgeInsets.fromLTRB(
-                16,
-                8,
-                16,
-                PageFoot.of(context, withButton: true),
-              ),
-            ),
-            children: [
-              for (final u in users)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: SurfaceCard(
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: u.isAdmin
-                            ? scheme.primaryContainer
-                            : scheme.secondaryContainer,
-                        child: Text(u.username.characters.first.toUpperCase()),
-                      ),
-                      title: BreakableText(u.username),
-                      // A user with nothing to say under the name has no second line, so the name sits in the
-                      // middle of the row rather than over an empty one (F-063).
-                      subtitle: switch ([
-                        if (u.isAdmin) context.tr('app.admin_users.admin'),
-                        if (u.username == myName)
-                          context.tr('app.admin_users.you'),
-                        if (humanStamp(u.createdAt) case final day?)
-                          context.tr('app.admin_users.joined', {'date': day}),
-                      ]) {
-                        [] => null,
-                        final facts => Text(facts.join(' · ')),
-                      },
-                      // The server's own rules: only an admin can step themselves down, and an admin is removed only
-                      // after they have. So another admin has nothing to offer here.
-                      trailing: u.isAdmin && u.username != myName
-                          ? null
-                          : PopupMenuButton<String>(
-                              icon: const Icon(Ti.dotsVertical),
-                              tooltip: context.tr(
-                                'settings.appearance.contrast.more.label',
+    return RefreshIndicator(
+      edgeOffset: PageHead.bar(context),
+      onRefresh: reload,
+      child: ListView(
+        padding: PageHead.under(
+          context,
+          EdgeInsets.fromLTRB(16, 8, 16, PageFoot.of(context)),
+        ),
+        children: [
+          for (final u in users)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: SurfaceCard(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: u.isAdmin
+                        ? scheme.primaryContainer
+                        : scheme.secondaryContainer,
+                    child: Text(u.username.characters.first.toUpperCase()),
+                  ),
+                  title: BreakableText(u.username),
+                  // A user with nothing to say under the name has no second line, so the name sits in the
+                  // middle of the row rather than over an empty one (F-063).
+                  subtitle: switch ([
+                    if (u.isAdmin) context.tr('app.admin_users.admin'),
+                    if (u.username == myName) context.tr('app.admin_users.you'),
+                    if (humanStamp(u.createdAt) case final day?)
+                      context.tr('app.admin_users.joined', {'date': day}),
+                  ]) {
+                    [] => null,
+                    final facts => Text(facts.join(' · ')),
+                  },
+                  // The server's own rules: only an admin can step themselves down, and an admin is removed only
+                  // after they have. So another admin has nothing to offer here.
+                  trailing: u.isAdmin && u.username != myName
+                      ? null
+                      : PopupMenuButton<String>(
+                          icon: const Icon(Ti.dotsVertical),
+                          tooltip: context.tr(
+                            'settings.appearance.contrast.more.label',
+                          ),
+                          onSelected: (v) => v == 'admin'
+                              ? _toggleAdmin(context, u)
+                              : _delete(context, u),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'admin',
+                              child: Text(
+                                u.isAdmin
+                                    ? context.tr(
+                                        'app.admin_users.step_down_from_admin',
+                                      )
+                                    : context.tr('account.users.make-admin'),
                               ),
-                              onSelected: (v) => v == 'admin'
-                                  ? _toggleAdmin(context, u)
-                                  : _delete(context, u),
-                              itemBuilder: (_) => [
-                                PopupMenuItem(
-                                  value: 'admin',
-                                  child: Text(
-                                    u.isAdmin
-                                        ? context.tr(
-                                            'app.admin_users.step_down_from_admin',
-                                          )
-                                        : context.tr(
-                                            'account.users.make-admin',
-                                          ),
+                            ),
+                            if (!u.isAdmin)
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text(
+                                  context.tr(
+                                    'app.admin_users.remove_this_user',
                                   ),
                                 ),
-                                if (!u.isAdmin)
-                                  PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text(
-                                      context.tr(
-                                        'app.admin_users.remove_this_user',
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                    ),
-                  ),
+                              ),
+                          ],
+                        ),
                 ),
-            ],
-          ),
-        ),
-        Positioned(
-          right: 16,
-          // above the phone's gesture bar, as a Scaffold places its own button
-          bottom: 16 + MediaQuery.paddingOf(context).bottom,
-          child: FloatingButton(
-            heroTag: 'add-user',
-            onPressed: () => _add(context),
-            icon: const Icon(Ti.userPlus),
-            label: Text(context.tr('app.admin_users.add_a_user')),
-          ),
-        ),
-      ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

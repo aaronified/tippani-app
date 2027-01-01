@@ -19,7 +19,6 @@ import 'play_item.dart';
 import '../../theme/icon_sizes.dart';
 import '../../koreader/open_in_koreader.dart';
 import '../../tools/koreader_service.dart';
-import '../../api/server_standing.dart';
 
 /// A downloaded file opens in KOReader when it reads the format and the phone has it (ADR-0100), and in whatever else is on
 /// the phone when not.
@@ -45,7 +44,6 @@ class _Format {
     this.name,
     this.status,
     this.offline, {
-    this.count = 0,
     this.busy = false,
     this.failed = false,
     this.onTap,
@@ -63,9 +61,6 @@ class _Format {
 
   /// True when it is on this phone (a tick in the corner); otherwise a cloud.
   final bool offline;
-
-  /// A number shown beside the icon; 0 shows none.
-  final int count;
 
   /// True while it is being downloaded.
   final bool busy;
@@ -201,8 +196,8 @@ List<_Format> _formatsOf(
       ),
     );
   }
-  // the quotes are kept on this phone, so they are there offline. None yet is no tile: a quote mark with a tick and no
-  // number said "on this phone" about nothing, beside the page's own Add a quote (F-055).
+  // the quotes are kept on this phone, so they are there offline. None yet is no tile: it said "on this phone" about
+  // nothing, beside the page's own Add a quote (F-055). Their number is on "Read 37 quotes", and on the tile's press.
   if (quotes == 0) return out;
   final quotesOnly = work.kind != WorkKind.book && video == null;
   out.add(
@@ -210,10 +205,9 @@ List<_Format> _formatsOf(
       Ti.quote,
       quotesOnly
           ? context.tr('app.library.form_quotes_only_n', {'n': quotes})
-          : context.tr('app.library.form_quotes_n', {'n': quotes}),
+          : countWords('quote', quotes),
       context.tr('app.work.fmt_offline'),
       true,
-      count: quotes,
     ),
   );
   return out;
@@ -302,9 +296,7 @@ class _WorkFormatsState extends State<WorkFormats> {
       return;
     }
     final why = e.error == null || e.error!.isEmpty
-        ? context.tr('app.work.dl_no_ticket', {
-            'version': ServerFeature.grimmoryFiles.since,
-          })
+        ? context.tr('app.work.dl_no_ticket', {'version': files.versionNeeded})
         : context.tr('app.work.dl_failed_why', {'why': _plain(e.error!)});
     m.showSnackBar(
       SnackBar(
@@ -362,18 +354,24 @@ class _WorkFormatsState extends State<WorkFormats> {
         kit,
         ListenScope.of(context)?.bookFiles,
       );
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < formats.length; i++) ...[
-            if (i > 0) const SizedBox(width: 6),
-            _Tile(formats[i]),
-          ],
-        ],
+      // the badge stands centred on its tile's corner, so half of it is clear of the tile: the gap between tiles,
+      // and after the last one, holds that half
+      final half = _badgeSize(context) / 2;
+      return Padding(
+        padding: EdgeInsetsDirectional.only(end: formats.isEmpty ? 0 : half),
+        child: Wrap(
+          spacing: half + 2,
+          runSpacing: half + 2,
+          children: [for (final f in formats) _Tile(f)],
+        ),
       );
     },
   );
 }
+
+/// The corner badge's width: its glyph, which grows with the reader's text (ADR-0127), and the ring round it.
+double _badgeSize(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(IconSizes.inline) + 6;
 
 class _Tile extends StatelessWidget {
   const _Tile(this.f);
@@ -390,8 +388,11 @@ class _Tile extends StatelessWidget {
         : f.offline
         ? Ti.check
         : Ti.cloud;
+    final side = _badgeSize(context);
     return Tooltip(
       message: '${f.name} · ${f.status}',
+      // a tile with nothing to do says what it and its corner mean on a tap; one that acts keeps that to a long press
+      triggerMode: f.onTap == null ? TooltipTriggerMode.tap : null,
       child: Semantics(
         button: f.onTap != null,
         label: '${f.name}, ${f.status}',
@@ -402,9 +403,9 @@ class _Tile extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               Container(
-                constraints: const BoxConstraints(minWidth: 36),
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                // as tall as its words or glyph at the reader's text size
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(11),
@@ -426,22 +427,15 @@ class _Tile extends StatelessWidget {
                         size: IconSizes.dense,
                         color: scheme.onSurface,
                       ),
-                    if (f.count > 0) ...[
-                      const SizedBox(width: 5),
-                      Text(
-                        '${f.count}',
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                    ],
                   ],
                 ),
               ),
               Positioned(
-                right: -8,
-                bottom: -8,
+                right: -side / 2,
+                bottom: -side / 2,
                 child: Container(
-                  width: 22,
-                  height: 22,
+                  width: side,
+                  height: side,
                   decoration: BoxDecoration(
                     color: f.failed
                         ? scheme.error
@@ -485,12 +479,12 @@ class WorkPlayButton extends StatelessWidget {
       if (kit == null || !kit.abs.available) return const SizedBox.shrink();
       for (final e in editions) {
         if (e.type == EditionType.audio && e.state != EditionState.missing) {
-          return FloatingButton(
+          return FloatingButton.worded(
             key: const ValueKey('work-play'),
             heroTag: 'work-play',
             onPressed: () => playItem(context, kit, e.remoteId),
             icon: const Icon(Ti.headphones),
-            label: Text(context.tr('app.listen.edition_listen')),
+            words: Text(context.tr('app.listen.edition_listen')),
           );
         }
       }

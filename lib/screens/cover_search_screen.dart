@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -6,10 +7,17 @@ import '../api/server_call.dart';
 import '../library/models.dart';
 import '../tools/cover_search.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
+import '../lookup/lookups.dart' show LookupProblem;
+import '../lookup/notes.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/lookup_form.dart';
+import '../widgets/page_foot.dart';
+import 'library_widgets.dart' show EmptyState;
+import '../widgets/app_chip.dart';
 
 /// Finds a cover or poster online: search by title, creator or ISBN (the work's own are filled in), see what the
 /// catalogues and picture suppliers have with the name of each, and press one to use it. Pops the chosen picture's
@@ -35,6 +43,9 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
   List<CoverOption>? _found;
   bool _busy = false;
   String? _problem;
+
+  /// Whether a key typed on the keys screen would help with [_problem].
+  bool _needsKey = false;
   String _source = '';
 
   bool get _book =>
@@ -70,7 +81,12 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
       );
       if (mounted) setState(() => _found = r);
     } on ServerException catch (e) {
-      if (mounted) setState(() => _problem = e.message);
+      if (mounted) {
+        setState(() {
+          _needsKey = e is LookupProblem && e.needsKey;
+          _problem = notFetchedWords(e);
+        });
+      }
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -123,11 +139,37 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
     } on ServerException catch (e) {
       if (mounted) {
         setState(() => _busy = false);
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(SnackBar(content: Text(e.message)));
+        sayOutcome(ScaffoldMessenger.of(context), notFetchedWords(e));
       }
     }
+  }
+
+  /// How tall the tallest of [names] is under a picture [width] wide. Every picture gives its name that much, so a
+  /// name that takes two lines is said whole and the pictures stay one size.
+  double _nameHeight(
+    BuildContext context,
+    Iterable<String> names,
+    double width,
+  ) {
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      textAlign: TextAlign.center,
+    );
+    // measured as Text will draw it, the phone's bold text setting included
+    var style = DefaultTextStyle.of(context).style
+        .merge(Theme.of(context).textTheme.labelSmall);
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+    var tallest = 0.0;
+    for (final name in names) {
+      painter.text = TextSpan(text: name, style: style);
+      painter.layout(maxWidth: width);
+      tallest = math.max(tallest, painter.height);
+    }
+    painter.dispose();
+    return tallest.ceilToDouble();
   }
 
   @override
@@ -140,140 +182,139 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
         if (_source.isEmpty || o.source == _source) o,
     ];
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(context.tr('app.cover_search.find_a_cover_online')),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Column(
-              children: [
-                TextField(
-                  textCapitalization: TextCapitalization.words,
-                  controller: _title,
-                  decoration: InputDecoration(
-                    labelText: context.tr('common.field.title.label'),
-                  ),
-                  onSubmitted: (_) => _go(),
-                ),
-                if (_book) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          textCapitalization: TextCapitalization.words,
-                          controller: _creator,
-                          decoration: InputDecoration(
-                            labelText: context.tr('common.field.author.label'),
-                          ),
-                          onSubmitted: (_) => _go(),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextField(
-                          textCapitalization: TextCapitalization.none,
-                          controller: _isbn,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: context.tr('common.field.isbn.label'),
-                          ),
-                          onSubmitted: (_) => _go(),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: _busy ? null : _go,
-                    icon: const Icon(Ti.search),
-                    label: Text(context.tr('common.help.topbar.search.term')),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (sources.length > 1)
-            EdgeFade(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    for (final s in sources)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: FilterChip(
-                          label: Text(s),
-                          selected: _source == s,
-                          onSelected: (v) =>
-                              setState(() => _source = v ? s : ''),
-                        ),
-                      ),
-                  ],
+      body: UnderTheBar(
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: PageHead.under(
+                context,
+                const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              ),
+              sliver: SliverToBoxAdapter(
+                child: LookupForm(
+                  title: _title,
+                  creator: _book ? _creator : null,
+                  isbn: _book ? _isbn : null,
+                  onSearch: _busy ? null : _go,
                 ),
               ),
             ),
-          if (_busy) const LinearProgressIndicator(),
-          Expanded(
-            child: _problem != null
-                ? Center(child: Text(_problem!))
-                : found == null
-                ? const SizedBox.shrink()
-                : shown.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Text(
-                        context.tr(
-                          'app.cover_search.no_cover_found_try_the_isbn',
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
+            if (sources.length > 1)
+              SliverToBoxAdapter(
+                child: EdgeFade(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        for (final s in sources)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: AppChip.filter(
+                              label: Text(s),
+                              selected: _source == s,
+                              onSelected: (v) =>
+                                  setState(() => _source = v ? s : ''),
+                            ),
+                          ),
+                      ],
                     ),
-                  )
-                : GridView.count(
-                    crossAxisCount: 3,
-                    padding: const EdgeInsets.all(16),
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 0.62,
-                    children: [
-                      for (final o in shown)
-                        InkWell(
-                          onTap: _busy ? null : () => _use(o),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Image.network(
-                                    o.shown,
-                                    fit: BoxFit.cover,
-                                    width: double.infinity,
-                                    errorBuilder: (_, _, _) =>
-                                        const Center(child: Icon(Ti.photoOff)),
+                  ),
+                ),
+              ),
+            if (_busy)
+              const SliverToBoxAdapter(child: LinearProgressIndicator()),
+            if (!_busy && found != null)
+              SliverToBoxAdapter(
+                child: PhoneNote(
+                  widget.search,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                ),
+              ),
+            if (_problem != null)
+              SliverPadding(
+                padding: const EdgeInsets.all(16),
+                sliver: SliverToBoxAdapter(
+                  child: LookupProblemNote(
+                    message: _problem!,
+                    needsKey: _needsKey,
+                    again: _go,
+                  ),
+                ),
+              )
+            else if (found != null && !_busy && shown.isEmpty)
+              SliverToBoxAdapter(
+                child: EmptyState(
+                  icon: Ti.photoOff,
+                  title: context.tr('app.cover_search.no_cover_found'),
+                  hint: context.tr(
+                    _book
+                        ? 'app.cover_search.try_the_isbn'
+                        : 'app.cover_search.try_another_spelling',
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.all(16),
+                sliver: SliverLayoutBuilder(
+                  builder: (context, box) {
+                    final name = _nameHeight(context, {
+                      for (final o in shown) o.source,
+                    }, (box.crossAxisExtent - 24) / 3);
+                    return SliverGrid.count(
+                      crossAxisCount: 3,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      childAspectRatio: 0.62,
+                      children: [
+                        for (final o in shown)
+                          InkWell(
+                            onTap: _busy ? null : () => _use(o),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Image.network(
+                                      o.shown,
+                                      fit: BoxFit.cover,
+                                      width: double.infinity,
+                                      errorBuilder: (_, _, _) => const Center(
+                                        child: Icon(Ti.photoOff),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                o.source,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.labelSmall,
-                              ),
-                            ],
+                                const SizedBox(height: 4),
+                                SizedBox(
+                                  height: name,
+                                  child: Text(
+                                    o.source,
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
-          ),
-        ],
+                      ],
+                    );
+                  },
+                ),
+              ),
+            SliverPadding(
+              padding: EdgeInsets.only(bottom: PageFoot.of(context)),
+            ),
+          ],
+        ),
       ),
     );
   }

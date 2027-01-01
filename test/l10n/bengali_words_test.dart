@@ -47,6 +47,7 @@ void main() {
       'প্রতিটি': 'প্রতিটা',
       'টিপ্পানি': 'টিপ্পনী',
       'টিপ্পনি': 'টিপ্পনী',
+      'এমবি': 'MB',
     };
     final wrong = [
       for (final e in bn.entries)
@@ -54,6 +55,34 @@ void main() {
           if (e.value.contains(r.key)) '${e.key}: ${r.key} -> ${r.value}',
     ];
     expect(wrong, isEmpty);
+  });
+
+  test('a quote is উদ্ধৃতি, and উক্তি only where it is a quote on its own', () {
+    // the Quotes tab, its boards and a quote with no work: the app's lines about those alone
+    const onItsOwn = {
+      'app.add.loose',
+      'app.add.standalone_quote',
+      'app.board.no_quotes_on_this_board_yet',
+      'app.boards.no_boards_yet_a_board_is',
+      'app.boards.removed_keeps.one',
+      'app.boards.removed_keeps.other',
+      'app.checks_tabs.quote_on_its_own',
+      'app.checks_tabs.quotes_on_their_own',
+      'app.count.standalone_quote.one',
+      'app.count.standalone_quote.other',
+      'app.library.searched_quotes',
+      'app.quiz.save_a_highlight_a_line_or',
+      'app.quote_form.no_work_a_standalone_quote',
+      'app.staging.quotes_of_their_own',
+      'app.staging.will_be_saved_as_quotes_of',
+      'app.tour.boards_body',
+    };
+    final wrong = [
+      for (final e in bn.entries)
+        if (e.value.contains('উক্তি') && !onItsOwn.contains(e.key))
+          '${e.key} = ${e.value}',
+    ];
+    expect(wrong, isEmpty, reason: 'see the words table in Developing.md');
   });
 
   test('a Bengali reader meets no line left in English', () {

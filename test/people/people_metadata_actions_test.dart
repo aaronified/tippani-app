@@ -220,7 +220,10 @@ void main() {
       r.server.refuseImageLink = 'that picture could not be fetched';
       await _openMenu(tester, 'Choose a portrait');
       await _pasteLink(tester, 'https://example.org/nothing.jpg');
-      expect(find.text('that picture could not be fetched'), findsOneWidget);
+      expect(
+        find.text("Couldn't fetch: that picture could not be fetched"),
+        findsOneWidget,
+      );
       expect(r.server.personDetails[3]!['image_path'], '');
     });
 
@@ -248,7 +251,10 @@ void main() {
       r.server.refuseImageLink = 'that picture could not be fetched';
       await _openMenu(tester, 'Choose a picture');
       await _pasteLink(tester, 'https://example.org/nope.jpg');
-      expect(find.text('that picture could not be fetched'), findsOneWidget);
+      expect(
+        find.text("Couldn't fetch: that picture could not be fetched"),
+        findsOneWidget,
+      );
     });
   });
 
@@ -546,6 +552,19 @@ void main() {
         find.text('Could not load this page from the server.'),
         findsNothing,
       );
+    });
+
+    testWidgets('a failing server\'s page says why in plain words, under '
+        'what could not be done', (tester) async {
+      await openWith(tester, 3, 'Herman Melville', refuse: 500);
+      final what = find.text('Could not load this page from the server.');
+      final why = find.text('The server could not do that.');
+      expect(why, findsOneWidget);
+      expect(
+        tester.getTopLeft(why).dy,
+        greaterThan(tester.getTopLeft(what).dy),
+      );
+      expect(tester.getCenter(what).dx, closeTo(400, 1));
     });
 
     testWidgets('a person the server does not know is said in words, not as '

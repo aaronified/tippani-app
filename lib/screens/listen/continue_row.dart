@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -9,6 +11,7 @@ import 'play_item.dart';
 import 'progress_actions.dart';
 import '../../theme/tabler.dart';
 import '../../widgets/edge_fade_row.dart';
+import '../../widgets/section_heading.dart';
 
 /// Home's "Continue listening": the books the listener is partway through, as a row of covers. It is there only
 /// while an Audiobookshelf sign-in exists, and says nothing when the server cannot be reached or nothing is
@@ -66,35 +69,39 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      // as tall as its title needs, and scrolled where that is more than the screen
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(
-                b.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                // said whole, as under its cover
+                child: Text(
+                  b.title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
-            ),
-            ListTile(
-              leading: const Icon(Ti.playerPlayFilled),
-              title: Text(context.tr('app.listen.resume')),
-              onTap: () => Navigator.pop(context, 'resume'),
-            ),
-            ListTile(
-              leading: const Icon(Ti.playlistX),
-              title: Text(context.tr('app.listen.remove_from_continue')),
-              onTap: () => Navigator.pop(context, 'remove'),
-            ),
-            ListTile(
-              leading: const Icon(Ti.restore),
-              title: Text(context.tr('app.listen.reset_progress')),
-              onTap: () => Navigator.pop(context, 'reset'),
-            ),
-          ],
+              ListTile(
+                leading: const Icon(Ti.playerPlayFilled),
+                title: Text(context.tr('app.listen.resume')),
+                onTap: () => Navigator.pop(context, 'resume'),
+              ),
+              ListTile(
+                leading: const Icon(Ti.playlistX),
+                title: Text(context.tr('app.listen.remove_from_continue')),
+                onTap: () => Navigator.pop(context, 'remove'),
+              ),
+              ListTile(
+                leading: const Icon(Ti.restore),
+                title: Text(context.tr('app.listen.reset_progress')),
+                onTap: () => Navigator.pop(context, 'reset'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -115,6 +122,34 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
     if (done) await _load();
   }
 
+  /// How wide a book's tile is: its cover's [side]; more where the longest word of [title] would otherwise be broken
+  /// in two, or where a long title would make a tall thin column (up to twice the cover). Never past the page.
+  double _tileWidth(BuildContext context, String title, double side) {
+    var style = DefaultTextStyle.of(context).style
+        .merge(Theme.of(context).textTheme.labelMedium);
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.copyWith(fontWeight: FontWeight.bold);
+    }
+    final painter = TextPainter(
+      text: TextSpan(text: title, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final most = MediaQuery.sizeOf(context).width - 32;
+    var width = math.min(
+      math.max(side, painter.minIntrinsicWidth.ceilToDouble()),
+      most,
+    );
+    final widest = math.min(side * 2, most);
+    painter.layout(maxWidth: width);
+    while (painter.computeLineMetrics().length > 4 && width < widest) {
+      width = math.min(width + side / 2, widest);
+      painter.layout(maxWidth: width);
+    }
+    painter.dispose();
+    return width;
+  }
+
   @override
   Widget build(BuildContext context) =>
       // a poster the phone saves later (a download, or the book just played) redraws the row
@@ -127,63 +162,56 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
     final c = _client;
     if (_books.isEmpty || c == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
+    // a title is read under its cover, so the tile widens with the reader's text: at the normal width a long word
+    // ("Extraordinarily") was broken in two by large text
+    final side = math.max(96.0, MediaQuery.textScalerOf(context).scale(96));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-          child: Text(
-            context.tr('app.listen.continue_listening'),
-            style: theme.textTheme.titleMedium,
-          ),
-        ),
-        SizedBox(
-          height: 148,
-          child: EdgeFade(
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: _books.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (context, i) {
-                final b = _books[i];
-                return InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onLongPress: () => _menu(context, b),
-                  onTap: () => openBook(context, widget.kit, b),
-                  child: SizedBox(
-                    width: 96,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AbsCover(
-                          // a poster already on the phone shows with no network
-                          uri: switch (widget.kit.player.posterOf(b.id)) {
-                            final path? => Uri.file(path),
-                            null => c.coverUri(
-                              b.id,
-                              width: 240,
-                              stamp: b.updatedAt,
-                            ),
-                          },
-                          size: 96,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          b.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium,
-                        ),
-                      ],
+        SectionHeading(context.tr('app.listen.continue_listening')),
+        EdgeFade(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            // the same air under the heading as a quote card leaves under its own
+            padding: const EdgeInsets.fromLTRB(16, 5, 16, 0),
+            // as tall as its tallest title at the reader's text size
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [
+                for (final b in _books)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onLongPress: () => _menu(context, b),
+                    onTap: () => openBook(context, widget.kit, b),
+                    child: SizedBox(
+                      width: _tileWidth(context, b.title, side),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AbsCover(
+                            // a poster already on the phone shows with no network
+                            uri: switch (widget.kit.player.posterOf(b.id)) {
+                              final path? => Uri.file(path),
+                              null => c.coverUri(
+                                b.id,
+                                width: (side * 2.5).round(),
+                                stamp: b.updatedAt,
+                              ),
+                            },
+                            size: side,
+                          ),
+                          const SizedBox(height: 4),
+                          // said whole: the reader is choosing what to resume, and a cut title ends mid-word
+                          Text(b.title, style: theme.textTheme.labelMedium),
+                        ],
+                      ),
                     ),
                   ),
-                );
-              },
+              ],
             ),
           ),
         ),
-        const SizedBox(height: 8),
       ],
     );
   }

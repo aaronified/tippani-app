@@ -2,31 +2,38 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../widgets/floating_button.dart';
-
-import '../theme/danger.dart';
+import '../text/human_date.dart';
 
 import '../api/server_call.dart';
 import '../imports/import_service.dart';
 import '../imports/trim_text.dart';
 import '../library/models.dart';
 import 'library_widgets.dart';
-import 'quote_form_screen.dart' show quoteColour;
+import 'quote_form_screen.dart' show quoteColour, quoteColourName;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import 'background_queue.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/fitting_segments.dart';
 import '../theme/elevation.dart';
 import '../text/text_direction.dart';
+import '../widgets/chip_wrap.dart';
+import '../widgets/colour_swatch.dart';
+import '../widgets/problem_note.dart';
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/above_keyboard.dart';
 
 String _kindWord(String kind) => switch (kind) {
-  'book' => 'book',
-  'movie' => 'film',
-  'show' => 'show',
-  'game' => 'game',
-  _ => 'title',
+  'book' => tx('unit.book.one'),
+  'movie' => tx('unit.film.one'),
+  'show' => tx('unit.show.one'),
+  'game' => tx('unit.game.one'),
+  _ => tx('unit.title.one'),
 };
 
 /// What importing from [source] is called.
@@ -184,23 +191,12 @@ class _StagingScreenState extends State<StagingScreen> {
   }
 
   Future<bool> _confirm(String title, String body, String action) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: title,
+      body: body,
+      yes: action,
+      danger: true,
     );
     return yes == true;
   }
@@ -286,6 +282,7 @@ class _StagingScreenState extends State<StagingScreen> {
     final choice = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (context) => _MoveSheet(service: widget.service, groups: others),
     );
@@ -305,6 +302,7 @@ class _StagingScreenState extends State<StagingScreen> {
     final r = await showModalBottomSheet<_QuoteResult>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (context) =>
           _QuoteSheet(quote: q, canEditText: widget.service.canEditText),
@@ -333,6 +331,7 @@ class _StagingScreenState extends State<StagingScreen> {
     final r = await showModalBottomSheet<StagedEdit>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (context) => _FieldsSheet(count: n),
     );
@@ -343,6 +342,7 @@ class _StagingScreenState extends State<StagingScreen> {
     final r = await showModalBottomSheet<StagedEdit>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (context) => _ShiftSheet(count: n),
     );
@@ -423,21 +423,10 @@ class _StagingScreenState extends State<StagingScreen> {
       ),
       body: UnderTheBar(
         builder: (context) => _problem != null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_problem!, textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      OutlinedButton(
-                        onPressed: _load,
-                        child: Text(context.tr('common.source.retry')),
-                      ),
-                    ],
-                  ),
-                ),
+            ? ProblemState(
+                cause: _problem!,
+                onRetry: _load,
+                retryLabel: context.tr('common.source.retry'),
               )
             : _loading
             ? const Center(child: CircularProgressIndicator())
@@ -450,12 +439,7 @@ class _StagingScreenState extends State<StagingScreen> {
             : ListView(
                 padding: PageHead.under(
                   context,
-                  EdgeInsets.fromLTRB(
-                    16,
-                    8,
-                    16,
-                    hasSelection || pending > 0 ? 96 : 32,
-                  ),
+                  EdgeInsets.fromLTRB(16, 8, 16, 32),
                 ),
                 children: [
                   if (batches.length > 1)
@@ -467,7 +451,7 @@ class _StagingScreenState extends State<StagingScreen> {
                           children: [
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
+                              child: AppChip.choice(
                                 label: Text(
                                   context.tr('app.staging.all_files_pending', {
                                     'pending': pending,
@@ -484,7 +468,7 @@ class _StagingScreenState extends State<StagingScreen> {
                             for (final b in batches)
                               Padding(
                                 padding: const EdgeInsets.only(right: 8),
-                                child: ChoiceChip(
+                                child: AppChip.choice(
                                   label: Text(
                                     context.tr('app.staging.filename_quotes', {
                                       'filename': b.filename.isEmpty
@@ -557,25 +541,8 @@ class _StagingScreenState extends State<StagingScreen> {
       ),
       // Approving is what the screen is for, so with nothing ticked the whole queue's (or the chosen file's) approve
       // stands in front rather than only behind the menu; ticking rows swaps it for the selection's own bar (F-032).
-      floatingActionButton: !hasSelection && pending > 0
-          ? FloatingButton(
-              key: const ValueKey('staging-approve-all'),
-              icon: const Icon(Ti.check),
-              label: Text(
-                _batch > 0
-                    ? context.tr('app.staging.approve_this_file')
-                    : tx('app.staging.approve_all_pending', {
-                        'pending': pending,
-                      }),
-              ),
-              onPressed: () => _approve(
-                _batch > 0
-                    ? StagedSelector.batch(_batch)
-                    : const StagedSelector.everything(),
-              ),
-            )
-          : null,
-      bottomSheet: hasSelection
+      // Both are bars under the list, never over it, so no quote is read round a button (ADR-0133).
+      bottomNavigationBar: hasSelection
           ? _SelectionBar(
               count: _picked.length,
               onClear: () => setState(_picked.clear),
@@ -597,9 +564,76 @@ class _StagingScreenState extends State<StagingScreen> {
               onShift: () => _shift(_selection, _picked.length),
               onMove: () => _move(_selection),
             )
+          : pending > 0
+          ? _ApproveBar(
+              words: _batch > 0
+                  ? context.tr('app.staging.approve_this_file')
+                  : tx('app.staging.approve_all_pending', {'pending': pending}),
+              onPressed: () => _approve(
+                _batch > 0
+                    ? StagedSelector.batch(_batch)
+                    : const StagedSelector.everything(),
+              ),
+            )
           : null,
     );
   }
+}
+
+/// The bar a choice about the queue stands in, under the list: the selection's, or approving everything.
+class _QueueBar extends StatelessWidget {
+  const _QueueBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    elevation: Elevation.of(context, Lift.floating),
+    shadowColor: Elevation.shadowOf(context),
+    color: Theme.of(context).colorScheme.surfaceContainerHigh,
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// With nothing ticked: how to approve only some, and the press that approves all of them.
+class _ApproveBar extends StatelessWidget {
+  const _ApproveBar({required this.words, required this.onPressed});
+
+  final String words;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => _QueueBar(
+    child: SizedBox(
+      width: double.infinity,
+      child: OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        overflowAlignment: OverflowBarAlignment.end,
+        spacing: 8,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              context.tr('app.staging.tick_for_some'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          OutlinedButton.icon(
+            key: const ValueKey('staging-approve-all'),
+            icon: const Icon(Ti.check),
+            label: Text(words),
+            onPressed: onPressed,
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _GroupCard extends StatelessWidget {
@@ -635,12 +669,12 @@ class _GroupCard extends StatelessWidget {
         : work.targetId > 0
         ? tx('app.staging.joins_your_target_titlex', {
             'target_title': work.targetTitle,
-            'x': work.targetYear > 0 ? ' (${work.targetYear})' : '',
+            'x': work.targetYear != 0 ? ' (${yearText(work.targetYear)})' : '',
           })
         : tx('app.staging.will_be_added_as_a_new', {'x': _kindWord(work.kind)});
     final who = [
       if (work.author.isNotEmpty) work.author,
-      if (work.year > 0) '${work.year}',
+      if (work.year != 0) yearText(work.year),
     ].join(' · ');
     return SurfaceCard(
       margin: const EdgeInsets.only(bottom: 12),
@@ -653,7 +687,7 @@ class _GroupCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Checkbox(
+                AppCheckBox(
                   value: allPicked,
                   onChanged: quotes.isEmpty
                       ? null
@@ -688,13 +722,11 @@ class _GroupCard extends StatelessWidget {
                         if (work.ambiguous)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
-                            child: Text(
+                            child: ErrorLine(
                               context.tr(
                                 'app.staging.you_have_more_than_one_title',
                               ),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.error,
-                              ),
+                              style: theme.textTheme.bodySmall,
                             ),
                           ),
                         if (work.pinned)
@@ -786,25 +818,33 @@ class _QuoteRow extends StatelessWidget {
       if (quote.timestamp.isNotEmpty) quote.timestamp,
       if (quote.character.isNotEmpty) quote.character,
     ].join(' · ');
+    // the colour bar stands on the side the words start at, as on a shelf's card
+    final rtl = textDirectionOf(quote.text) == TextDirection.rtl;
+    final bar = BorderSide(color: quoteColour(quote.color), width: 4);
     return InkWell(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
           border: Border(
-            left: BorderSide(color: quoteColour(quote.color), width: 4),
+            left: rtl ? BorderSide.none : bar,
+            right: rtl ? bar : BorderSide.none,
           ),
           color: selected
               ? scheme.secondaryContainer.withValues(alpha: 0.5)
               : null,
         ),
-        padding: const EdgeInsets.fromLTRB(0, 4, 12, 4),
+        padding: EdgeInsets.fromLTRB(rtl ? 4 : 0, 4, rtl ? 8 : 12, 4),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Checkbox(
-              value: selected,
-              onChanged: (_) => onToggle(),
-              visualDensity: VisualDensity.compact,
+            // as wide as the group's own box, so the two ticks and the two columns of words line up
+            SizedBox(
+              width: 48,
+              child: AppCheckBox(
+                value: selected,
+                onChanged: (_) => onToggle(),
+                compact: true,
+              ),
             ),
             Expanded(
               child: Padding(
@@ -899,115 +939,151 @@ class _SelectionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      elevation: Elevation.of(context, Lift.floating),
-      shadowColor: Elevation.shadowOf(context),
-      color: scheme.surfaceContainerHigh,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+    return _QueueBar(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: context.tr('common.selection.clear.aria'),
-                    icon: const Icon(Ti.x),
-                    onPressed: onClear,
-                  ),
-                  Expanded(
-                    child: Text(
+              IconButton(
+                tooltip: context.tr('common.selection.clear.aria'),
+                icon: const Icon(Ti.x),
+                onPressed: onClear,
+              ),
+              Expanded(
+                // the answers go under the count where one line cannot hold both, so no word is squeezed (ADR-0147)
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
                       context.tr('app.staging.count_selected', {
                         'count': count,
                       }),
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
-                  ),
-                  TextButton(
-                    onPressed: onDiscard,
-                    child: Text(context.tr('common.unsaved.discard.label')),
-                  ),
-                  FilledButton(
-                    onPressed: onApprove,
-                    child: Text(
-                      context.tr('app.staging.approve_count', {'count': count}),
-                    ),
-                  ),
-                ],
-              ),
-              EdgeFade(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final c in quoteColors)
-                        IconButton(
-                          tooltip: context.tr('app.staging.make_it_c', {
-                            'c': c,
-                          }),
-                          icon: CircleAvatar(
-                            radius: 9,
-                            backgroundColor: quoteColour(c),
+                    Wrap(
+                      children: [
+                        TextButton(
+                          onPressed: onDiscard,
+                          child: Text(
+                            context.tr('common.unsaved.discard.label'),
                           ),
-                          onPressed: () => onColour(c),
                         ),
-                      IconButton(
-                        tooltip: context.tr('common.field.favourite.label'),
-                        icon: const Icon(Ti.heart),
-                        onPressed: () => onFavourite(true),
-                      ),
-                      IconButton(
-                        tooltip: context.tr('staging.bulk.unfavourite.tip'),
-                        icon: const Icon(Ti.heartBroken),
-                        onPressed: () => onFavourite(false),
-                      ),
-                      TextButton.icon(
-                        onPressed: onFields,
-                        icon: const Icon(Ti.pencil),
-                        label: Text(context.tr('app.staging.edit_fields')),
-                      ),
-                      TextButton.icon(
-                        onPressed: onShift,
-                        icon: const Icon(Ti.arrowsUpDown),
-                        label: Text(context.tr('app.staging.locations')),
-                      ),
-                      TextButton.icon(
-                        onPressed: onMove,
-                        icon: const Icon(Ti.folderShare),
-                        label: Text(context.tr('staging.bulk.move.label')),
-                      ),
-                    ],
-                  ),
+                        FilledButton(
+                          onPressed: onApprove,
+                          child: Text(
+                            context.tr('app.staging.approve_count', {
+                              'count': count,
+                            }),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-        ),
+          EdgeFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final c in quoteColors)
+                    IconButton(
+                      tooltip: context.tr('app.staging.make_it_c', {'c': c}),
+                      icon: CircleAvatar(
+                        radius: 9,
+                        backgroundColor: quoteColour(c),
+                      ),
+                      onPressed: () => onColour(c),
+                    ),
+                  IconButton(
+                    tooltip: context.tr('common.field.favourite.label'),
+                    icon: const Icon(Ti.heart),
+                    onPressed: () => onFavourite(true),
+                  ),
+                  IconButton(
+                    tooltip: context.tr('staging.bulk.unfavourite.tip'),
+                    icon: const Icon(Ti.heartBroken),
+                    onPressed: () => onFavourite(false),
+                  ),
+                  TextButton.icon(
+                    onPressed: onFields,
+                    icon: const Icon(Ti.pencil),
+                    label: Text(context.tr('app.staging.edit_fields')),
+                  ),
+                  TextButton.icon(
+                    onPressed: onShift,
+                    icon: const Icon(Ti.arrowsUpDown),
+                    label: Text(context.tr('app.staging.locations')),
+                  ),
+                  TextButton.icon(
+                    onPressed: onMove,
+                    icon: const Icon(Ti.folderShare),
+                    label: Text(context.tr('staging.bulk.move.label')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// A sheet's frame: scrolls and rides above the keyboard.
-Widget _sheet(BuildContext context, String title, List<Widget> children) =>
-    Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            ...children,
-          ],
+/// A sheet's frame: its name, the fields scrolling under it, and, where it has one, the press that does the thing
+/// held at the foot beside Cancel, so neither is at the end of a long form (ADR-0133). Rides above the keyboard.
+Widget _sheet(
+  BuildContext context,
+  String title,
+  List<Widget> children, {
+  Widget? action,
+}) => AboveKeyboard(
+  child: Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+        child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+      ),
+      Flexible(
+        child: VerticalEdgeFade(
+          child: SingleChildScrollView(
+            // a field's floating label stands above its box, and the scroll view would cut the first one's off
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
+          ),
         ),
       ),
-    );
+      if (action != null)
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(context.tr('common.action.cancel.label')),
+                ),
+                action,
+              ],
+            ),
+          ),
+        ),
+    ],
+  ),
+);
 
 /// What the quote sheet hands back: the fields of the bulk door, and the words when they were changed.
 class _QuoteResult {
@@ -1041,6 +1117,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     text: widget.quote.translation,
   );
   String? _problem;
+  final _problemKey = GlobalKey();
 
   @override
   void dispose() {
@@ -1063,6 +1140,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     final kept = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (context) => _TrimSheet(sentences: sentencesOf(_words.text)),
     );
@@ -1087,6 +1165,11 @@ class _QuoteSheetState extends State<_QuoteSheet> {
           setState(
             () => _problem = context.tr('app.staging.a_quote_needs_words'),
           );
+          // Save is pinned under a long form: the reason is brought into view, not left above or below it
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final at = _problemKey.currentContext;
+            if (at != null) Scrollable.ensureVisible(at, alignment: 0.5);
+          });
           return;
         }
         text = changed;
@@ -1114,114 +1197,107 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     final theme = Theme.of(context);
     Widget field(String label, TextEditingController c, String hint) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
+      child: AppTextField(
         textCapitalization: TextCapitalization.words,
         controller: c,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          border: const OutlineInputBorder(),
-        ),
+        label: label,
+        hint: hint,
       ),
     );
     Widget words(String label, TextEditingController c, {int min = 1}) =>
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: TextField(
+          child: AppTextField(
             controller: c,
             minLines: min,
             maxLines: 8,
             textCapitalization: TextCapitalization.sentences,
             onChanged: (_) => setState(() => _problem = null),
-            decoration: InputDecoration(
-              labelText: label,
-              border: const OutlineInputBorder(),
-            ),
+            label: label,
           ),
         );
-    return _sheet(context, context.tr('staging.form.title'), [
-      if (widget.canEditText) ...[
-        words(context.tr('common.field.quote.label'), _words, min: 3),
-        if (sentencesOf(_words.text).length > 1)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: _trim,
-              icon: const Icon(Ti.textDecrease),
-              label: Text(context.tr('app.staging.trim_to_sentences')),
-            ),
-          ),
-        words(context.tr('common.field.note.label'), _note),
-        words(context.tr('common.field.translation.label'), _translation),
-        if (_problem != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              _problem!,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.error,
+    return _sheet(
+      context,
+      context.tr('app.staging.edit_imported'),
+      [
+        if (widget.canEditText) ...[
+          words(context.tr('common.field.quote.label'), _words, min: 3),
+          if (sentencesOf(_words.text).length > 1)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _trim,
+                icon: const Icon(Ti.textDecrease),
+                label: Text(context.tr('app.staging.trim_to_sentences')),
               ),
             ),
+          words(context.tr('common.field.note.label'), _note),
+          words(context.tr('common.field.translation.label'), _translation),
+          if (_problem != null)
+            Padding(
+              key: _problemKey,
+              padding: const EdgeInsets.only(bottom: 12),
+              child: ProblemNote(message: _problem!),
+            ),
+        ] else ...[
+          Text(
+            context.tr('staging.form.quoted', {'text': q.text}),
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium,
           ),
-      ] else ...[
+          const SizedBox(height: 8),
+          Text(
+            context.tr('app.staging.words_need_a_newer_server'),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+        const SizedBox(height: 12),
         Text(
-          context.tr('staging.form.quoted', {'text': q.text}),
-          maxLines: 4,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          context.tr('app.staging.words_need_a_newer_server'),
+          context.tr('app.staging.a_staged_quote_keeps_both_kinds'),
           style: theme.textTheme.bodySmall,
         ),
-      ],
-      const SizedBox(height: 12),
-      Text(
-        context.tr('app.staging.a_staged_quote_keeps_both_kinds'),
-        style: theme.textTheme.bodySmall,
-      ),
-      const SizedBox(height: 12),
-      Wrap(
-        spacing: 8,
-        children: [
-          for (final c in quoteColors)
-            ChoiceChip(
-              label: const SizedBox(width: 4),
-              avatar: CircleAvatar(radius: 9, backgroundColor: quoteColour(c)),
-              tooltip: c,
-              selected: _color == c,
-              onSelected: (_) => setState(() => _color = c),
-            ),
-        ],
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(context.tr('common.field.favourite.label')),
-        value: _fav,
-        onChanged: (v) => setState(() => _fav = v),
-      ),
-      field(context.tr('board.sort.chapter.label'), _chapter, 'optional'),
-      field(context.tr('common.field.location.label'), _location, 'p.142'),
-      field(
-        context.tr('common.field.character.label'),
-        _character,
-        context.tr('staging.form.character.placeholder'),
-      ),
-      field(
-        context.tr('common.field.actor.label'),
-        _actor,
-        context.tr('staging.form.actor.placeholder'),
-      ),
-      field(context.tr('common.field.timestamp.label'), _timestamp, '01:02:03'),
-      Align(
-        alignment: Alignment.centerRight,
-        child: FilledButton(
-          onPressed: _save,
-          child: Text(context.tr('common.action.save.label')),
+        const SizedBox(height: 12),
+        Wrap(
+          children: [
+            for (final c in quoteColors)
+              ColourSwatch(
+                colour: quoteColour(c),
+                label: quoteColourName(c),
+                selected: _color == c,
+                onTap: () => setState(() => _color = c),
+              ),
+          ],
         ),
+        AppSwitchRow(
+          contentPadding: EdgeInsets.zero,
+          title: Text(context.tr('common.field.favourite.label')),
+          value: _fav,
+          onChanged: (v) => setState(() => _fav = v),
+        ),
+        field(context.tr('board.sort.chapter.label'), _chapter, 'optional'),
+        field(context.tr('common.field.location.label'), _location, 'p.142'),
+        field(
+          context.tr('common.field.speaker.label'),
+          _character,
+          context.tr('staging.form.character.placeholder'),
+        ),
+        field(
+          context.tr('common.field.actor.label'),
+          _actor,
+          context.tr('staging.form.actor.placeholder'),
+        ),
+        field(
+          context.tr('common.field.timestamp.label'),
+          _timestamp,
+          '01:02:03',
+        ),
+      ],
+      action: FilledButton(
+        onPressed: _save,
+        child: Text(context.tr('common.action.save.label')),
       ),
-    ]);
+    );
   }
 }
 
@@ -1258,37 +1334,48 @@ class _TrimSheetState extends State<_TrimSheet> {
   Widget build(BuildContext context) {
     final s = widget.sentences;
     final scheme = Theme.of(context).colorScheme;
-    return _sheet(context, context.tr('app.staging.trim_title'), [
-      Text(
-        tx('app.staging.trim_from_to', {
-          'from': _from + 1,
-          'to': _to + 1,
-          'total': s.length,
-        }),
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      const SizedBox(height: 8),
-      for (var i = 0; i < s.length; i++)
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-          selected: i >= _from && i <= _to,
-          selectedTileColor: scheme.secondaryContainer,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          title: Text(s[i]),
-          onTap: () => _tap(i),
+    return _sheet(
+      context,
+      context.tr('app.staging.trim_title'),
+      [
+        Text(
+          tx('app.staging.trim_from_to', {
+            'from': _from + 1,
+            'to': _to + 1,
+            'total': s.length,
+          }),
+          style: Theme.of(context).textTheme.bodySmall,
         ),
-      const SizedBox(height: 12),
-      Align(
-        alignment: Alignment.centerRight,
-        child: FilledButton(
-          onPressed: () =>
-              Navigator.of(context).pop(keepSentences(s, _from, _to)),
-          child: Text(context.tr('app.staging.use_these_sentences')),
-        ),
+        const SizedBox(height: 8),
+        for (var i = 0; i < s.length; i++)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+            selected: i >= _from && i <= _to,
+            selectedTileColor: scheme.secondaryContainer,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+            title: Text(s[i]),
+            onTap: () => _tap(i),
+          ),
+      ],
+      action: FilledButton(
+        onPressed: () =>
+            Navigator.of(context).pop(keepSentences(s, _from, _to)),
+        child: Text(context.tr('app.staging.use_these_sentences')),
       ),
-    ]);
+    );
   }
 }
+
+/// The label of each box in the sheet that edits the picked quotes.
+const _fieldLabels = {
+  'chapter': 'app.quote_form.chapter',
+  'location': 'common.field.location.label',
+  'character': 'common.field.speaker.label',
+  'actor': 'common.field.actor.label',
+  'timestamp': 'common.field.timestamp.label',
+};
 
 /// Sets fields and tags on every selected quote. A field left alone is not touched; a field emptied is cleared.
 class _FieldsSheet extends StatefulWidget {
@@ -1338,62 +1425,47 @@ class _FieldsSheetState extends State<_FieldsSheet> {
         for (final e in _c.entries)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: TextField(
+            child: AppTextField(
               textCapitalization: TextCapitalization.none,
               controller: e.value,
               onChanged: (_) => _touched.add(e.key),
-              decoration: InputDecoration(
-                labelText: context.tr('app.staging.to_upper_casex', {
-                  'to_upper_case': e.key[0].toUpperCase(),
-                  'x': e.key.substring(1),
-                }),
-                border: const OutlineInputBorder(),
-              ),
+              label: context.tr(_fieldLabels[e.key]!),
             ),
           ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: TextField(
+          child: AppTextField(
             textCapitalization: TextCapitalization.none,
             controller: _add,
-            decoration: InputDecoration(
-              labelText: context.tr('common.action.add-tags.label'),
-              helperText: context.tr('app.staging.separate_with_commas'),
-              border: OutlineInputBorder(),
-            ),
+            label: context.tr('common.action.add-tags.label'),
+            helper: context.tr('app.staging.separate_with_commas'),
           ),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: TextField(
+          child: AppTextField(
             textCapitalization: TextCapitalization.none,
             controller: _remove,
-            decoration: InputDecoration(
-              labelText: context.tr('staging.fields.remove-tags.label'),
-              border: OutlineInputBorder(),
-            ),
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton(
-            onPressed: () => Navigator.of(context).pop(
-              StagedEdit(
-                chapter: v('chapter'),
-                location: v('location'),
-                character: v('character'),
-                actor: v('actor'),
-                timestamp: v('timestamp'),
-                addTags: _tags(_add),
-                removeTags: _tags(_remove),
-              ),
-            ),
-            child: Text(
-              context.tr('app.staging.apply_to_count', {'count': widget.count}),
-            ),
+            label: context.tr('staging.fields.remove-tags.label'),
           ),
         ),
       ],
+      action: FilledButton(
+        onPressed: () => Navigator.of(context).pop(
+          StagedEdit(
+            chapter: v('chapter'),
+            location: v('location'),
+            character: v('character'),
+            actor: v('actor'),
+            timestamp: v('timestamp'),
+            addTags: _tags(_add),
+            removeTags: _tags(_remove),
+          ),
+        ),
+        child: Text(
+          context.tr('app.staging.apply_to_count', {'count': widget.count}),
+        ),
+      ),
     );
   }
 }
@@ -1437,23 +1509,19 @@ class _ShiftSheetState extends State<_ShiftSheet> {
         'count': widget.count,
       }),
       [
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(
-              value: 'location',
-              label: Text(context.tr('app.staging.page_location')),
-            ),
-            ButtonSegment(
-              value: 'timestamp',
-              label: Text(context.tr('common.field.timestamp.label')),
-            ),
-          ],
-          selected: {_field},
-          onSelectionChanged: (s) => setState(() => _field = s.single),
+        FittingSegments<String>(
+          tick: true,
+          values: const ['location', 'timestamp'],
+          label: (v) => context.tr(
+            v == 'location'
+                ? 'app.staging.page_location'
+                : 'common.field.timestamp.label',
+          ),
+          selected: _field,
+          onChanged: (v) => setState(() => _field = v),
         ),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
+        ChipWrap(
           children: [
             for (final o in const [
               'add',
@@ -1463,7 +1531,7 @@ class _ShiftSheetState extends State<_ShiftSheet> {
               'set',
               'reset',
             ])
-              ChoiceChip(
+              AppChip.choice(
                 label: Text(switch (o) {
                   'set' => context.tr('app.staging.set_to'),
                   _ => o,
@@ -1475,42 +1543,35 @@ class _ShiftSheetState extends State<_ShiftSheet> {
         ),
         const SizedBox(height: 12),
         if (_op != 'reset')
-          TextField(
+          AppTextField(
             textCapitalization: TextCapitalization.none,
             controller: _by,
             onChanged: (_) => setState(() {}),
             keyboardType: needsNumber
                 ? const TextInputType.numberWithOptions(decimal: true)
                 : TextInputType.text,
-            decoration: InputDecoration(
-              labelText: needsNumber ? 'By' : 'To',
-              hintText: needsNumber ? '5' : 'p.1',
-              border: const OutlineInputBorder(),
-            ),
+            label: needsNumber ? 'By' : 'To',
+            hint: needsNumber ? '5' : 'p.1',
           ),
         const SizedBox(height: 8),
         Text(
           context.tr('app.staging.only_the_numbers_in_the_text'),
           style: Theme.of(context).textTheme.bodySmall,
         ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton(
-            onPressed: !ready
-                ? null
-                : () => Navigator.of(context).pop(
-                    StagedEdit(
-                      shiftField: _field,
-                      shiftOp: _op,
-                      shiftValue: needsNumber ? number : null,
-                      shiftText: _op == 'set' ? _by.text.trim() : null,
-                    ),
-                  ),
-            child: Text(context.tr('common.action.apply.label')),
-          ),
-        ),
       ],
+      action: FilledButton(
+        onPressed: !ready
+            ? null
+            : () => Navigator.of(context).pop(
+                StagedEdit(
+                  shiftField: _field,
+                  shiftOp: _op,
+                  shiftValue: needsNumber ? number : null,
+                  shiftText: _op == 'set' ? _by.text.trim() : null,
+                ),
+              ),
+        child: Text(context.tr('common.action.apply.label')),
+      ),
     );
   }
 }
@@ -1563,14 +1624,9 @@ class _MoveSheetState extends State<_MoveSheet> {
                 w,
           ];
     return _sheet(context, context.tr('staging.bulk.move.label'), [
-      TextField(
-        textCapitalization: TextCapitalization.none,
+      AppSearchField(
+        hint: context.tr('app.staging.find_a_book_or_film_in'),
         onChanged: (v) => setState(() => _q = v),
-        decoration: InputDecoration(
-          prefixIcon: Icon(Ti.search),
-          hintText: context.tr('app.staging.find_a_book_or_film_in'),
-          border: OutlineInputBorder(),
-        ),
       ),
       const SizedBox(height: 8),
       if (_problem != null) Text(_problem!),
@@ -1598,7 +1654,7 @@ class _MoveSheetState extends State<_MoveSheet> {
                 subtitle: Text(
                   [
                     if (w.creator.isNotEmpty) w.creator,
-                    if (w.year > 0) '${w.year}',
+                    if (w.year != 0) yearText(w.year),
                   ].join(' · '),
                 ),
                 onTap: () => Navigator.of(context).pop(w),
@@ -1621,9 +1677,7 @@ class _MoveSheetState extends State<_MoveSheet> {
                   ? context.tr('app.staging.quotes_of_their_own')
                   : g.title,
             ),
-            subtitle: Text(
-              context.tr('app.staging.quotes_quotes', {'quotes': g.quotes}),
-            ),
+            subtitle: Text(countWords('quote', g.quotes)),
             onTap: () => Navigator.of(context).pop(g),
           ),
       ],

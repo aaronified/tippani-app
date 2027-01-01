@@ -27,7 +27,7 @@ void main() {
     (tester) async {
       await open(tester, AddKind.book);
       expect(find.text('No work (a standalone quote)'), findsNothing);
-      expect(find.widgetWithText(TextField, 'Who said it'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Speaker'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Occasion'), findsNothing);
       expect(find.widgetWithText(TextField, 'Region'), findsNothing);
     },
@@ -49,6 +49,7 @@ void main() {
       find.widgetWithText(TextField, 'The words'),
       'I went to the woods.',
     );
+    await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Choose the work this line is from.'), findsOneWidget);

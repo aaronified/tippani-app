@@ -278,7 +278,7 @@ void main() {
     test('a new bookmark starts with the date and time', () {
       expect(
         bookmarkDefaultTitle(DateTime(2026, 11, 8, 14, 5)),
-        'Nov 08, 2026 14:05',
+        '8 November 2026, 14:05',
       );
     });
 

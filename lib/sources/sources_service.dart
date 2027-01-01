@@ -395,15 +395,18 @@ class PairedSourcesService implements SourcesService {
   });
 }
 
-/// Gives the screens below it the [SourcesService].
+/// Gives the screens far from the harness the way to Source files: [open] is null where there is no server to
+/// attach a file on.
 class SourcesScope extends InheritedWidget {
-  const SourcesScope({super.key, required this.service, required super.child});
+  const SourcesScope({super.key, required this.open, required super.child});
 
-  final SourcesService? service;
+  final Future<void> Function(BuildContext context)? open;
 
-  static SourcesService? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<SourcesScope>()?.service;
+  static Future<void> Function(BuildContext context)? of(
+    BuildContext context,
+  ) => context.dependOnInheritedWidgetOfExactType<SourcesScope>()?.open;
 
   @override
-  bool updateShouldNotify(SourcesScope old) => old.service != service;
+  bool updateShouldNotify(SourcesScope old) =>
+      (old.open == null) != (open == null);
 }

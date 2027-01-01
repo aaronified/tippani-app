@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart' show showDetailSheet;
 
-import '../theme/danger.dart';
-
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../anthologies/anthologies.dart';
@@ -15,8 +13,11 @@ import '../library/quote_chips.dart' show ChipFilter;
 import '../library/share_format.dart';
 import '../speech/quote_speech.dart';
 import '../sync/fingerprint.dart' show realmOfQuote;
+import '../sync/quote_attach.dart';
+import '../text/language_names.dart';
 import '../theme/tabler.dart';
 import 'anthologies_screen.dart' show addToAnthologyDialog;
+import 'attach_quote_screen.dart';
 import 'bulk_bar.dart' show QuoteBulkActions;
 import 'listen/tune_bookmark_quote.dart';
 import 'quote_form_screen.dart';
@@ -25,6 +26,7 @@ import '../share/share_subject.dart';
 import 'share_screen.dart';
 import 'work_screen.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/dialogs.dart';
 
 /// Everything a quote can be made to do, from anywhere it is drawn. The card shows [quoteCardButtons] as buttons;
 /// the rest are in its menu.
@@ -44,6 +46,7 @@ enum QuoteAction {
   anthology,
   work,
   context,
+  attach,
   delete,
 }
 
@@ -168,6 +171,9 @@ class QuoteMenu {
           context.tr('app.quote_context.show_where_it_comes_from'),
         ),
       const PopupMenuDivider(),
+      // a standalone quote's alone, where it can be moved (ADR-0165)
+      if (quote.workId == null && QuoteAttachScope.of(context) != null)
+        item(QuoteAction.attach, context.tr('common.action.attach.label')),
       item(QuoteAction.delete, context.tr('common.action.delete.label')),
     ];
   }
@@ -196,7 +202,12 @@ class QuoteMenu {
       case QuoteAction.edit:
         await Navigator.of(context).push<bool>(
           MaterialPageRoute(
-            builder: (_) => QuoteFormScreen(store: store, quote: quote),
+            builder: (_) => QuoteFormScreen(
+              store: store,
+              quote: quote,
+              picker: picker,
+              anthologies: anthologies,
+            ),
           ),
         );
         onChanged();
@@ -239,6 +250,19 @@ class QuoteMenu {
           work: source,
           onFilter: onFilter,
         );
+      case QuoteAction.attach:
+        final attach = QuoteAttachScope.of(context);
+        if (attach == null) return;
+        if (await attachQuote(
+          context,
+          attach: attach,
+          store: store,
+          quote: quote,
+          picker: picker,
+          anthologies: anthologies,
+        )) {
+          onChanged();
+        }
       case QuoteAction.delete:
         if (await deleteQuoteWithUndo(context, store, quote)) onChanged();
     }
@@ -271,7 +295,9 @@ class QuoteMenu {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              context.tr('app.quote_card.no_voice', {'language': language}),
+              context.tr('app.quote_card.no_voice', {
+                'language': languageName(language),
+              }),
             ),
           ),
         );
@@ -315,6 +341,12 @@ class QuoteMenuButton extends StatelessWidget {
   );
 }
 
+/// The token that asks before [quote] goes. A quote on its own and a work's quote read the same in English, and have
+/// a word each in Bengali.
+String deleteQuoteQuestion(Quote quote) => quote.workId == null
+    ? 'quotes.delete.confirm'
+    : 'app.quote.delete_this_quote';
+
 /// Asks, deletes, and offers Undo for a moment: the one deletion of a single quote, for its page and its menu.
 /// True when it was deleted.
 Future<bool> deleteQuoteWithUndo(
@@ -327,23 +359,13 @@ Future<bool> deleteQuoteWithUndo(
   final restoredAsNew = context.tr('app.quote.quote_restored_as_new');
   // the messenger belongs to the app, so the Undo outlives this screen
   final messenger = ScaffoldMessenger.of(context);
-  final sure = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(context.tr('quotes.delete.confirm')),
-      content: Text(context.tr('app.quote_form.it_is_removed_from_this_phone')),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(context.tr('app.anthologies.keep_it')),
-        ),
-        FilledButton(
-          style: dangerFilledStyle(context),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(context.tr('common.action.delete.label')),
-        ),
-      ],
-    ),
+  final sure = await confirmDialog(
+    context,
+    title: context.tr(deleteQuoteQuestion(gone)),
+    body: context.tr('app.quote_form.it_is_removed_from_this_phone'),
+    yes: context.tr('common.action.delete.label'),
+    no: context.tr('app.anthologies.keep_it'),
+    danger: true,
   );
   if (sure != true) return false;
   await store.deleteQuote(gone.id);

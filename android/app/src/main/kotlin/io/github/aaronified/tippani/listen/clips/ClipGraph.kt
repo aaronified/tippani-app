@@ -251,7 +251,7 @@ object TranscriptionJobs {
                 .build()
             WorkManager.getInstance(app).enqueueUniqueWork(NAME, ExistingWorkPolicy.KEEP, request)
         } catch (e: Exception) {
-            // Without the job a clip waits for the Pending imports screen, which runs it on demand.
+            // Without the job a clip waits for its work's page to be opened, which runs it on demand.
         }
     }
 
@@ -270,8 +270,8 @@ class TranscribeWorker(context: Context, params: WorkerParameters) : CoroutineWo
     }
 }
 
-/// Runs started from the foreground (the Pending imports screen, "Transcribe now") and the cancel that playback
-/// sends.
+/// Runs started from the foreground (a work's page with clips waiting, "Transcribe now") and the cancel that
+/// playback sends.
 object TranscriptionHub {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val main = Handler(Looper.getMainLooper())

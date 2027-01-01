@@ -9,7 +9,11 @@ import '../api/capabilities.dart';
 import '../api/speech_models.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
+import '../l10n/server_words.dart';
+import '../widgets/page_foot.dart';
 import '../theme/material_surface.dart';
+import '../theme/success.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
 
@@ -72,6 +76,9 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
   /// Per model: the words of the last refused action, kept until the next action on that model.
   final Map<String, String> _problems = {};
 
+  /// Models whose fetch was asked for here, to say how each one went.
+  final Set<String> _asked = {};
+
   /// Models with an action in flight: a second tap on the same model is ignored (ADR-0041).
   final Set<String> _running = {};
 
@@ -97,7 +104,7 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
 
   String _words(Object e, {String? fallback, bool plain = false}) {
     if (!plain && e is ApiException && e.detail.trim().isNotEmpty) {
-      return e.detail.trim();
+      return serverWords(e.detail.trim());
     }
     if (e is ApiException && e.status == 503) {
       return context.tr('app.speech_admin.offline');
@@ -126,11 +133,7 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
       setState(() {
         _loading = false;
         // a plain sentence; the server's raw words wait behind Details
-        _loadProblem = _words(
-          e,
-          fallback: context.tr('app.speech_admin.cannot_read'),
-          plain: true,
-        );
+        _loadProblem = _words(e, fallback: causeWords(context, e), plain: true);
         _loadDetail = serverWordsOf(e);
       });
     }
@@ -142,10 +145,29 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
       final list = await widget.call((a) => a.list());
       if (!mounted) return;
       setState(() => _models = list);
+      _sayFetched(list);
     } on Object {
       // keep what is shown; the next read tries again
     }
     if (mounted) _schedule();
+  }
+
+  /// Says how a fetch asked for here went, once the server has finished with it.
+  void _sayFetched(List<SpeechModelInfo> list) {
+    for (final m in list) {
+      final ready = m.state == ServerModelState.ready;
+      if (!ready && m.state != ServerModelState.failed) continue;
+      if (!_asked.remove(m.id)) continue;
+      final why = serverWords(m.message.trim());
+      sayOutcome(
+        ScaffoldMessenger.of(context),
+        ready
+            ? fetchedWords([_name(context, m)])
+            : notFetchedWords(
+                why.isEmpty ? context.tr('app.outcome.unknown') : why,
+              ),
+      );
+    }
   }
 
   /// Reads again in a few seconds while any model is being fetched; with none being fetched, nothing is scheduled.
@@ -185,6 +207,7 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
     ServerModelState now,
     Future<void> Function(SpeechModelsApi api) run,
   ) async {
+    final fetching = now == ServerModelState.fetching;
     if (!_running.add(m.id)) return;
     setState(() {
       _problems.remove(m.id);
@@ -192,8 +215,15 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
     });
     try {
       await widget.call(run);
+      if (fetching) _asked.add(m.id);
     } on Object catch (e) {
-      if (mounted) setState(() => _problems[m.id] = _words(e));
+      if (mounted) {
+        setState(
+          () => _problems[m.id] = fetching
+              ? notFetchedWords(_words(e))
+              : _words(e),
+        );
+      }
     } finally {
       _running.remove(m.id);
     }
@@ -212,33 +242,35 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.speech_admin.title'))),
       body: UnderTheBar(
-        builder: (context) => ListView(
-          padding: PageHead.under(context, const EdgeInsets.all(16)),
-          children: [
-            if (!_supported) ..._tooOld(context) else ..._body(context),
-          ],
-        ),
+        builder: (context) => _supported && !_loading && _loadProblem != null
+            ? ProblemState(
+                title: context.tr('app.speech_admin.cannot_read'),
+                cause: _loadProblem!,
+                detail: _loadDetail,
+                onRetry: _load,
+                retryLabel: context.tr('app.speech_admin.try_again'),
+              )
+            : ListView(
+                padding: PageHead.under(
+                  context,
+                  // the last line ends clear of the gesture bar
+                  EdgeInsets.fromLTRB(16, 16, 16, PageFoot.of(context)),
+                ),
+                children: [
+                  if (!_supported) ..._tooOld(context) else ..._body(context),
+                ],
+              ),
       ),
     );
   }
 
   List<Widget> _tooOld(BuildContext context) => [
-    Text(serverNeedsWords(ServerFeature.speechModels)),
+    Text(serverNeedsWords(ServerFeature.speechModels, widget.capabilities)),
   ];
 
   List<Widget> _body(BuildContext context) {
-    if (_loading) return const [LinearProgressIndicator()];
     final models = _models;
-    if (_loadProblem != null || models == null) {
-      return [
-        ProblemNote(
-          message: _loadProblem ?? context.tr('app.speech_admin.cannot_read'),
-          detail: _loadDetail,
-          onRetry: _load,
-          retryLabel: context.tr('app.speech_admin.try_again'),
-        ),
-      ];
-    }
+    if (_loading || models == null) return const [LinearProgressIndicator()];
     return [
       Text(context.tr('app.speech_admin.intro')),
       const SizedBox(height: 16),
@@ -272,6 +304,9 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
   Widget _card(BuildContext context, SpeechModelInfo m) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // ready and failed are told apart as the Jobs screen does it: the app's green, and the danger red itself. The
+    // theme's own containers are one pink under a red accent.
+    final done = successScheme(context);
     final (pillKey, pillBg, pillFg) = switch (m.state) {
       ServerModelState.absent => (
         'app.speech_admin.pill_absent',
@@ -285,13 +320,13 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
       ),
       ServerModelState.ready => (
         'app.speech_admin.pill_ready',
-        scheme.primaryContainer,
-        scheme.onPrimaryContainer,
+        done.primaryContainer,
+        done.onPrimaryContainer,
       ),
       ServerModelState.failed => (
         'app.speech_admin.pill_failed',
-        scheme.errorContainer,
-        scheme.onErrorContainer,
+        scheme.error,
+        scheme.onError,
       ),
     };
     final note = _note(context, m);
@@ -338,7 +373,8 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
               const LinearProgressIndicator(),
               const SizedBox(height: 8),
               Text(context.tr('app.speech_admin.fetching_line')),
-              if (m.message.trim().isNotEmpty) Text(m.message.trim()),
+              if (m.message.trim().isNotEmpty)
+                Text(serverWords(m.message.trim())),
             ] else if (m.state == ServerModelState.ready)
               Text(context.tr('app.speech_admin.ready_line', {'mb': mb}))
             else ...[
@@ -352,7 +388,7 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
                 ),
               if (failed && m.message.trim().isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text(m.message.trim(), style: TextStyle(color: scheme.error)),
+                ErrorLine(serverWords(m.message.trim())),
               ],
               if (!widget.admin) ...[
                 const SizedBox(height: 8),
@@ -367,7 +403,7 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
             ],
             if (problem != null) ...[
               const SizedBox(height: 8),
-              Text(problem, style: TextStyle(color: scheme.error)),
+              ErrorLine(problem),
             ],
             if (widget.admin && m.state != ServerModelState.fetching) ...[
               const SizedBox(height: 12),

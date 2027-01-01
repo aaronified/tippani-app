@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
 import '../widgets/address_fields.dart';
 import 'server_link.dart' show serverLinkWords;
+import '../widgets/problem_note.dart';
 
 /// Where the reader says which Tippani server is theirs. It asks the server what it is before it keeps
 /// anything, so a typo, a sleeping NAS, a web page that is not Tippani and a server too old or too new
@@ -78,7 +79,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
@@ -111,7 +111,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
             ),
             if (_problem != null) ...[
               const SizedBox(height: 16),
-              Text(_problem!, style: TextStyle(color: scheme.error)),
+              ErrorLine(_problem!),
             ],
             if (_warning != null) ...[
               const SizedBox(height: 16),
@@ -175,10 +175,13 @@ String serverStatusLine(BuildContext context, AppController c) {
   }
 }
 
-/// The one sentence for a row or a screen whose server feature this server lacks, naming the release that brings it
-/// ([ServerFeature.since], the app's one table).
-String serverNeedsWords(ServerFeature feature) =>
-    tx('app.server_status.needs_server', {'version': feature.since});
+/// The one sentence for a row or a screen whose server feature [server] lacks. It names the one release to update to,
+/// the same the Settings card names ([serverVersionNeeded]), not the release that first had this feature: a reader
+/// updates once (ADR-0138).
+String serverNeedsWords(ServerFeature feature, Capabilities? server) => tx(
+  'app.server_status.needs_server',
+  {'version': versionToUpdateTo(feature, server)},
+);
 
 /// One plain sentence for each way asking a server can go wrong. Pure, so the words are tested.
 String describeCheck(ServerCheck check) {
@@ -206,6 +209,9 @@ String describeCheck(ServerCheck check) {
       return tx('app.connect.the_server_is_asking_you_to');
     case ApiFailure.unauthorised:
     case ApiFailure.forbidden:
+      // the question takes no sign-in, so something in front of the server asked for one; its words ("not logged in")
+      // are a machine's and help nobody
+      return tx('app.connect.the_server_refused_the_sign_in');
     case ApiFailure.server:
       return check.detail.isEmpty
           ? tx('app.connect.the_server_refused_the_question')

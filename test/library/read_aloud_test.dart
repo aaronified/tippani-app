@@ -144,7 +144,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Read aloud'));
       await tester.pumpAndSettle();
-      expect(find.text('This phone has no voice for "fr".'), findsOneWidget);
+      expect(
+        find.text('This phone has no voice for "French".'),
+        findsOneWidget,
+      );
       expect(find.text('Read aloud'), findsOneWidget);
     },
   );
@@ -208,6 +211,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(fake.said.length, 3);
       expect(find.byTooltip('Read aloud'), findsOneWidget);
+    });
+
+    testWidgets('no voice is said with the language\'s name', (tester) async {
+      final fake = await open(tester);
+      fake.hasVoice = false;
+      await tester.tap(find.byTooltip('Read aloud'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('This phone has no voice for "English".'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('stopping part-way does not go on to the next quote', (

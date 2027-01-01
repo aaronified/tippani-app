@@ -93,21 +93,7 @@ class L10n extends ChangeNotifier {
   }
 
   Future<void> _load() async {
-    final bn = <String, String>{};
-    for (final f in ['assets/l10n/bn.txt', 'assets/l10n/app.bn.txt']) {
-      try {
-        final keys = parseLocale(await _bundle.loadString(f)).keys;
-        // the app's own file writes a line break as a backslash and n
-        bn.addAll(
-          f.contains('app.bn')
-              ? {for (final e in keys.entries) e.key: unescapeApp(e.value)}
-              : keys,
-        );
-      } on Object {
-        // a missing file costs only its lines
-      }
-    }
-    _bn = bn;
+    _bn = await bundledBengali(_bundle);
     notifyListeners();
   }
 
@@ -144,6 +130,29 @@ class L10n extends ChangeNotifier {
   /// Whether the text is ready (a test waits on this).
   @visibleForTesting
   Future<void> get loaded async => _loading ?? Future<void>.value();
+}
+
+/// The Bengali the app ships, the web's lines and then its own, whatever language the screen is in (the search of
+/// Settings reads both).
+Future<Map<String, String>> bundledBengali([AssetBundle? bundle]) async {
+  final bn = <String, String>{};
+  for (final f in ['assets/l10n/bn.txt', 'assets/l10n/app.bn.txt']) {
+    try {
+      final keys = parseLocale(
+        // whoever asks keeps its own copy
+        await (bundle ?? rootBundle).loadString(f, cache: false),
+      ).keys;
+      // the app's own file writes a line break as a backslash and n
+      bn.addAll(
+        f.contains('app.bn')
+            ? {for (final e in keys.entries) e.key: unescapeApp(e.value)}
+            : keys,
+      );
+    } on Object {
+      // a missing file costs only its lines
+    }
+  }
+  return bn;
 }
 
 const _sep = '\u0001';
@@ -195,6 +204,10 @@ String countWords(String noun, int n) => tx(
   'app.count.${noun.replaceAll(' ', '_')}.${n == 1 ? 'one' : 'other'}',
   {'n': n},
 );
+
+/// [s] as one piece: a line never breaks inside it, so a figure stays with its noun ("12 works", never "12" and
+/// "works" on the next line) where a row is narrow.
+String unbroken(String s) => s.replaceAll(' ', '\u00A0');
 
 /// A sentence that reads differently for one and for many: the tokens `<base>.one` and `<base>.other`, with `{n}`.
 String trn(String base, int n, [Map<String, Object?>? args]) =>

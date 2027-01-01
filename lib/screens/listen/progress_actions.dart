@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/danger.dart';
-
 import '../../l10n/l10n.dart';
 import '../../listen/abs/abs_client.dart';
 import '../../listen/listen_kit.dart';
+import '../../widgets/dialogs.dart';
 
 /// The two things a listener can do about where they are in a book, beside Resume and Play: take it off Continue
 /// listening, and reset the progress (which also takes it off). Both are done on the Audiobookshelf server, so every
@@ -24,23 +23,13 @@ Future<bool> runProgressAction(
   final messenger = ScaffoldMessenger.of(context);
   final tr = context.tr;
   if (action == ProgressAction.reset) {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.listen.reset_progress_title')),
-        content: Text(context.tr('app.listen.reset_progress_body')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('app.anthologies.keep_it')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.listen.reset_progress')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('app.listen.reset_progress_title'),
+      body: context.tr('app.listen.reset_progress_body'),
+      yes: context.tr('app.listen.reset_progress'),
+      no: context.tr('app.anthologies.keep_it'),
+      danger: true,
     );
     if (sure != true) return false;
   }

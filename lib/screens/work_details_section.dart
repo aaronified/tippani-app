@@ -8,14 +8,22 @@ import '../detail/inline_edit.dart';
 import '../theme/icon_sizes.dart';
 import '../library/models.dart';
 import '../library/quote_chips.dart';
+import '../lookup/lookups.dart';
+import '../lookup/notes.dart';
 import '../people/people_directory.dart';
 import '../people/people_service.dart';
+import '../people/picture.dart';
 import '../tools/work_edit_service.dart';
 import '../widgets/text_prompt.dart';
 import 'person_screen.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../theme/tabler.dart';
 import '../theme/elevation.dart';
+import '../widgets/chip_wrap.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/app_field.dart';
+import '../widgets/app_chip.dart';
 
 /// What the server knows about a work, laid out under its title: description, genres, the small facts (publisher,
 /// pages, ISBN, series) and the cast or characters. Draws nothing for a work with nothing to show.
@@ -68,21 +76,68 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
   bool get _isBook =>
       widget.work.kind == WorkKind.book || widget.work.kind == WorkKind.other;
 
+  /// Whether a film's, show's or game's cast can still be fetched with no server to write to: this phone reads it
+  /// (ADR-0157). A book's cast has no source.
+  bool get _phoneFetches =>
+      !_isBook &&
+      !_editable &&
+      widget.onChanged != null &&
+      (WorkEditScope.of(context) as Object?) is PhoneLooks;
+
   /// Runs one write on the server and, when it took, has the page fetch the work again. A refusal is said in the
-  /// server's own words and nothing is redrawn.
-  Future<void> _write(Future<void> Function(WorkEditService s) op) async {
+  /// server's own words and nothing is redrawn. [lookup] is a fetch, which this phone may have made and says so.
+  Future<void> _write(
+    Future<void> Function(WorkEditService s) op, {
+    bool lookup = false,
+  }) async {
     final service = WorkEditScope.of(context);
     if (service == null) return;
     final messenger = ScaffoldMessenger.of(context);
+    final keys = keysAction(context);
+    final phone = context.tr('app.lookup.by_phone');
+    final before = widget.work.details.cast;
     try {
       await op(service);
     } on ServerException catch (e) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      _refused(messenger, e, keys, fetching: lookup);
       return;
     }
-    if (mounted) await widget.onChanged!();
+    if (!mounted) return;
+    await widget.onChanged!();
+    if (lookup) await _saidFetched(messenger, service, before, phone);
+  }
+
+  void _refused(
+    ScaffoldMessengerState messenger,
+    ServerException e,
+    SnackBarAction? keys, {
+    bool fetching = false,
+  }) => sayOutcome(
+    messenger,
+    fetching ? notFetchedWords(e) : e.message,
+    action: e is LookupProblem && e.needsKey ? keys : null,
+  );
+
+  /// Says whether the fetched cast added anything to [before], and where this phone did the looking, that too.
+  Future<void> _saidFetched(
+    ScaffoldMessengerState messenger,
+    WorkEditService service,
+    List<CastMember> before,
+    String phone,
+  ) async {
+    // the page hands the work it read again down with its next frame
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final Object s = service;
+    final byPhone = s is PhoneLooks && s.foundByPhone;
+    sayOutcome(
+      messenger,
+      fetchedWords([
+        if (castGrew(before, widget.work.details.cast))
+          context.tr('app.metadata_tools.field_cast'),
+      ]),
+      notes: [if (byPhone) phone, if (byPhone) s.warning],
+    );
   }
 
   Future<void> _editRow([CastMember? row]) async {
@@ -109,7 +164,9 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
     final service = WorkEditScope.of(context);
     if (service == null) return;
     final messenger = ScaffoldMessenger.of(context);
+    final keys = keysAction(context);
     final tr = context.tr;
+    final before = widget.work.details.cast;
     try {
       try {
         await service.fetchCastFromTvdb(widget.work);
@@ -135,12 +192,12 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
         await service.fetchCastFromTvdb(widget.work, tvdbId: id);
       }
     } on ServerException catch (e) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      _refused(messenger, e, keys, fetching: true);
       return;
     }
-    if (mounted) await widget.onChanged!();
+    if (!mounted) return;
+    await widget.onChanged!();
+    await _saidFetched(messenger, service, before, tr('app.lookup.by_phone'));
   }
 
   Future<void> _fromImdb() async {
@@ -149,7 +206,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
       builder: (_) => const _ImdbDialog(),
     );
     if (link == null || !mounted) return;
-    await _write((s) => s.fetchCastFromImdb(widget.work, link));
+    await _write((s) => s.fetchCastFromImdb(widget.work, link), lookup: true);
   }
 
   Widget _castMenu(BuildContext context) => PopupMenuButton<String>(
@@ -216,6 +273,24 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
         ],
       );
 
+  /// A face's stand-in while the directory has none: the picture this phone found for the row, else [initial].
+  Widget _standIn(CastMember c, double radius, Widget initial) {
+    final name = c.characterImageUrl.isNotEmpty && c.characterImage.isNotEmpty
+        ? c.characterImage
+        : c.actorImageUrl.isNotEmpty
+        ? c.actorImage
+        : '';
+    return name.isEmpty
+        ? initial
+        : StoredPicture(
+            name: name,
+            width: radius * 2,
+            height: radius * 2,
+            circle: true,
+            fallback: initial,
+          );
+  }
+
   /// One cast row: the character's picture (or the actor's), then "Actor as Character". A press opens the page of
   /// the character, or of the actor where the part has no character.
   Widget _castRow(BuildContext context, CastMember c) {
@@ -243,15 +318,19 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
             PersonFace(
               chip: chip,
               radius: 16,
-              fallback: CircleAvatar(
-                radius: 16,
-                backgroundColor: scheme.tertiaryContainer,
-                child: Text(
-                  initial.isEmpty
-                      ? '?'
-                      : initial.characters.first.toUpperCase(),
-                  style: Theme.of(context).textTheme.labelMedium
-                      ?.copyWith(color: scheme.onTertiaryContainer),
+              fallback: _standIn(
+                c,
+                16,
+                CircleAvatar(
+                  radius: 16,
+                  backgroundColor: scheme.tertiaryContainer,
+                  child: Text(
+                    initial.isEmpty
+                        ? '?'
+                        : initial.characters.first.toUpperCase(),
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: scheme.onTertiaryContainer),
+                  ),
                 ),
               ),
             ),
@@ -345,15 +424,19 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
                 PersonFace(
                   chip: chip,
                   radius: 14,
-                  fallback: CircleAvatar(
-                    radius: 14,
-                    backgroundColor: scheme.tertiaryContainer,
-                    child: Text(
-                      initial.isEmpty
-                          ? '?'
-                          : initial.characters.first.toUpperCase(),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: scheme.onTertiaryContainer,
+                  fallback: _standIn(
+                    c,
+                    14,
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: scheme.tertiaryContainer,
+                      child: Text(
+                        initial.isEmpty
+                            ? '?'
+                            : initial.characters.first.toUpperCase(),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: scheme.onTertiaryContainer,
+                        ),
                       ),
                     ),
                   ),
@@ -387,9 +470,31 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
     );
   }
 
+  /// A fetch chip whose words wrap at large text. A chip measures its label's height at a width of its own, so the
+  /// label is held to a width short of the screen's for the two to agree.
+  Widget _fetchChip(
+    BuildContext context,
+    String label,
+    VoidCallback onPressed,
+  ) => AppChip.action(
+    label: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width - 88,
+      ),
+      child: Text(
+        context.tr(label),
+        softWrap: true,
+        maxLines: 3,
+        overflow: TextOverflow.visible,
+      ),
+    ),
+    onPressed: onPressed,
+  );
+
   Widget _chipsView(BuildContext context) {
     final d = widget.work.details;
-    if (d.cast.isEmpty && !_editable) return const SizedBox.shrink();
+    final editable = _editable || _phoneFetches;
+    if (d.cast.isEmpty && !editable) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final cast = _allCast ? d.cast : d.cast.take(castShown).toList();
     return Column(
@@ -409,7 +514,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-              if (_editable)
+              if (editable)
                 _editCast
                     ? IconButton(
                         key: const ValueKey('cast-edit'),
@@ -430,14 +535,12 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          child: ChipWrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              for (final c in cast) _castChip(context, c),
+              for (final c in cast) BarePill(child: _castChip(context, c)),
               if (d.cast.length > castShown)
-                ActionChip(
+                AppChip.action(
                   label: Text(
                     _allCast
                         ? context.tr('app.dashboard.show_fewer')
@@ -447,25 +550,23 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
                   ),
                   onPressed: () => setState(() => _allCast = !_allCast),
                 ),
-              if (_editable && _editCast) ...[
-                ActionChip(
-                  avatar: const Icon(Ti.plus, size: 16),
-                  label: Text(
-                    context.tr(
-                      _isBook ? 'app.cast.add_character' : 'app.cast.add_cast',
+              if (editable && _editCast) ...[
+                // a row typed by hand is the server's to keep
+                if (_editable)
+                  AppChip.action(
+                    avatar: const Icon(Ti.plus, size: 16),
+                    label: Text(
+                      context.tr(
+                        _isBook
+                            ? 'app.cast.add_character'
+                            : 'app.cast.add_cast',
+                      ),
                     ),
+                    onPressed: _editRow,
                   ),
-                  onPressed: _editRow,
-                ),
                 if (!_isBook) ...[
-                  ActionChip(
-                    label: Text(context.tr('app.cast.fetch_tvdb')),
-                    onPressed: _fromTvdb,
-                  ),
-                  ActionChip(
-                    label: Text(context.tr('app.cast.fetch_imdb')),
-                    onPressed: _fromImdb,
-                  ),
+                  _fetchChip(context, 'app.cast.fetch_tvdb', _fromTvdb),
+                  _fetchChip(context, 'app.cast.fetch_imdb', _fromImdb),
                 ],
               ],
             ],
@@ -520,10 +621,8 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
           ],
           if (widget.showOverview && d.genres.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [for (final g in d.genres) Chip(label: Text(g))],
+            ChipWrap(
+              children: [for (final g in d.genres) AppChip(label: Text(g))],
             ),
           ],
           if (widget.showOverview && facts.isNotEmpty) ...[
@@ -608,25 +707,20 @@ class _CastRowDialogState extends State<_CastRowDialog> {
           widget.row == null ? 'app.cast.add_title' : 'app.cast.edit_title',
         ),
       ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
+      content: DialogFields(
         children: [
-          TextField(
+          AppTextField(
             controller: _character,
             autofocus: true,
             textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: context.tr('common.field.character.label'),
-            ),
+            label: context.tr('common.field.character.label'),
             onChanged: (_) => setState(() {}),
           ),
           if (widget.withActor)
-            TextField(
+            AppTextField(
               controller: _actor,
               textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.actor.label'),
-              ),
+              label: context.tr('common.field.actor.label'),
             ),
         ],
       ),
@@ -671,14 +765,12 @@ class _ImdbDialogState extends State<_ImdbDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(context.tr('app.cast.fetch_imdb')),
-      content: TextField(
+      content: AppTextField(
         controller: _link,
         autofocus: true,
         keyboardType: TextInputType.url,
         textCapitalization: TextCapitalization.none,
-        decoration: InputDecoration(
-          labelText: context.tr('app.cast.imdb_link'),
-        ),
+        label: context.tr('app.cast.imdb_link'),
         onChanged: (_) => setState(() {}),
       ),
       actions: [

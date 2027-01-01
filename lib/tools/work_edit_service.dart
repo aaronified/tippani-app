@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../text/human_date.dart';
 import '../api/offline_writes.dart';
 import '../api/server_call.dart';
 import '../api/api_client.dart' show ApiException;
@@ -130,8 +131,10 @@ class SourceCandidate {
   final int tmdbId;
   final String googleId, openLibraryId;
 
-  String get summary =>
-      [if (creator.isNotEmpty) creator, if (year != null) '$year'].join(' · ');
+  String get summary => [
+    if (creator.isNotEmpty) creator,
+    if (year != null) yearText(year!),
+  ].join(' · ');
 
   static SourceCandidate? fromJson(Object? j, {required bool book}) {
     if (j is! Map) return null;
@@ -260,14 +263,27 @@ class PairedWorkEdit implements WorkEditService {
         final cur = asMap(await c.getJsonLive(path));
         // `ratings` and `formats` are the server's to keep and tell (a rating goes by its own route, setRatings), not
         // part of a save: the record is sent back without them.
-        final answer = await c.putJson(
-          path,
-          {...cur, ...over}
-            ..remove('ratings')
-            ..remove('formats'),
-        );
+        final body = {...cur, ...over}
+          ..remove('ratings')
+          ..remove('formats');
+        // a month and day belong to their year: a new year sent without its own does not take the old one's along
+        for (final (year, md) in const [
+          ('published_year', 'published_md'),
+          ('release_year', 'release_md'),
+        ]) {
+          if (over.containsKey(year) &&
+              over[year] != cur[year] &&
+              !over.containsKey(md)) {
+            body.remove(md);
+          }
+        }
+        final answer = await c.putJson(path, body);
         return answer is Map ? Map<String, Object?>.from(answer) : {};
       });
+
+  /// Writes [over] onto the server's record of [work] and leaves the rest as it is.
+  Future<void> setRecord(Work work, Map<String, Object?> over) =>
+      _overlay(work, over);
 
   @override
   Future<void> setFavorite(Work work, bool on) =>

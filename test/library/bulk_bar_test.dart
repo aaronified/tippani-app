@@ -68,7 +68,7 @@ void main() {
     await tester.tap(find.byTooltip('Cancel'));
     await tester.pumpAndSettle();
     expect(find.text('3 selected'), findsNothing);
-    expect(find.text('Add a quote'), findsOneWidget);
+    expect(find.byTooltip('Add a quote'), findsOneWidget);
   });
 
   testWidgets('recolouring the selected changes only those', (tester) async {
@@ -84,6 +84,40 @@ void main() {
     expect(by, {'One': 'blue', 'Two': 'blue', 'Three': 'yellow'});
     expect(find.text('2 recoloured.'), findsOneWidget);
     expect(find.text('2 selected'), findsNothing, reason: 'selecting is over');
+  });
+
+  testWidgets('the field and the grouping by speaker are called Speaker', (
+    tester,
+  ) async {
+    await _open(tester, seed: three);
+    await _longPress(tester, 'One');
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set one field…'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Speaker'), findsOneWidget);
+    expect(find.text('Who said it'), findsNothing);
+  });
+
+  testWidgets('a work groups its quotes by Speaker', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final lib = MemoryLibrary();
+    final w = await lib.addWork(const WorkDraft(title: 'Walden'));
+    for (final t in ['One', 'Two']) {
+      await lib.addQuote(QuoteDraft(text: t, workId: w.id));
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WorkScreen(store: lib, workId: w.id, picker: _Picker()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('work-group')));
+    await tester.pumpAndSettle();
+    expect(find.text('Speaker'), findsOneWidget);
+    expect(find.text('Who said it'), findsNothing);
   });
 
   testWidgets('a tag is added to the selected, and star favourites them', (

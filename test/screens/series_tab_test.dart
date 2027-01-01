@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/library/models.dart';
+import 'package:tippani/screens/library_widgets.dart' show MonogramCover;
 import 'package:tippani/screens/series_tab.dart';
 import 'package:tippani/tools/work_edit_service.dart';
 
@@ -71,6 +72,27 @@ void main() {
     },
   );
 
+  testWidgets('each book in a suggestion shows its cover, year and kind', (
+    t,
+  ) async {
+    await lib.addWork(
+      const WorkDraft(title: 'Mort One', creator: 'P', year: 1987),
+    );
+    await lib.addWork(
+      const WorkDraft(title: 'Mort Two', creator: 'P', year: 1991),
+    );
+    await lib.addWork(
+      const WorkDraft(title: 'Mort Three', creator: 'P', year: 1996),
+    );
+    t.view.physicalSize = const Size(412, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await show(t);
+    expect(find.text('1987 · Book'), findsOneWidget);
+    expect(find.text('1991 · Book'), findsOneWidget);
+    expect(find.byType(MonogramCover), findsNWidgets(6));
+  });
+
   testWidgets('at 150% text on a small phone the three answers stay on the '
       'card and can still be pressed', (t) async {
     t.view.physicalSize = const Size(360, 1400);
@@ -95,6 +117,25 @@ void main() {
       final r = t.getRect(find.textContaining(label).first);
       expect(r.right, lessThanOrEqualTo(360), reason: label);
     }
+  });
+
+  testWidgets('the name is changed in a dialog that ends in Cancel and Save', (
+    t,
+  ) async {
+    await show(t);
+    await t.tap(find.text('Rename'));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(TextButton, 'Cancel'), findsOneWidget);
+    final save = find.widgetWithText(FilledButton, 'Save');
+    // an empty name cannot be saved
+    await t.enterText(find.byType(TextField), '');
+    await t.pump();
+    expect(t.widget<FilledButton>(save).enabled, isFalse);
+    await t.enterText(find.byType(TextField), 'The Earthsea Cycle');
+    await t.pump();
+    await t.tap(save);
+    await t.pumpAndSettle();
+    expect(find.text('The Earthsea Cycle'), findsOneWidget);
   });
 
   testWidgets('Not a series removes it and it does not come back', (t) async {

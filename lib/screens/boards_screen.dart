@@ -2,10 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../widgets/floating_button.dart';
-
-import '../theme/danger.dart';
-
 import '../anthologies/anthologies.dart';
 import '../boards/board_service.dart';
 import '../capture/photo_source.dart';
@@ -15,11 +11,18 @@ import '../library/library_store.dart';
 import '../library/models.dart';
 import '../sync/auto_sync.dart';
 import 'board_screen.dart';
-import 'quote_form_screen.dart' show quoteColour;
+import 'library_problem.dart';
+import 'quote_form_screen.dart' show quoteColour, quoteColourName;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
+import '../widgets/chip_wrap.dart';
+import '../widgets/colour_swatch.dart';
+import '../widgets/app_field.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
+import 'library_widgets.dart';
 
 /// The picture of a board, or [fallback] while there is none (and while it loads).
 class BoardPicture extends StatelessWidget {
@@ -122,14 +125,11 @@ class _BoardsScreenState extends State<BoardsScreen> {
       await run();
       await _load();
     } on LibraryException catch (e) {
-      if (mounted) _say(_sentence(e.message));
+      if (mounted) _say(libraryProblem(context, e));
     } on BoardException catch (e) {
       if (mounted) _say(e.message);
     }
   }
-
-  String _sentence(String s) =>
-      s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}.';
 
   Future<void> _edit({Board? board}) async {
     final service = _service;
@@ -155,50 +155,40 @@ class _BoardsScreenState extends State<BoardsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
+                AppTextField(
                   controller: name,
                   autofocus: true,
                   textCapitalization: TextCapitalization.sentences,
                   onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: context.tr('common.field.name.label'),
-                  ),
+                  label: context.tr('common.field.name.label'),
                 ),
                 if (onServer) ...[
                   const SizedBox(height: 12),
-                  TextField(
+                  AppTextField(
                     controller: description,
                     minLines: 1,
                     maxLines: 4,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      labelText: context.tr(
-                        'quotes.board.form.description.label',
-                      ),
-                    ),
+                    label: context.tr('quotes.board.form.description.label'),
                   ),
                 ],
                 const SizedBox(height: 16),
                 Text(context.tr('common.field.colour.label')),
                 const SizedBox(height: 8),
                 Wrap(
-                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    ChoiceChip(
+                    AppChip.choice(
                       label: Text(context.tr('common.group.none.label')),
                       selected: colour.isEmpty,
                       onSelected: (_) => setState(() => colour = ''),
                     ),
                     for (final c in quoteColors)
-                      ChoiceChip(
-                        label: const SizedBox(width: 4),
-                        avatar: CircleAvatar(
-                          radius: 9,
-                          backgroundColor: quoteColour(c),
-                        ),
-                        tooltip: c,
+                      ColourSwatch(
+                        colour: quoteColour(c),
+                        label: quoteColourName(c),
                         selected: colour == c,
-                        onSelected: (_) => setState(() => colour = c),
+                        onTap: () => setState(() => colour = c),
                       ),
                   ],
                 ),
@@ -206,11 +196,10 @@ class _BoardsScreenState extends State<BoardsScreen> {
                   const SizedBox(height: 16),
                   Text(context.tr('quotes.form.kind.label')),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
+                  ChipWrap(
                     children: [
                       for (final (k, label) in boardKinds)
-                        ChoiceChip(
+                        AppChip.choice(
                           label: Text(label),
                           selected: kind == k,
                           onSelected: (_) => setState(() => kind = k),
@@ -219,16 +208,12 @@ class _BoardsScreenState extends State<BoardsScreen> {
                   ),
                   if (kind == 'proverb') ...[
                     const SizedBox(height: 12),
-                    TextField(
+                    AppTextField(
                       textCapitalization: TextCapitalization.none,
                       controller: languages,
-                      decoration: InputDecoration(
-                        labelText: context.tr(
-                          'metadata.section.languages.label',
-                        ),
-                        helperText: context.tr(
-                          'app.boards.separate_with_commas_bengali_hindi',
-                        ),
+                      label: context.tr('metadata.section.languages.label'),
+                      helper: context.tr(
+                        'app.boards.separate_with_commas_bengali_hindi',
                       ),
                     ),
                   ],
@@ -284,29 +269,15 @@ class _BoardsScreenState extends State<BoardsScreen> {
   }
 
   Future<void> _delete(Board b) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          context.tr('quotes.board.delete.confirm.title', {'name': b.name}),
-        ),
-        content: Text(
-          b.quotes == 0
-              ? context.tr('app.boards.the_board_is_removed')
-              : trn('app.boards.removed_keeps', b.quotes),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.anthologies.keep_it')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('quotes.board.delete.confirm.title', {'name': b.name}),
+      body: b.quotes == 0
+          ? context.tr('app.boards.the_board_is_removed')
+          : trn('app.boards.removed_keeps', b.quotes),
+      yes: context.tr('common.action.delete.label'),
+      no: context.tr('app.anthologies.keep_it'),
+      danger: true,
     );
     if (sure == true) await _guard(() => widget.store.deleteBoard(b.id));
   }
@@ -415,7 +386,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
           : quoteColour(b.color),
     );
     final facts = [
-      countWords('quote', b.quotes),
+      countWords('standalone_quote', b.quotes),
       if (b.kind != 'plain') boardKindLabel(b.kind),
       if (b.hidden) tx('app.board.hidden'),
     ].join(' · ');
@@ -529,33 +500,30 @@ class _BoardsScreenState extends State<BoardsScreen> {
     final canOrder = _service != null && (boards?.length ?? 0) > 1;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(title: Text(context.tr('tour.step.boards.name'))),
-      floatingActionButton: FloatingButton(
-        onPressed: () => _edit(),
-        icon: const Icon(Ti.plus),
-        label: Text(context.tr('quotes.board.new.label')),
+      appBar: ShellAppBar(
+        title: Text(context.tr('tour.step.boards.name')),
+        // in the top bar: a floating button lay on the boards' own menus (ADR-0128)
+        actions: [
+          IconButton(
+            tooltip: context.tr('quotes.board.new.label'),
+            icon: const Icon(Ti.plus),
+            onPressed: () => _edit(),
+          ),
+        ],
       ),
       body: UnderTheBar(
         builder: (context) => boards == null
             ? const Center(child: CircularProgressIndicator())
             : boards.isEmpty
-            ? Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    context.tr('app.boards.no_boards_yet_a_board_is'),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+            ? EmptyState(
+                icon: Ti.layoutGrid,
+                hint: context.tr('app.boards.no_boards_yet_a_board_is'),
               )
             : canOrder
             ? ReorderableListView.builder(
                 padding: PageHead.under(
                   context,
-                  EdgeInsets.only(
-                    top: 8,
-                    bottom: PageFoot.of(context, withButton: true),
-                  ),
+                  EdgeInsets.only(top: 8, bottom: PageFoot.of(context)),
                 ),
                 itemCount: boards.length,
                 onReorderItem: (from, to) {
@@ -568,10 +536,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
             : ListView(
                 padding: PageHead.under(
                   context,
-                  EdgeInsets.only(
-                    top: 8,
-                    bottom: PageFoot.of(context, withButton: true),
-                  ),
+                  EdgeInsets.only(top: 8, bottom: PageFoot.of(context)),
                 ),
                 children: [
                   for (var i = 0; i < boards.length; i++)

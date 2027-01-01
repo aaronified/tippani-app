@@ -45,6 +45,7 @@ class WorkPageRig {
     List<String> features = const [],
     bool koreader = false,
     String title = 'Walden',
+    ThemeData? theme,
   }) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
@@ -77,6 +78,7 @@ class WorkPageRig {
     if (synced) await lib.setWorkServerId(w.id, serverId);
     if (cover.isNotEmpty) await lib.setWorkCover(w.id, cover);
     Widget page = MaterialApp(
+      theme: theme,
       home: WorkScreen(store: lib, workId: w.id, picker: NoPicker()),
     );
     page = WorkEditScope(service: PairedWorkEdit(controller), child: page);
@@ -102,6 +104,16 @@ class WorkPageRig {
         matching: find.byType(Scrollable),
       )
       .first;
+
+  /// Presses "Show empty fields" at the foot of Details, where several of them are folded behind it.
+  static Future<void> showEmptyFields(WidgetTester t) async {
+    final row = find.byKey(const ValueKey('empty-fields'));
+    await t.scrollUntilVisible(row, 200, scrollable: pageScroll);
+    await t.ensureVisible(row);
+    await t.pumpAndSettle();
+    await t.tap(row);
+    await t.pumpAndSettle();
+  }
 
   static const _cover = 'Choose a cover';
 

@@ -41,8 +41,12 @@ class _RatingStarsState extends State<RatingStars> {
   /// The rating under the finger while it is down.
   int? _live;
 
+  /// A star's box: the glyph grows with the reader's text (ADR-0127), so its box grows by the same measure, or five
+  /// of them would be drawn over one another.
+  double get _star => MediaQuery.textScalerOf(context).scale(widget.size);
+
   int _at(double dx) {
-    final width = widget.size * 5;
+    final width = _star * 5;
     final f = (dx / width).clamp(0.0, 1.0);
     // half a star is a tenth of the width; the left edge (inside the first half) is "none"
     return math.max(0, (f * 10).round());
@@ -69,13 +73,13 @@ class _RatingStarsState extends State<RatingStars> {
           _finish();
         },
         child: SizedBox(
-          width: widget.size * 5,
-          height: widget.size + 12,
+          width: _star * 5,
+          height: _star + 12,
           child: Row(
             children: [
               for (var i = 0; i < 5; i++)
                 SizedBox.square(
-                  dimension: widget.size,
+                  dimension: _star,
                   child: Icon(
                     shown >= (i + 1) * 2
                         ? (widget.inherited && _live == null

@@ -141,8 +141,10 @@ void main() {
   testWidgets('lists every tag with how many quotes wear it', (tester) async {
     await open(tester);
     expect(find.text('#life'), findsOneWidget);
-    expect(find.text('2 quotes · sticker'), findsOneWidget);
-    expect(find.text('1 quote · sticker'), findsOneWidget);
+    expect(find.text('2 quotes'), findsOneWidget);
+    expect(find.text('1 quote'), findsOneWidget);
+    // the style is drawn, and said to a screen reader
+    expect(find.bySemanticsLabel(RegExp('sticker')), findsNWidgets(2));
   });
 
   testWidgets('numbered tags are listed in counting order: 2 before 10', (
@@ -199,7 +201,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('#life'), findsOneWidget);
-    expect(find.text('New tag'), findsNothing);
+    expect(find.byTooltip('New tag'), findsNothing);
   });
 
   testWidgets('renaming changes the server first, then every quote', (
@@ -344,19 +346,19 @@ void main() {
   testWidgets('colour and style are saved to the server', (tester) async {
     await open(tester);
     await menu(tester, 'life', 'Colour and style');
-    await tester.tap(find.bySemanticsLabel('green'));
+    await tester.tap(find.bySemanticsLabel('Funny'));
     await tester.tap(find.text('tape'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(svc.calls, ['save 1  green tape']);
     expect(svc.rows.first.color, 'green');
-    expect(find.text('2 quotes · tape'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('tape')), findsOneWidget);
   });
 
   testWidgets('a new tag is made on the server', (tester) async {
     await open(tester);
-    await tester.tap(find.text('New tag'));
+    await tester.tap(find.byTooltip('New tag'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '#fresh');
     await tester.tap(find.text('Add'));

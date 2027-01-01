@@ -142,10 +142,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(
-          find.text('250 quotes · 25 chapters · 30 favourites'),
-          findsOneWidget,
-        );
+        expect(find.text('Read 250 quotes'), findsOneWidget);
+        expect(find.text('25 chapters'), findsOneWidget);
+        expect(find.text('30 favourites'), findsOneWidget);
       },
     );
   });
@@ -172,7 +171,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('5,000 quotes · 5 chapters'), findsOneWidget);
+      expect(find.text('Read 5,000 quotes'), findsOneWidget);
+      expect(find.text('5 chapters'), findsOneWidget);
       // in reading order the first letter is first; its volume folds away and the next begins
       await _scrollTo(tester, 'letter 0');
       await tester.tap(find.text('Volume 1'));

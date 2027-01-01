@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../theme/danger.dart';
@@ -7,22 +9,40 @@ import '../capture/page_adjuster.dart';
 import '../capture/photo_source.dart';
 import '../capture/text_recogniser.dart';
 import '../capture/voice_listener.dart';
+import '../anthologies/anthologies.dart';
+import '../harness/harness.dart' show BackupPicker;
+import '../sync/quote_attach.dart';
+import '../api/api_client.dart';
+import '../l10n/server_words.dart';
 import '../library/kind_fields.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../library/suggestions.dart';
 import '../people/people_directory.dart';
+import '../text/language_names.dart';
+import '../widgets/date_field.dart';
 import '../widgets/combo_field.dart';
+import '../widgets/field_edge_fade.dart';
 import 'add_kind.dart';
+import 'attach_quote_screen.dart';
 import 'capture_screen.dart';
+import 'library_problem.dart';
 import 'voice_screen.dart';
+import 'quote_menu.dart' show deleteQuoteQuestion;
 import 'work_form_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/material_surface.dart';
 import '../widgets/field_pair.dart';
+import '../widgets/problem_note.dart';
 import '../text/text_direction.dart';
+import '../widgets/chip_wrap.dart';
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/outcome.dart';
 
 /// The colour a quote's name stands for, drawn in the theme's own tone so it works in light and dark.
 Color quoteColour(String name) {
@@ -44,7 +64,11 @@ Color quoteColour(String name) {
 /// What a colour is called: the name the reader gave it in Settings, or its own.
 String quoteColourName(String token) {
   final own = PrefsEffects.current.colourName(token);
-  if (own.isNotEmpty) return own;
+  return own.isNotEmpty ? own : builtInColourName(token);
+}
+
+/// The colour's own word, before any name the reader gave it.
+String builtInColourName(String token) {
   // an account that never named a colour holds no name: the web's own word for the slot, never the stored token
   // ("yellow"), which is a key and not a word
   final slot = token == quoteColors.first ? 'unset' : token;
@@ -59,6 +83,7 @@ class QuoteFormScreen extends StatefulWidget {
     required this.store,
     this.quote,
     this.workId,
+    this.boardId,
     this.initialText = '',
     this.source = 'manual',
     this.photos,
@@ -68,7 +93,13 @@ class QuoteFormScreen extends StatefulWidget {
     this.adjustPage = true,
     this.kind,
     this.startWith,
+    this.picker,
+    this.anthologies,
   });
+
+  /// What the work opened from "Attach to a work" needs. Without a [picker] the form does not offer it.
+  final BackupPicker? picker;
+  final AnthologyService? anthologies;
 
   /// Which kind of quote is being added, from the Add sheet: a book's lines choose among books, a film's among films,
   /// shows and games, and a standalone quote has no work. Null: any.
@@ -95,6 +126,9 @@ class QuoteFormScreen extends StatefulWidget {
   /// The work a new quote starts in (opened from a work's page).
   final int? workId;
 
+  /// The board a new standalone quote starts on (opened from a board's page).
+  final int? boardId;
+
   /// The words a new quote starts with (read from a photographed page).
   final String initialText;
 
@@ -116,14 +150,21 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   late final _chapter = TextEditingController(text: widget.quote?.chapter);
   late final _location = TextEditingController(text: widget.quote?.location);
   late final _note = TextEditingController(text: widget.quote?.note);
-  late final _language = TextEditingController(text: widget.quote?.language);
+
+  /// The language by its name, as the pages say it; [languageStored] turns it back into what is kept.
+  late final _language = TextEditingController(
+    text: languageName(widget.quote?.language ?? ''),
+  );
   late final _tags = TextEditingController(text: widget.quote?.tags.join(', '));
   // A quote of no work holds every kind field, and its kind only decides which are drawn: change the kind by mistake
   // and nothing typed is lost.
   late final _kf0 = widget.quote?.kindFields ?? KindFields.none;
   late String _kind = _kf0.kind;
-  late bool _circa = _kf0.occasionCirca;
-  late final _date = TextEditingController(text: _kf0.occasionDate);
+  late final _date = DateController(
+    DateSpec.said,
+    date: _kf0.occasionDate,
+    circa: _kf0.occasionCirca,
+  );
   late final _region = TextEditingController(text: _kf0.region);
   late final _recipient = TextEditingController(text: _kf0.recipient);
   late final _workTitle = TextEditingController(text: _kf0.workTitle);
@@ -143,14 +184,65 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   /// The quotes of every work in the chosen work's series (or of the work alone, with no series): who has spoken there.
   List<Quote> _inSeries = const [];
   List<String> _knownTags = const [];
-  late int? _boardId = widget.quote?.boardId;
+  late int? _boardId = widget.quote?.boardId ?? widget.boardId;
   String? _error;
   bool _saving = false;
+
+  /// What the form held as it opened, to tell whether a quote being changed differs from what is stored.
+  late final String _opened;
+
+  late final _typed = Listenable.merge([
+    _text,
+    _translation,
+    _speaker,
+    _chapter,
+    _location,
+    _note,
+    _language,
+    _tags,
+    _date,
+    _region,
+    _recipient,
+    _workTitle,
+    _locator,
+    _sourceAuthor,
+  ]);
+
+  /// There is something to save: a new quote once it has words, a quote being changed once it also differs from what
+  /// is stored.
+  bool get _savable =>
+      _text.text.trim().isNotEmpty &&
+      // a date that cannot be kept still counts as a change: Save then says what is wrong with it
+      (widget.quote == null || _held() != _opened || _date.fault != null);
+
+  /// What a save would write, as the store trims it.
+  String _held() {
+    final d = _draft();
+    return jsonEncode([
+      d.text.trim(),
+      _workId,
+      d.translation.trim(),
+      d.language.trim(),
+      d.speaker.trim(),
+      d.chapter.trim(),
+      d.location.trim(),
+      d.note.trim(),
+      d.color,
+      d.favorite,
+      [
+        for (final t in d.tags)
+          if (t.trim().isNotEmpty) t.trim(),
+      ],
+      d.boardId,
+      d.kindFields?.toServer(),
+    ]);
+  }
 
   @override
   void initState() {
     super.initState();
     if (widget.kind == AddKind.loose) _workId = null;
+    _opened = _held();
     _loadWorks();
     final go = widget.startWith;
     if (go != null) {
@@ -167,6 +259,22 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   bool get _fromWork =>
       widget.quote == null &&
       (widget.kind == AddKind.book || widget.kind == AddKind.screen);
+
+  /// A quote of no work being changed. Its fields stay its own whatever "From" says: choosing a work there is the
+  /// same move as "Attach to a work" (ADR-0165), which carries them over.
+  bool get _standalone => widget.quote != null && widget.quote!.workId == null;
+
+  bool get _moves => _standalone && _workId != null;
+
+  /// Drawn and saved as a quote of no work.
+  bool get _loose => (_workId == null || _moves) && !_fromWork;
+
+  /// Who moves a standalone quote; null where it cannot be moved now (a paired server without the route, and a
+  /// quote that server holds).
+  QuoteAttach? _mover(BuildContext context) {
+    final a = QuoteAttachScope.find(context) ?? QuoteAttach(widget.store);
+    return a.available || widget.quote?.serverId == null ? a : null;
+  }
 
   /// The works the box offers: those of the kind being added.
   List<Work> get _offered => switch (widget.kind) {
@@ -249,7 +357,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     }
   }
 
-  /// The characters (or, for a book, the speakers already used) the chosen work offers for "who said it".
+  /// The characters (or, for a book, the speakers already used) the chosen work offers for Speaker.
   List<String> get _speakerHints {
     final w = _works.where((w) => w.id == _workId).firstOrNull;
     final seen = <String>{};
@@ -291,7 +399,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     return sortChapters(out);
   }
 
-  List<String> get _languageHints => languageOptions(_works);
+  List<String> get _languageHints => languageNameOptions(_works);
 
   Future<void> _newWork() async {
     final w = await Navigator.of(context).push<Work>(
@@ -347,8 +455,8 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
 
   KindFields _kindFields() => KindFields(
     kind: _kind,
-    occasionDate: _date.text.trim(),
-    occasionCirca: _circa && _date.text.trim().isNotEmpty,
+    occasionDate: _date.date,
+    occasionCirca: _date.date.isNotEmpty && _date.isCirca,
     region: _region.text.trim(),
     recipient: _recipient.text.trim(),
     workTitle: _workTitle.text.trim(),
@@ -356,14 +464,12 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     sourceAuthor: _sourceAuthor.text.trim(),
   );
 
-  static final _dateShape = RegExp(r'^\d{4}(-\d{2}(-\d{2})?)?$');
-
   QuoteDraft _draft() => QuoteDraft(
-    kindFields: _workId == null ? _kindFields() : null,
+    kindFields: _loose ? _kindFields() : null,
     text: _text.text,
-    workId: _workId,
+    workId: _moves ? null : _workId,
     translation: _translation.text,
-    language: _language.text,
+    language: languageStored(_language.text, was: widget.quote?.language ?? ''),
     speaker: _speaker.text,
     chapter: _chapter.text,
     location: _location.text,
@@ -373,17 +479,16 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     notedAt: widget.quote?.notedAt,
     source: _source,
     tags: _tags.text.split(','),
-    boardId: _workId == null ? _boardId : null,
+    boardId: _loose ? _boardId : null,
   );
 
   Future<void> _save() async {
-    final when = _date.text.trim();
     if (_fromWork && _workId == null) {
       setState(() => _error = context.tr('app.quote_form.choose_the_work'));
       return;
     }
-    if (_workId == null && when.isNotEmpty && !_dateShape.hasMatch(when)) {
-      setState(() => _error = context.tr('app.detail.date_shape'));
+    if (_loose && !_date.check()) {
+      setState(() => _error = _date.fault);
       return;
     }
     setState(() {
@@ -391,6 +496,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       _error = null;
     });
     try {
+      if (_moves) return await _move();
       if (widget.quote == null) {
         await widget.store.addQuote(_draft());
       } else {
@@ -401,45 +507,96 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       if (mounted) {
         setState(() {
           _saving = false;
-          _error = '${e.message[0].toUpperCase()}${e.message.substring(1)}.';
+          _error = libraryProblem(context, e);
         });
       }
     }
   }
 
+  /// Save with a work chosen in "From": what was typed is kept, then the quote is moved there.
+  Future<void> _move() async {
+    final mover = _mover(context);
+    final work = _works.where((w) => w.id == _workId).firstOrNull;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    // the server turned out, after the work was chosen, to be unable to move it: what was typed is kept (the draft
+    // of a move is a standalone quote's), and it is said that the work was not
+    if (mover == null || work == null) {
+      await widget.store.updateQuote(widget.quote!.id, _draft());
+      sayOutcome(messenger, tx('app.quote_form.saved_but_not_moved'));
+      if (mounted) Navigator.of(context).pop(true);
+      return;
+    }
+    try {
+      await widget.store.updateQuote(widget.quote!.id, _draft());
+      final outcome = await mover.attach(widget.quote!, work);
+      sayAttached(
+        messenger,
+        navigator,
+        outcome,
+        store: widget.store,
+        picker: widget.picker,
+        anthologies: widget.anthologies,
+      );
+      if (!mounted) return;
+      if (outcome is AlreadyOnWork) {
+        setState(() => _saving = false);
+      } else {
+        Navigator.of(context).pop(true);
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = serverWords(e.detail);
+      });
+    }
+  }
+
+  /// Moves this standalone quote onto a work (ADR-0165), keeping what has been typed here first.
+  Future<void> _attach(QuoteAttach attach) async {
+    // words the form would not save are said here, not behind the panel
+    if (_text.text.trim().isEmpty) return _save();
+    if (!_date.check()) {
+      setState(() => _error = _date.fault);
+      return;
+    }
+    final moved = await attachQuote(
+      context,
+      attach: attach,
+      store: widget.store,
+      quote: widget.quote!,
+      picker: widget.picker!,
+      anthologies: widget.anthologies,
+      before: () async {
+        await widget.store.updateQuote(widget.quote!.id, _draft());
+        return true;
+      },
+    );
+    if (moved && mounted) Navigator.of(context).pop(true);
+  }
+
   Future<void> _delete() async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('quotes.delete.confirm')),
-        content: Text(
-          context.tr('app.quote_form.it_is_removed_from_this_phone'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.anthologies.keep_it')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr(deleteQuoteQuestion(widget.quote!)),
+      body: context.tr('app.quote_form.it_is_removed_from_this_phone'),
+      yes: context.tr('common.action.delete.label'),
+      no: context.tr('app.anthologies.keep_it'),
+      danger: true,
     );
     if (sure != true) return;
     await widget.store.deleteQuote(widget.quote!.id);
     if (mounted) Navigator.of(context).pop(true);
   }
 
-  /// Who said it, then the chapter and page, for a quote that belongs to a work.
+  /// The speaker, then the chapter and page, for a quote that belongs to a work.
   List<Widget> _workFieldWidgets(BuildContext context) => [
-    // who said it: the characters of this work and of the rest of its series, and who has spoken there before
+    // the speaker: the characters of this work and of the rest of its series, and who has spoken there before
     ComboField(
       controller: _speaker,
       multi: true,
-      labelText: context.tr('anthologies.form.fields.credit.label'),
+      labelText: context.tr('common.field.speaker.label'),
       options: () => _speakerHints,
     ),
     const SizedBox(height: 12),
@@ -452,12 +609,10 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
         textCapitalization: TextCapitalization.sentences,
         options: () => _chapterHints,
       ),
-      end: TextField(
+      end: AppTextField(
         controller: _location,
         textCapitalization: TextCapitalization.none,
-        decoration: InputDecoration(
-          labelText: context.tr('app.quote_form.page_or_position'),
-        ),
+        label: context.tr('app.quote_form.page_or_position'),
       ),
     ),
     const SizedBox(height: 12),
@@ -472,26 +627,24 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       TextInputType? keyboard,
     }) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
+      child: AppTextField(
         controller: c,
         textCapitalization: caps,
         minLines: 1,
         maxLines: null,
         keyboardType: keyboard ?? TextInputType.text,
         textInputAction: TextInputAction.next,
-        decoration: InputDecoration(labelText: label),
+        label: label,
       ),
     );
     return [
       // the same field as From and Board above it: one kind of control, drawn one way (F-047)
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: DropdownButtonFormField<String>(
-          key: const ValueKey('form-kind'),
-          icon: const Icon(Ti.chevronDown),
-          initialValue: quoteKinds.contains(_kind) ? _kind : '',
-          isExpanded: true,
-          decoration: InputDecoration(labelText: context.tr('app.detail.kind')),
+        child: AppDropdown<String>(
+          controlKey: const ValueKey('form-kind'),
+          value: quoteKinds.contains(_kind) ? _kind : '',
+          label: context.tr('app.detail.kind'),
           items: [
             for (final k in quoteKinds)
               DropdownMenuItem<String>(
@@ -509,7 +662,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             child: ComboField(
               controller: _speaker,
               multi: true,
-              labelText: context.tr('anthologies.form.fields.credit.label'),
+              labelText: context.tr('common.field.speaker.label'),
               options: () => _speakerHints,
             ),
           ),
@@ -550,38 +703,43 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             context.tr('common.field.source-author.label'),
             caps: TextCapitalization.words,
           ),
-          KindField.when => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              box(
-                _date,
-                context.tr('app.detail.date'),
-                caps: TextCapitalization.none,
-                keyboard: TextInputType.datetime,
-              ),
-              ListenableBuilder(
-                listenable: _date,
-                builder: (context, _) => _date.text.trim().isEmpty
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: FilterChip(
-                          key: const ValueKey('form-circa'),
-                          label: Text(context.tr('app.detail.circa')),
-                          selected: _circa,
-                          onSelected: (v) => setState(() => _circa = v),
-                        ),
-                      ),
-              ),
-            ],
+          KindField.when => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: DateBox(
+              controller: _date,
+              label: context.tr('app.detail.date'),
+              action: TextInputAction.next,
+            ),
           ),
         },
     ];
   }
 
+  /// How wide a colour's name may be in a chip on a row [row] wide. A chip measures its label's height before it has
+  /// taken the swatch's room from the width, so a name that just fitted the row was given one line's height and its
+  /// second line was cut off; held to this width, both measures agree.
+  double _labelWidth(BuildContext context, double row) {
+    final theme = Theme.of(context);
+    final chip = theme.chipTheme;
+    // the swatch's slot; with none set it is as wide as the label is tall, three lines at most
+    final slot =
+        chip.avatarBoxConstraints?.maxWidth ??
+        3 * MediaQuery.textScalerOf(context).scale(20);
+    // the label's own padding is 8 a side at most, the chip's 8 a side unless the theme says otherwise, and a hairline
+    final taken = slot + 16 + (chip.padding?.horizontal ?? 16) + 2;
+    return row > taken ? row - taken : row;
+  }
+
   @override
   Widget build(BuildContext context) {
     final editing = widget.quote != null;
+    final movable = !_standalone || _mover(context) != null;
+    // where the quote cannot be moved no work is offered, and none is made to be chosen
+    final choosable = movable ? _offered : const <Work>[];
+    final attach =
+        editing && widget.quote!.workId == null && widget.picker != null
+        ? QuoteAttachScope.of(context)
+        : null;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
@@ -592,9 +750,12 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
         ),
         // the delete is at the foot of the form, as on the quote's own page: beside Save, a slip of the thumb lost a quote
         actions: [
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: Text(context.tr('common.action.save.label')),
+          ListenableBuilder(
+            listenable: _typed,
+            builder: (context, _) => TextButton(
+              onPressed: _saving || !_savable ? null : _save,
+              child: Text(context.tr('common.action.save.label')),
+            ),
           ),
         ],
       ),
@@ -603,24 +764,20 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
           padding: PageHead.under(context, const EdgeInsets.all(16)),
           children: [
             if (_error != null) ...[
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+              ProblemNote(message: _error!),
               const SizedBox(height: 12),
             ],
             TypedDirection(
               controller: _text,
               languageField: _language,
-              builder: (context, direction) => TextField(
-                controller: _text,
-                textDirection: direction,
-                minLines: 3,
-                maxLines: 10,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: context.tr('app.quote_form.the_words'),
-                  alignLabelWithHint: true,
+              builder: (context, direction) => FieldEdgeFade(
+                child: AppTextField(
+                  controller: _text,
+                  textDirection: direction,
+                  minLines: 3,
+                  maxLines: 10,
+                  textCapitalization: TextCapitalization.sentences,
+                  label: context.tr('app.quote_form.the_words'),
                 ),
               ),
             ),
@@ -642,15 +799,9 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<int?>(
-              icon: const Icon(Ti.chevronDown),
-              initialValue: _offered.any((w) => w.id == _workId)
-                  ? _workId
-                  : null,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: context.tr('anthologies.fill.from.label'),
-              ),
+            AppDropdown<int?>(
+              value: choosable.any((w) => w.id == _workId) ? _workId : null,
+              label: context.tr('anthologies.fill.from.label'),
               items: [
                 if (!_fromWork)
                   DropdownMenuItem<int?>(
@@ -659,7 +810,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
                       context.tr('app.quote_form.no_work_a_standalone_quote'),
                     ),
                   ),
-                for (final w in _offered)
+                for (final w in choosable)
                   DropdownMenuItem<int?>(
                     value: w.id,
                     child: Text(
@@ -678,24 +829,24 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
                 _loadWorkHints();
               },
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _newWork,
-                icon: const Icon(Ti.plus),
-                label: Text(context.tr('app.quote_form.new_work')),
+            if (_moves)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(context.tr('quote.attach.note')),
               ),
-            ),
-            if (_workId == null && !_fromWork && _boards.isNotEmpty) ...[
-              DropdownButtonFormField<int?>(
-                icon: const Icon(Ti.chevronDown),
-                initialValue: _boards.any((b) => b.id == _boardId)
-                    ? _boardId
-                    : null,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: context.tr('common.field.board.label'),
+            if (movable)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _newWork,
+                  icon: const Icon(Ti.plus),
+                  label: Text(context.tr('app.quote_form.new_work')),
                 ),
+              ),
+            if (_loose && _boards.isNotEmpty) ...[
+              AppDropdown<int?>(
+                value: _boards.any((b) => b.id == _boardId) ? _boardId : null,
+                label: context.tr('common.field.board.label'),
                 items: [
                   DropdownMenuItem<int?>(
                     value: null,
@@ -710,20 +861,20 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            if (_workId == null && !_fromWork)
+            if (_loose)
               ..._kindFieldWidgets(context)
             else
               ..._workFieldWidgets(context),
             TypedDirection(
               controller: _translation,
-              builder: (context, direction) => TextField(
-                controller: _translation,
-                textDirection: direction,
-                minLines: 1,
-                maxLines: 6,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: context.tr('common.field.translation.label'),
+              builder: (context, direction) => FieldEdgeFade(
+                child: AppTextField(
+                  controller: _translation,
+                  textDirection: direction,
+                  minLines: 1,
+                  maxLines: 6,
+                  textCapitalization: TextCapitalization.sentences,
+                  label: context.tr('common.field.translation.label'),
                 ),
               ),
             ),
@@ -737,14 +888,14 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             const SizedBox(height: 12),
             TypedDirection(
               controller: _note,
-              builder: (context, direction) => TextField(
-                controller: _note,
-                textDirection: direction,
-                minLines: 1,
-                maxLines: 6,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: context.tr('identity.field.note'),
+              builder: (context, direction) => FieldEdgeFade(
+                child: AppTextField(
+                  controller: _note,
+                  textDirection: direction,
+                  minLines: 1,
+                  maxLines: 6,
+                  textCapitalization: TextCapitalization.sentences,
+                  label: context.tr('identity.field.note'),
                 ),
               ),
             ),
@@ -758,46 +909,58 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               options: () => _knownTags,
             ),
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final c in quoteColors)
-                  if (c == _color || !PrefsEffects.current.colourHidden(c))
-                    ChoiceChip(
-                      key: ValueKey('colour-$c'),
-                      // a long category name wraps (a chip's label is one unwrapped line by default) and, past three lines, ends in
-                      // an ellipsis rather than mid-letter
-                      label: Text(
-                        quoteColourName(c),
-                        softWrap: true,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      // the chip's own check would dim the swatch it sits on (yellow reads as olive), so the swatch
-                      // keeps its colour and carries the check itself
-                      showCheckmark: false,
-                      avatar: CircleAvatar(
-                        backgroundColor: quoteColour(c),
-                        child: _color == c
-                            ? Icon(
-                                Ti.check,
-                                size: IconSizes.inline,
-                                color:
-                                    ThemeData.estimateBrightnessForColor(
-                                          quoteColour(c),
-                                        ) ==
-                                        Brightness.dark
-                                    ? Colors.white
-                                    : Colors.black,
-                              )
-                            : null,
-                      ),
-                      selected: _color == c,
-                      onSelected: (_) => setState(() => _color = c),
-                    ),
-              ],
+            Text(
+              context.tr('common.field.colour.label'),
+              style: Theme.of(context).textTheme.labelLarge,
             ),
-            SwitchListTile(
+            const SizedBox(height: 4),
+            LayoutBuilder(
+              builder: (context, box) {
+                final widest = _labelWidth(context, box.maxWidth);
+                return ChipWrap(
+                  children: [
+                    for (final c in quoteColors)
+                      if (c == _color || !PrefsEffects.current.colourHidden(c))
+                        AppChip.choice(
+                          controlKey: ValueKey('colour-$c'),
+                          // a long category name wraps (a chip's label is one unwrapped line by default) and, past three lines, ends in
+                          // an ellipsis rather than mid-letter
+                          label: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: widest),
+                            child: Text(
+                              quoteColourName(c),
+                              softWrap: true,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          // the chip's own check would dim the swatch it sits on (yellow reads as olive), so the swatch
+                          // keeps its colour and carries the check itself
+                          showCheckmark: false,
+                          avatar: CircleAvatar(
+                            backgroundColor: quoteColour(c),
+                            child: _color == c
+                                ? Icon(
+                                    Ti.check,
+                                    size: IconSizes.inline,
+                                    color:
+                                        ThemeData.estimateBrightnessForColor(
+                                              quoteColour(c),
+                                            ) ==
+                                            Brightness.dark
+                                        ? Colors.white
+                                        : Colors.black,
+                                  )
+                                : null,
+                          ),
+                          selected: _color == c,
+                          onSelected: (_) => setState(() => _color = c),
+                        ),
+                  ],
+                );
+              },
+            ),
+            AppSwitchRow(
               contentPadding: EdgeInsets.zero,
               title: Text(context.tr('common.field.favourite.label')),
               value: _favourite,
@@ -805,14 +968,23 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             ),
             if (editing) ...[
               const SizedBox(height: 16),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: OutlinedButton.icon(
-                  style: dangerOutlinedStyle(context),
-                  onPressed: _delete,
-                  icon: const Icon(Ti.trash),
-                  label: Text(context.tr('app.quote.delete_this')),
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  if (_workId == null && attach != null)
+                    OutlinedButton.icon(
+                      onPressed: () => _attach(attach),
+                      icon: const Icon(Ti.arrowRight),
+                      label: Text(context.tr('common.action.attach.label')),
+                    ),
+                  OutlinedButton.icon(
+                    style: dangerOutlinedStyle(context),
+                    onPressed: _delete,
+                    icon: const Icon(Ti.trash),
+                    label: Text(context.tr('app.quote.delete_this')),
+                  ),
+                ],
               ),
             ],
           ],

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 
 import '../api/api_client.dart';
+import '../admin/admin_service.dart' show JobInfo;
 import '../api/server_call.dart';
 import '../app_controller.dart';
 
@@ -252,7 +253,7 @@ abstract class PeopleConsole {
 }
 
 /// The paired server's people and characters.
-class PairedPeopleConsole implements PeopleConsole {
+class PairedPeopleConsole implements PeopleConsole, FollowsFetch {
   PairedPeopleConsole(this._controller);
 
   final AppController _controller;
@@ -478,13 +479,49 @@ class PairedPeopleConsole implements PeopleConsole {
     await c.postJson('/people/prune', const {});
   });
 
+  /// The fetch last started.
+  int _job = 0;
+
   @override
   Future<void> fetchMissing() => serverCall<void>(_controller, (c) async {
-    await c.postJson('/jobs', {
+    final r = await c.postJson('/jobs', {
       'kind': 'people',
       'params': {'missing': true},
     });
+    final job = r is Map ? r['job'] : null;
+    _job = job is Map && job['id'] is int ? job['id'] as int : 0;
   });
+
+  @override
+  Future<int> peopleToChoose({
+    required bool Function() alive,
+    Duration every = const Duration(seconds: 3),
+    int tries = 200,
+  }) async {
+    final id = _job;
+    for (var i = 0; id > 0 && i < tries && alive(); i++) {
+      final JobInfo? job;
+      try {
+        job = await serverCall(_controller, (c) async {
+          final r = await c.getJsonLive('/jobs/$id');
+          return JobInfo.fromJson(r is Map ? r['job'] : null);
+        });
+      } on ServerException {
+        return 0;
+      }
+      if (job == null) return 0;
+      if (!job.live) return job.counts['choose'] ?? 0;
+      await Future<void>.delayed(every);
+    }
+    return 0;
+  }
+}
+
+/// A console that can follow the fetch it started to what it left for the reader (ADR-0164).
+abstract interface class FollowsFetch {
+  /// How many names the last fetch could not tell apart, once it has ended; 0 where it could not be followed or
+  /// nothing watches any more.
+  Future<int> peopleToChoose({required bool Function() alive});
 }
 
 /// Gives the screens below it the [PeopleConsole].

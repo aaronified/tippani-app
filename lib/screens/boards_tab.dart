@@ -11,6 +11,7 @@ import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import '../theme/top_bar.dart';
 import '../tools/work_lookup.dart';
+import '../widgets/large_text.dart';
 import '../widgets/swipe_pager.dart';
 import 'anthologies_screen.dart';
 import 'board_top.dart';
@@ -58,7 +59,15 @@ class BoardsTab extends StatefulWidget {
     this.auto,
     this.quiz,
     this.controller,
+    this.onBoard,
+    this.nameKey,
   });
+
+  /// Told which board is shown when it changes.
+  final ValueChanged<BoardKind>? onBoard;
+
+  /// Hung on the board's name at the top, for the tour to point at.
+  final Key? nameKey;
 
   final LibraryStore store;
   final BackupPicker picker;
@@ -94,6 +103,7 @@ class _BoardsTabState extends State<BoardsTab> {
   void initState() {
     super.initState();
     widget.goTo.addListener(_goTo);
+    _page.addListener(_told);
     // The tab is built the first time it is opened, which can be by the very button that asked for a board (Home's
     // tiles, its search): the ask is already waiting.
     if (widget.goTo.value != null) _goTo();
@@ -108,6 +118,13 @@ class _BoardsTabState extends State<BoardsTab> {
       s.dispose();
     }
     super.dispose();
+  }
+
+  void _told() {
+    final i = _page.value;
+    if (i >= 0 && i < widget.boards.length) {
+      widget.onBoard?.call(widget.boards[i]);
+    }
   }
 
   void _goTo() {
@@ -141,6 +158,12 @@ class _BoardsTabState extends State<BoardsTab> {
       searchTo: k == BoardKind.library ? widget.searchTo : null,
       query: _query,
       top: _slots[k],
+      // a search that finds nothing here can be taken to another shelf, with the words still in the box
+      elsewhere: {
+        for (final o in widget.boards)
+          if (o != k && (o == BoardKind.library || o == BoardKind.catalogue))
+            o.section!: () => widget.goTo.value = o,
+      },
     ),
   };
 
@@ -162,10 +185,28 @@ class _BoardsTabState extends State<BoardsTab> {
               final part = slot.partIn(context);
               // the name, then the search, always in these places: the box keeps its words and its cursor as the
               // boards go by under it
-              return TopBarUnit(
+              final name = _header(context, at, part?.add);
+              final sideways = isSideways(context);
+              final search = TopBarSearch(
+                controller: _query,
+                part: part,
+                beside: sideways,
+              );
+              return SearchTop(
                 children: [
-                  _header(context, at),
-                  TopBarSearch(controller: _query, part: part),
+                  // on a phone on its side the two share one row, or the top takes the page (ADR-0149)
+                  if (sideways)
+                    Row(
+                      children: [
+                        // the search has the more of it: its hint is a sentence, the name one word
+                        Expanded(flex: 5, child: name),
+                        Expanded(flex: 7, child: search),
+                      ],
+                    )
+                  else ...[
+                    name,
+                    search,
+                  ],
                   ...?part?.under,
                   const OfflineStrip(),
                 ],
@@ -218,8 +259,8 @@ class _BoardsTabState extends State<BoardsTab> {
   );
 
   /// The name of the board you are on, an arrow each way and a dot for each board; a sync running or the conflicts
-  /// waiting at its end.
-  Widget _header(BuildContext context, int at) {
+  /// waiting at its end, and the board's [add] button where it stands in the top (ADR-0144).
+  Widget _header(BuildContext context, int at, Widget? add) {
     final boards = widget.boards;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -232,6 +273,16 @@ class _BoardsTabState extends State<BoardsTab> {
           onPressed: at == 0 ? null : () => _page.value = at - 1,
           icon: const Icon(Ti.chevronLeft),
         ),
+        // room as wide as the add button, so the name stays where it is on the other boards; large text needs the
+        // width for the name
+        if (add != null && !isLargeText(context))
+          const Visibility(
+            visible: false,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: IconButton(onPressed: null, icon: Icon(Ti.plus)),
+          ),
         Expanded(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -242,10 +293,14 @@ class _BoardsTabState extends State<BoardsTab> {
                 constraints: const BoxConstraints(minHeight: 48),
                 child: Center(
                   widthFactor: 1,
-                  child: Text(
-                    context.tr(boards[at].label),
-                    style: theme.textTheme.titleLarge,
-                    textAlign: TextAlign.center,
+                  // a name too wide for the room between the buttons is drawn smaller, never broken in two
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      key: widget.nameKey,
+                      context.tr(boards[at].label),
+                      style: theme.textTheme.titleLarge,
+                    ),
                   ),
                 ),
               ),
@@ -281,6 +336,7 @@ class _BoardsTabState extends State<BoardsTab> {
           ),
         ),
         if (widget.auto != null) _syncState(context, widget.auto!),
+        ?add,
         IconButton(
           key: const ValueKey('board-next'),
           tooltip: context.tr('app.boards_tab.next'),

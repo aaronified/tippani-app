@@ -45,14 +45,14 @@ void main() {
     expect(find.text('Goes into Discworld as number 4.'), findsOneWidget);
   });
 
-  testWidgets('with no server to write to, the Genres pencil is greyed and '
-      'says why, as Description\'s does', (tester) async {
+  testWidgets('with no server to write to, neither Genres nor Description has '
+      'a pencil, and the card says why', (tester) async {
     await WorkPageRig.open(tester, synced: false);
     expect(find.byTooltip('Edit Genres'), findsNothing);
     expect(find.byTooltip('Edit Description'), findsNothing);
     expect(
-      find.byTooltip('The server keeps this. Pair the phone to change it.'),
-      findsWidgets,
+      find.textContaining('Anything without a pencil is kept on your server'),
+      findsOneWidget,
     );
   });
 }

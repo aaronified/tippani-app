@@ -1,10 +1,16 @@
+import '../text/human_date.dart';
 import '../api/server_call.dart';
 import '../app_controller.dart';
 import '../library/models.dart';
 
 /// One possible match for a work the reader is describing.
 class WorkMatch {
-  const WorkMatch({required this.title, required this.creator, this.year});
+  const WorkMatch({
+    required this.title,
+    required this.creator,
+    this.year,
+    this.monthDay = '',
+  });
 
   final String title;
 
@@ -12,8 +18,13 @@ class WorkMatch {
   final String creator;
   final int? year;
 
-  String get summary =>
-      [if (creator.isNotEmpty) creator, if (year != null) '$year'].join(' · ');
+  /// The month and day of [year], "", "MM" or "MM-DD", where the source gives them.
+  final String monthDay;
+
+  String get summary => [
+    if (creator.isNotEmpty) creator,
+    if (year != null) yearText(year!),
+  ].join(' · ');
 }
 
 /// Finds what a title most likely is, through the paired server (which holds the keys for TMDB, TheTVDB and the
@@ -67,6 +78,7 @@ class PairedWorkLookup implements WorkLookup {
             year: ((m['published_year'] ?? m['release_year']) as num?)
                 ?.toInt()
                 .let((y) => y > 0 ? y : null),
+            monthDay: '${m['published_md'] ?? m['release_md'] ?? ''}',
           ),
     ];
   });

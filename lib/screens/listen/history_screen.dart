@@ -4,11 +4,15 @@ import '../../l10n/l10n.dart';
 import '../../listen/abs/abs_client.dart';
 import '../../listen/abs/abs_models.dart';
 import '../../listen/listen_kit.dart';
+import '../../text/human_date.dart';
 import '../../theme/material_surface.dart';
+import '../../widgets/row_card.dart';
 import 'play_item.dart';
 import 'abs_browse_screen.dart' show AbsProblem;
 import 'abs_cover.dart';
 import 'listen_format.dart';
+import '../library_widgets.dart';
+import '../../theme/tabler.dart';
 
 /// The play history kept on the Audiobookshelf server: every listening session, newest first, with the book, the
 /// day, how long was listened and where in the book it went from and to. It is the server's, so it holds what was
@@ -74,10 +78,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  static String _day(BuildContext context, int ms) {
+  /// The day as the rest of the app writes one ("14 November 2023").
+  static String _day(int ms) {
     if (ms <= 0) return '';
-    final d = DateTime.fromMillisecondsSinceEpoch(ms);
-    return MaterialLocalizations.of(context).formatMediumDate(d);
+    return humanDay(DateTime.fromMillisecondsSinceEpoch(ms));
   }
 
   @override
@@ -93,7 +97,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
             : _loading && _sessions.isEmpty
             ? const Center(child: CircularProgressIndicator())
             : _sessions.isEmpty
-            ? Center(child: Text(context.tr('app.listen.history_empty')))
+            ? EmptyState(
+                icon: Ti.history,
+                title: context.tr('app.listen.history_empty'),
+              )
             : ListView(
                 padding: PageHead.under(
                   context,
@@ -101,31 +108,33 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
                 children: [
                   for (final s in _sessions)
-                    ListTile(
-                      key: ValueKey('session-${s.id}'),
-                      leading: c == null
-                          ? null
-                          : AbsCover(uri: c.coverUri(s.itemId, width: 160)),
-                      title: Text(
-                        s.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    RowCard(
+                      child: ListTile(
+                        key: ValueKey('session-${s.id}'),
+                        leading: c == null
+                            ? null
+                            : AbsCover(uri: c.coverUri(s.itemId, width: 160)),
+                        title: Text(
+                          s.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          [
+                            _day(s.startedAt),
+                            context.tr('app.listen.history_row', {
+                              'listened': clock(s.listened),
+                              'from': clock(s.from),
+                              'to': clock(s.to),
+                            }),
+                          ].where((x) => x.isNotEmpty).join('\n'),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        isThreeLine: true,
+                        onTap: s.itemId.isEmpty
+                            ? null
+                            : () => openBookById(context, widget.kit, s.itemId),
                       ),
-                      subtitle: Text(
-                        [
-                          _day(context, s.startedAt),
-                          context.tr('app.listen.history_row', {
-                            'listened': clock(s.listened),
-                            'from': clock(s.from),
-                            'to': clock(s.to),
-                          }),
-                        ].where((x) => x.isNotEmpty).join('\n'),
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      isThreeLine: true,
-                      onTap: s.itemId.isEmpty
-                          ? null
-                          : () => openBookById(context, widget.kit, s.itemId),
                     ),
                   if (_sessions.length < _total)
                     Padding(

@@ -1,5 +1,6 @@
 import 'models.dart';
 import 'work_order.dart' show compareNaturalKeys, naturalCompare, naturalKey;
+import 'filing.dart';
 
 /// Something on a shelf of works: a work on its own, or a stack of works that belong together.
 sealed class ShelfItem {
@@ -138,7 +139,11 @@ String shelfTitleOf(ShelfItem item) => switch (item) {
 List<ShelfItem> byShelfTitle(List<ShelfItem> items) {
   final keyed = [
     for (var i = 0; i < items.length; i++)
-      (item: items[i], at: i, key: naturalKey(shelfTitleOf(items[i]))),
+      (
+        item: items[i],
+        at: i,
+        key: naturalKey(shelfFiling(shelfTitleOf(items[i]))),
+      ),
   ];
   keyed.sort((a, b) {
     final c = compareNaturalKeys(a.key, b.key);

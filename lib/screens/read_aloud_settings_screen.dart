@@ -4,7 +4,11 @@ import '../speech/speaker.dart';
 import '../speech/speech_settings.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../widgets/problem_note.dart';
+import 'listen/listen_format.dart' show speedLabel;
 import 'prefs_widgets.dart';
+import '../widgets/toggles.dart';
+import '../widgets/app_field.dart';
 
 /// Chooses how the app reads aloud: which voice, how fast, how high. The voices are the ones Android's speech
 /// service offers, so the natural-sounding ones appear after installing them in Android's own settings.
@@ -66,6 +70,15 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
           ? 'en'
           : (languages.isEmpty ? null : languages.first);
     });
+  }
+
+  /// Asks the phone for its voices again, after it would not list them.
+  Future<void> _retry() async {
+    setState(() {
+      _voices = null;
+      _listFailed = false;
+    });
+    await _load();
   }
 
   Future<void> _save(SpeechPrefs next) async {
@@ -130,58 +143,82 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
         PrefGroup(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              padding: const EdgeInsets.symmetric(vertical: 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _Heading(
                     context.tr('app.read_aloud_settings.speed'),
-                    _prefs.rate.clamp(0.1, 1.0).toStringAsFixed(1),
+                    _speed(_prefs.rate),
                   ),
-                  Slider(
-                    value: _prefs.rate.clamp(0.1, 1.0),
-                    min: 0.1,
-                    max: 1.0,
-                    divisions: 9,
-                    label: _prefs.rate.toStringAsFixed(1),
-                    onChanged: (v) => _save(_prefs.copyWith(rate: v)),
+                  CardSliders(
+                    child: Slider(
+                      value: _prefs.rate.clamp(0.1, 1.0),
+                      min: 0.1,
+                      max: 1.0,
+                      divisions: 9,
+                      label: _speed(_prefs.rate),
+                      semanticFormatterCallback: _speed,
+                      onChanged: (v) => _save(_prefs.copyWith(rate: v)),
+                    ),
                   ),
                   _Heading(
                     context.tr('app.read_aloud_settings.pitch'),
                     _prefs.pitch.clamp(0.5, 2.0).toStringAsFixed(1),
                   ),
-                  Slider(
-                    value: _prefs.pitch.clamp(0.5, 2.0),
-                    min: 0.5,
-                    max: 2.0,
-                    divisions: 15,
-                    label: _prefs.pitch.toStringAsFixed(1),
-                    onChanged: (v) => _save(_prefs.copyWith(pitch: v)),
+                  CardSliders(
+                    child: Slider(
+                      value: _prefs.pitch.clamp(0.5, 2.0),
+                      min: 0.5,
+                      max: 2.0,
+                      divisions: 15,
+                      label: _prefs.pitch.toStringAsFixed(1),
+                      onChanged: (v) => _save(_prefs.copyWith(pitch: v)),
+                    ),
                   ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    // greyed while the voices load and where the phone has none to try: "this voice" names nothing
-                    child: FilledButton.tonalIcon(
-                      onPressed: voices == null || voices.isEmpty
-                          ? null
-                          : _test,
-                      icon: Icon(_testing ? Ti.playerStopFilled : Ti.volume),
-                      label: Text(
-                        _testing
-                            ? context.tr('settings.jobs.current.stop.label')
-                            : context.tr(
-                                'app.read_aloud_settings.try_this_voice',
-                              ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: prefInset),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      // greyed while the voices load and where the phone has none to try: "this voice" names nothing
+                      child: FilledButton.tonalIcon(
+                        onPressed: voices == null || voices.isEmpty
+                            ? null
+                            : _test,
+                        icon: Icon(_testing ? Ti.playerStopFilled : Ti.volume),
+                        label: Text(
+                          _testing
+                              ? context.tr('settings.jobs.current.stop.label')
+                              : context.tr(
+                                  'app.read_aloud_settings.try_this_voice',
+                                ),
+                        ),
                       ),
                     ),
                   ),
+                  // why the button is greyed, where the phone has answered and there is nothing to try
+                  if (voices != null && voices.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        prefInset,
+                        8,
+                        prefInset,
+                        0,
+                      ),
+                      child: Text(
+                        context.tr('app.read_aloud_settings.no_voice_to_try'),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   if (_problem != null) ...[
                     const SizedBox(height: 8),
-                    Text(
-                      _problem!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: prefInset,
                       ),
+                      child: ErrorLine(_problem!),
                     ),
                   ],
                 ],
@@ -217,7 +254,7 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  RadioListTile<String>(
+                  AppRadioRow<String>(
                     value: '',
                     title: Text(
                       context.tr('app.read_aloud_settings.automatic'),
@@ -235,27 +272,29 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
                     )
                   else if (voices.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Text(
-                        context.tr(
-                          _listFailed
-                              ? 'app.read_aloud_settings.the_phone_would_not_list_its'
-                              : 'app.read_aloud_settings.the_phone_lists_no_voices',
-                        ),
-                        style: _listFailed
-                            ? TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              )
-                            : null,
+                      padding: const EdgeInsets.fromLTRB(
+                        prefInset,
+                        4,
+                        prefInset,
+                        8,
                       ),
+                      child: _listFailed
+                          ? ProblemNote(
+                              message: context.tr(
+                                'app.read_aloud_settings.the_phone_would_not_list_its',
+                              ),
+                              onRetry: _retry,
+                            )
+                          : Text(
+                              context.tr(
+                                'app.read_aloud_settings.the_phone_lists_no_voices',
+                              ),
+                            ),
                     )
                   else ...[
-                    DropdownButtonFormField<String>(
-                      icon: const Icon(Ti.chevronDown),
-                      initialValue: _language,
-                      decoration: InputDecoration(
-                        labelText: context.tr('common.field.language.label'),
-                      ),
+                    AppDropdown<String>(
+                      value: _language,
+                      label: context.tr('common.field.language.label'),
                       items: [
                         for (final l in languages)
                           DropdownMenuItem(value: l, child: Text(l)),
@@ -263,7 +302,7 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
                       onChanged: (v) => setState(() => _language = v),
                     ),
                     for (final v in shown)
-                      RadioListTile<String>(
+                      AppRadioRow<String>(
                         value: _key(v.locale, v.name),
                         title: Text(
                           context.tr('app.read_aloud_settings.locale_name', {
@@ -286,6 +325,9 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
 
 String _key(String locale, String name) => '$locale|$name';
 
+/// The speed as the player writes it. The speech plugin's scale puts normal at 0.5, so it is doubled: 1x.
+String _speed(double rate) => speedLabel(rate.clamp(0.1, 1.0) * 2);
+
 /// A setting's name with its value at the other end of the line, so a slider says where it stands without being moved.
 class _Heading extends StatelessWidget {
   const _Heading(this.label, this.value);
@@ -296,16 +338,19 @@ class _Heading extends StatelessWidget {
   Widget build(BuildContext context) {
     // the name of a setting reads as every row's title does, and its value as a value beside it (F-048)
     final style = settingTitleStyle(context);
-    return Row(
-      children: [
-        Expanded(child: Text(label, style: style)),
-        Text(
-          value,
-          style: style?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: prefInset),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
+          Text(
+            value,
+            style: style?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

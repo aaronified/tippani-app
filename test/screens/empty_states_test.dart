@@ -32,7 +32,7 @@ void main() {
     expectEmptyState(
       t,
       'No anthologies yet.',
-      hint: 'Press New anthology to start one.',
+      hint: 'Add one with the button below.',
     );
   });
 
@@ -47,7 +47,7 @@ void main() {
     );
   });
 
-  testWidgets('an empty board says so and how to put a quote on it', (t) async {
+  testWidgets('an empty board says so and offers to add a quote', (t) async {
     final lib = MemoryLibrary();
     final board = await lib.adoptBoard('Favourites', 'yellow', 1, 'h', {
       'id': 1,
@@ -62,11 +62,8 @@ void main() {
       'text_order': '',
     });
     await show(t, BoardScreen(store: lib, boardId: board.id));
-    expectEmptyState(
-      t,
-      'No quotes on this board yet.',
-      hint: 'File a standalone quote on it from the quote form.',
-    );
+    expectEmptyState(t, 'No quotes on this board yet.');
+    expect(find.widgetWithText(FilledButton, 'Add a quote'), findsOneWidget);
   });
 
   testWidgets(
@@ -100,8 +97,22 @@ void main() {
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField).first, 'zzzzqqq');
       await t.pumpAndSettle();
-      expect(find.text('Try fewer words.'), findsOneWidget);
-      expect(find.textContaining('clear a filter'), findsNothing);
+      // the search is named, and the shelf it looked on; one word cannot be made fewer
+      expect(find.text('Nothing matches “zzzzqqq”.'), findsOneWidget);
+      expect(find.text('Searched your books only.'), findsOneWidget);
+      expect(find.textContaining('fewer words'), findsNothing);
+      expect(find.textContaining('lear a filter'), findsNothing);
+      // nothing anywhere: the way on is back to everything
+      await t.tap(find.text('Clear the search'));
+      await t.pumpAndSettle();
+      expect(find.text('Walden'), findsOneWidget);
+      await t.enterText(find.byType(TextField).first, 'zzzz qqqq');
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pumpAndSettle();
+      expect(
+        find.text('Searched your books only. Try fewer words.'),
+        findsOneWidget,
+      );
     },
   );
 }

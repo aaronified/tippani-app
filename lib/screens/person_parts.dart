@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart';
@@ -12,6 +14,7 @@ import '../theme/tabler.dart';
 import '../widgets/edge_fade_row.dart';
 import 'library_widgets.dart' show MonogramCover;
 import '../theme/elevation.dart';
+import '../widgets/app_field.dart';
 
 /// The same name always gets the same colour, so a face with no picture is still recognisable from one visit to the next.
 Color faceColor(String name, {required bool dark}) {
@@ -33,6 +36,46 @@ String initialsOf(String name) {
   return out.take(2).join().toUpperCase();
 }
 
+/// A face with no picture: the name's letters in a circle of the name's own colour.
+class NameDisc extends StatelessWidget {
+  const NameDisc(
+    this.name, {
+    super.key,
+    required this.size,
+    this.style,
+    this.textScaler = TextScaler.noScaling,
+  });
+
+  final String name;
+  final double size;
+  final TextStyle? style;
+
+  /// The letters stay the size the circle holds, unless the circle grows with the text.
+  final TextScaler textScaler;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: faceColor(name, dark: theme.brightness == Brightness.dark),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        initialsOf(name),
+        textScaler: textScaler,
+        style: (style ?? theme.textTheme.titleMedium)?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
 /// The largest text scale a person's or character's name is drawn at in [PersonHero], however large the reader's
 /// text is.
 const headingMostScale = 1.3;
@@ -46,7 +89,11 @@ class PersonHero extends StatelessWidget {
     required this.name,
     required this.lines,
     this.viewerActions = const [],
+    this.nameKey,
   });
+
+  /// Marks the large name, so the sheet's header can wait until it has scrolled away before saying it again.
+  final Key? nameKey;
 
   final String image, name;
   final List<String> lines;
@@ -58,7 +105,6 @@ class PersonHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
     // THE HEADING STOPS GROWING AT 1.3 TIMES, as Material holds its large titles and Android's own scaling grows big
     // type less than small (F-036). At 150% the picture took a third of the row and a long name ran nine lines down
     // the screen beside it; the name is already the largest text on the page, so growing it further bought no
@@ -66,22 +112,11 @@ class PersonHero extends StatelessWidget {
     final heading = MediaQuery.textScalerOf(context)
         .clamp(maxScaleFactor: headingMostScale);
     final size = heading.scale(88);
-    final fallback = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: faceColor(name, dark: dark),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        initialsOf(name),
-        textScaler: heading,
-        style: theme.textTheme.headlineSmall?.copyWith(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+    final fallback = NameDisc(
+      name,
+      size: size,
+      textScaler: heading,
+      style: theme.textTheme.headlineSmall,
     );
     Widget face = fallback;
     if (image.isNotEmpty) {
@@ -124,6 +159,7 @@ class PersonHero extends StatelessWidget {
               children: [
                 Text(
                   name,
+                  key: nameKey,
                   textScaler: heading,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
@@ -182,7 +218,38 @@ class WorksRail extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final scale = MediaQuery.textScalerOf(context);
-    final w = scale.scale(105);
+    final base = scale.scale(105);
+    final titleStyle = theme.textTheme.labelMedium?.copyWith(
+      fontWeight: FontWeight.w700,
+      height: 1.2,
+    );
+    final lineStyle = theme.textTheme.labelSmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    // A TILE IS AS WIDE AS ITS LONGEST WORD NEEDS, so words are not cut in the middle. It stops at 1.6 times the
+    // usual width: a word longer than that still breaks, as there is nowhere else for it to go.
+    double widthOf(RailTile t) {
+      var word = 0.0;
+      for (final (text, style) in [
+        // a title that runs past its two lines ends in a mark, which needs room after its last word
+        (
+          t.title.split(RegExp(r'\s+')).map((w) => '$w\u00a0…').join(' '),
+          titleStyle,
+        ),
+        (t.line, lineStyle),
+      ]) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: scale,
+        )..layout();
+        word = math.max(word, painter.minIntrinsicWidth);
+        painter.dispose();
+      }
+      // the tile's own 8 each side
+      return (word.ceilToDouble() + 16).clamp(base, base * 1.6);
+    }
+
     return EdgeFade(
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -197,7 +264,7 @@ class WorksRail extends StatelessWidget {
                     right: i == tiles.length - 1 ? 0 : 6,
                   ),
                   child: SizedBox(
-                    width: w,
+                    width: widthOf(tiles[i]),
                     child: Semantics(
                       button: true,
                       selected: i == selected,
@@ -233,18 +300,10 @@ class WorksRail extends StatelessWidget {
                                   tiles[i].title,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.2,
-                                  ),
+                                  style: titleStyle,
                                 ),
                                 if (tiles[i].line.isNotEmpty)
-                                  Text(
-                                    tiles[i].line,
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
+                                  Text(tiles[i].line, style: lineStyle),
                               ],
                             ),
                           ),
@@ -265,8 +324,9 @@ class WorksRail extends StatelessWidget {
     final s = MediaQuery.textScalerOf(context);
     final w = s.scale(51), h = s.scale(77);
     if (t.all) {
+      // the whole tile's width: at a cover's width it read as a pale block pushed to one side
       return Container(
-        width: w,
+        width: double.infinity,
         height: h,
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHighest,
@@ -305,20 +365,27 @@ class ToolPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = danger ? dangerColor(context) : scheme.onSurface;
+    // no colour of its own: the words wear the accent, as every other outlined button's do
+    final color = danger ? dangerColor(context) : null;
+    final style = OutlinedButton.styleFrom(
+      foregroundColor: color,
+      shape: const StadiumBorder(),
+      side: BorderSide(color: color ?? scheme.outlineVariant),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+    );
+    // a pill with no icon leaves no room for one, or its words sit off to the right
+    if (icon == null) {
+      return OutlinedButton(
+        onPressed: onPressed,
+        style: style,
+        child: Text(label),
+      );
+    }
     return OutlinedButton.icon(
       onPressed: onPressed,
-      icon: icon == null
-          ? const SizedBox.shrink()
-          : Icon(icon, size: IconSizes.inline),
+      icon: Icon(icon, size: IconSizes.inline),
       label: Text(label),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        shape: const StadiumBorder(),
-        side: BorderSide(color: danger ? color : scheme.outlineVariant),
-        padding: EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        iconAlignment: IconAlignment.start,
-      ),
+      style: style,
     );
   }
 }
@@ -342,12 +409,14 @@ class LinksSection extends StatefulWidget {
     super.key,
     required this.value,
     required this.onSave,
-    this.lockedReason,
+    this.locked = false,
   });
 
   final String value;
   final Future<void> Function(String value) onSave;
-  final String? lockedReason;
+
+  /// Kept on the server with no server to write to: the links are read, and draw no pencil.
+  final bool locked;
 
   @override
   State<LinksSection> createState() => _LinksSectionState();
@@ -405,23 +474,23 @@ class _LinksSectionState extends State<LinksSection> {
                     }),
                   ),
                 )
+              : widget.locked
+              ? null
               : PencilKey(
                   label: label,
-                  whyNot: widget.lockedReason,
                   onPressed: () => setState(() => _editing = true),
                 ),
         ),
         if (_editing)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: TextField(
+            child: AppTextField(
               controller: _c,
               autofocus: true,
               minLines: 2,
               maxLines: 6,
               keyboardType: TextInputType.url,
               textCapitalization: TextCapitalization.none,
-              decoration: const InputDecoration(border: OutlineInputBorder()),
             ),
           )
         else if (widget.value.trim().isEmpty)

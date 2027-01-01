@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -20,6 +22,9 @@ const String quoteFont = 'SourceSerif4';
 /// The face for everything else: Inter (SIL OFL, bundled).
 const String uiFont = 'Inter';
 
+/// How wide every dialog is, where the screen leaves the room for it (ADR-0132).
+const double dialogWidth = 400;
+
 /// A text button that stands on its own line under a page's text ("Try again", "Advanced"): its words start on the
 /// page's left edge, like the text above them, rather than 12 in, where a text button's own padding puts them. It
 /// keeps the 48 height a finger needs.
@@ -27,6 +32,15 @@ final ButtonStyle flushTextButton = TextButton.styleFrom(
   padding: EdgeInsets.zero,
   minimumSize: const Size(48, 48),
 );
+
+/// The grey of an empty field's words: between the outline and the small-print colour, so it is read and is not taken for
+/// something already filled in.
+Color _hint(ColorScheme scheme) => Color.lerp(
+  scheme.outline,
+  scheme.onSurfaceVariant,
+  // a light page needs more of the ink to stay readable (4.5:1 on a field's fill)
+  scheme.brightness == Brightness.light ? 0.4 : 0.25,
+)!;
 
 /// Tippani's look over whichever Material You colours the phone gave: shape, type, spacing and the way bars,
 /// cards, inputs and dialogs sit. Colours are never chosen here, only taken from [scheme] (the owner's rule: the
@@ -169,13 +183,36 @@ ThemeData buildTheme(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(color: scheme.error, width: 2),
       ),
-      hintStyle: TextStyle(color: scheme.onSurfaceVariant),
+      // what an empty field says, a hint or a label resting in it, is greyer than anything typed there
+      hintStyle: TextStyle(color: _hint(scheme)),
+      labelStyle: WidgetStateTextStyle.resolveWith(
+        (states) => TextStyle(
+          color: states.contains(WidgetState.error)
+              ? scheme.error
+              : _hint(scheme),
+        ),
+      ),
+      // once the label has risen it names the field, and is read as other small words are
+      floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+        (states) => TextStyle(
+          color: states.contains(WidgetState.error)
+              ? scheme.error
+              : states.contains(WidgetState.focused)
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
+        ),
+      ),
     ),
     searchBarTheme: SearchBarThemeData(
       elevation: WidgetStatePropertyAll(raised),
       shadowColor: WidgetStatePropertyAll(shadow),
       backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
       shape: const WidgetStatePropertyAll(StadiumBorder()),
+      // a hairline round it: in dark the pill and the bar it stands in are too close in tone to tell apart (A-094)
+      side: WidgetStatePropertyAll(BorderSide(color: scheme.outlineVariant)),
+      hintStyle: WidgetStatePropertyAll(
+        text.bodyLarge?.copyWith(color: _hint(scheme)),
+      ),
     ),
     actionIconTheme: ActionIconThemeData(
       backButtonIconBuilder: (_) => const Icon(Ti.arrowLeft),
@@ -287,7 +324,18 @@ ThemeData buildTheme(
       backgroundColor: scheme.surfaceContainerHigh,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      titleTextStyle: text.headlineSmall?.copyWith(color: scheme.onSurface),
+      // the text theme here carries weights and no sizes, so a title style taken from it drew at the fallback 14 sp,
+      // smaller than the headings inside the dialog
+      titleTextStyle: text.headlineSmall?.copyWith(
+        color: scheme.onSurface,
+        fontSize: 20,
+        height: 1.3,
+      ),
+      // one width for every dialog, held inside the screen less its margins (ADR-0132)
+      constraints: const BoxConstraints(
+        minWidth: dialogWidth,
+        maxWidth: dialogWidth,
+      ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       elevation: overlay,
@@ -296,12 +344,17 @@ ThemeData buildTheme(
       backgroundColor: scheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      // a hairline, as on the floating bars: on a dark page a sheet's shadow cannot be seen
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
       ),
     ),
+    // Flutter cuts a message bar's shadow at the edge of the margin round it, so the shadow is the small one and the
+    // margin under it is wide enough for it to fade out: with the floating lift's it ended in a straight grey edge.
     snackBarTheme: SnackBarThemeData(
-      elevation: floating,
+      elevation: raised,
+      insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       backgroundColor: scheme.inverseSurface,
@@ -310,6 +363,8 @@ ThemeData buildTheme(
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
+      // a menu opens below what was pressed, so it does not cover the button or the bar's title
+      position: PopupMenuPosition.under,
       elevation: overlay,
       shadowColor: shadow,
       color: scheme.surfaceContainerHigh,
@@ -566,18 +621,28 @@ const _chipSlot = IconSizes.inline + 6;
 
 /// [theme] as drawn at the reader's text scale [scaler]. Icons grow with the words (ADR-0127), so a chip's leading slot
 /// grows with them, keeping the same air each side of the glyph: a slot of fixed size let a grown glyph spill onto the
-/// chip's edge. Only its width is held; its height may be as short as at normal text, so the slot is never taller than
-/// a compact chip's row (Material asserts that it is not).
+/// chip's edge. Its width grows in full; its height stops at the chip's row, 32 dp or the label's line where that is
+/// more. A slot with no avatar in it (the checkmark's, and every plain chip's) fills the height it is let, and Material
+/// asserts that it is no taller than the row (issue #355).
 ThemeData forTextScale(ThemeData theme, TextScaler scaler) {
   final slot = scaler.scale(IconSizes.inline) + (_chipSlot - IconSizes.inline);
   if (slot <= _chipSlot) return theme;
+  // the line is measured, not worked out: it depends on the face
+  final label = TextPainter(
+    text: TextSpan(style: theme.chipTheme.labelStyle),
+    textDirection: TextDirection.ltr,
+    textScaler: scaler,
+  );
+  // 32 is the least row Material gives a chip
+  final row = math.max(32.0, label.preferredLineHeight);
+  label.dispose();
   return theme.copyWith(
     chipTheme: theme.chipTheme.copyWith(
       avatarBoxConstraints: BoxConstraints(
         minWidth: slot,
         maxWidth: slot,
         minHeight: _chipSlot,
-        maxHeight: slot,
+        maxHeight: math.min(slot, row),
       ),
     ),
   );

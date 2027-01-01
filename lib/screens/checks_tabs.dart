@@ -10,7 +10,12 @@ import '../theme/material_surface.dart';
 import 'background_queue.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/fitting_segments.dart';
 import '../theme/elevation.dart';
+import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/problem_note.dart';
 
 /// Reads something from the server and draws it, with the same loading, failure and retry for every tab.
 class _Loader<T> extends StatefulWidget {
@@ -81,27 +86,13 @@ class _LoaderState<T> extends State<_Loader<T>> {
       );
     }
     if (_loading) return const Center(child: CircularProgressIndicator());
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _problem ?? context.tr('app.checks_tabs.something_went_wrong'),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () {
-                setState(() => _loading = true);
-                _reload();
-              },
-              child: Text(context.tr('common.source.retry')),
-            ),
-          ],
-        ),
-      ),
+    return ProblemState(
+      cause: _problem ?? context.tr('app.checks_tabs.something_went_wrong'),
+      onRetry: () {
+        setState(() => _loading = true);
+        _reload();
+      },
+      retryLabel: context.tr('common.source.retry'),
     );
   }
 }
@@ -195,22 +186,11 @@ Future<bool> _confirm(
   String body,
   String action,
 ) async {
-  final yes = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(action),
-        ),
-      ],
-    ),
+  final yes = await confirmDialog(
+    context,
+    title: title,
+    body: body,
+    yes: action,
   );
   return yes == true;
 }
@@ -289,6 +269,8 @@ class _StrayMarksTabState extends State<StrayMarksTab>
       for (final r in scan.rules)
         if (hits.containsKey(r)) r,
     ];
+    final listed = hits.values.fold<int>(0, (a, b) => a + b);
+    final total = _ignored ? ignoredCount : open;
     final rule = chips.contains(_rule) ? _rule : 'all';
     final items = [
       for (final it in scan.items)
@@ -363,6 +345,10 @@ class _StrayMarksTabState extends State<StrayMarksTab>
       for (final t in targets)
         if (_picked.contains(t.key)) t,
     ];
+    final unfixable = [
+      for (final t in targets)
+        if (!t.finding.fixable && !t.finding.ignored) t,
+    ].length;
 
     return Stack(
       children: [
@@ -372,29 +358,18 @@ class _StrayMarksTabState extends State<StrayMarksTab>
             Row(
               children: [
                 Expanded(
-                  child: SegmentedButton<bool>(
-                    segments: [
-                      ButtonSegment(
-                        value: false,
-                        label: Text(
-                          context.tr('app.checks_tabs.to_look_at_open', {
-                            'open': open,
+                  child: FittingSegments<bool>(
+                    values: const [false, true],
+                    label: (v) => v
+                        ? context.tr('app.checks_tabs.ignored_ignored', {
+                            'ignored': countText(ignoredCount),
+                          })
+                        : context.tr('app.checks_tabs.to_look_at_open', {
+                            'open': countText(open),
                           }),
-                        ),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        label: Text(
-                          context.tr('app.checks_tabs.ignored_ignored', {
-                            'ignored': ignoredCount,
-                          }),
-                        ),
-                      ),
-                    ],
-                    selected: {_ignored},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (s) => setState(() {
-                      _ignored = s.single;
+                    selected: _ignored,
+                    onChanged: (v) => setState(() {
+                      _ignored = v;
                       _picked.clear();
                       _rule = 'all';
                     }),
@@ -409,11 +384,19 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                 color: scheme.onSurfaceVariant,
               ),
             ),
-            if (scan.truncated)
+            // the tab and the switch count everything waiting; this says how much of it is on the screen
+            if (listed < total || scan.truncated)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  context.tr('app.checks_tabs.your_library_is_large_so_only'),
+                  listed < total
+                      ? context.tr('app.checks_tabs.shown_of_total', {
+                          'shown': listed,
+                          'total': total,
+                        })
+                      : context.tr(
+                          'app.checks_tabs.your_library_is_large_so_only',
+                        ),
                   style: theme.textTheme.bodySmall,
                 ),
               ),
@@ -427,10 +410,10 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
+                        child: AppChip.choice(
                           label: Text(
                             context.tr('app.checks_tabs.all_x', {
-                              'x': hits.values.fold<int>(0, (a, b) => a + b),
+                              'x': countText(listed),
                             }),
                           ),
                           selected: rule == 'all',
@@ -440,9 +423,9 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                       for (final r in chips)
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
+                          child: AppChip.choice(
                             label: Text(
-                              '${cleanupRuleWords[r]?.$1 ?? r} (${hits[r]})',
+                              '${cleanupRuleWords[r]?.$1 ?? r} (${countText(hits[r]!)})',
                             ),
                             selected: rule == r,
                             onSelected: (_) => setState(() => _rule = r),
@@ -479,6 +462,16 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                         'n': fixable.length,
                       }),
                     ),
+                  ),
+                ),
+              ),
+            if (!_ignored && fixable.isNotEmpty && unfixable > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  trn('app.checks_tabs.no_auto_fix_count', unfixable),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -630,18 +623,22 @@ class _FindingRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final words = cleanupRuleWords[finding.rule];
-    final field = finding.field.isEmpty
-        ? ''
-        : '${finding.field[0].toUpperCase()}${finding.field.substring(1)}';
+    final field = switch (finding.field) {
+      'quote' => context.tr('common.field.quote.label'),
+      'note' => context.tr('common.field.note.label'),
+      'translation' => context.tr('common.field.translation.label'),
+      final other when other.isEmpty => '',
+      final other => '${other[0].toUpperCase()}${other.substring(1)}',
+    };
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Checkbox(
+          AppCheckBox(
             value: selected,
             onChanged: (v) => onSelect(v ?? false),
-            visualDensity: VisualDensity.compact,
+            compact: true,
           ),
           Expanded(
             child: Column(
@@ -692,6 +689,17 @@ class _FindingRow extends StatelessWidget {
                     ],
                   ),
                 ],
+                if (!finding.fixable && !finding.ignored)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      context.tr('app.checks_tabs.no_auto_fix'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
                 Row(
                   children: [
                     if (finding.fixable && !finding.ignored)
@@ -841,19 +849,18 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                         color: scheme.onErrorContainer,
                       ),
                       title: Text(
-                        context.tr(
-                          'app.checks_tabs.work_title_differing_of_total_quotes',
-                          {
-                            'work_title': w.workTitle,
-                            'differing': w.differing,
-                            'total': w.total,
-                          },
-                        ),
+                        trn('app.checks_tabs.work_title_differing', w.total, {
+                          'work_title': w.workTitle,
+                          'differing': w.differing,
+                          'total': w.total,
+                        }),
                         style: TextStyle(color: scheme.onErrorContainer),
                       ),
                       subtitle: Text(
                         context.tr(
-                          'app.checks_tabs.the_attached_file_is_probably_not',
+                          w.kind == 'book'
+                              ? 'app.checks_tabs.the_attached_file_is_probably_not'
+                              : 'app.checks_tabs.wrong_file_screen',
                         ),
                         style: TextStyle(color: scheme.onErrorContainer),
                       ),
@@ -869,7 +876,7 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                         children: [
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
+                            child: AppChip.choice(
                               label: Text(
                                 context.tr('app.checks_tabs.all_n', {
                                   'n': proposals.length,
@@ -883,7 +890,7 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                           for (final b in order)
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
+                              child: AppChip.choice(
                                 label: Text(
                                   '${correctionBuckets[b]?.$1 ?? b} (${byBucket[b]!.length})',
                                 ),
@@ -919,9 +926,9 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                               [
                                 correctionBuckets[b]?.$2 ?? '',
                                 edited > 0
-                                    ? context.tr(
+                                    ? trn(
                                         'app.checks_tabs.takes_file_words_edited',
-                                        {'n': edited},
+                                        edited,
                                       )
                                     : context.tr(
                                         'app.checks_tabs.takes_file_words',
@@ -994,8 +1001,7 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                                   ),
                                 ),
                               ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                            CheckCardActions(
                               children: [
                                 TextButton(
                                   onPressed: () => _answer([p], accept: false),
@@ -1247,8 +1253,7 @@ class _LocatorsTabState extends State<LocatorsTab>
                               ),
                             ),
                           ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
+                        CheckCardActions(
                           children: [
                             TextButton(
                               onPressed: () => _answer([p], accept: false),

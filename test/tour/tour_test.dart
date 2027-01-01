@@ -221,7 +221,7 @@ void main() {
       expect(card.center.dy, greaterThan(1200), reason: 'in the lower half');
       expect(card.bottom, lessThanOrEqualTo(bar.top));
       // a press on the control itself is the tour's, not the app's
-      await tester.tap(find.text('Add a quote'), warnIfMissed: false);
+      await tester.tap(find.byTooltip('Add a quote'), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(find.text('Scan a page'), findsNothing);
       expect(find.text('Add anything'), findsOneWidget);

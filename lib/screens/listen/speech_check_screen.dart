@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/speech_models.dart';
 import '../../l10n/l10n.dart';
+import '../../l10n/server_words.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/speech/speech_check.dart';
 import '../../listen/speech/speech_model_engine.dart';
@@ -9,6 +10,8 @@ import '../../theme/material_surface.dart';
 import '../../theme/tabler.dart';
 import 'listen_format.dart';
 import '../../api/server_standing.dart';
+import '../../widgets/chip_wrap.dart';
+import '../../widgets/app_chip.dart';
 
 /// How a status pill is coloured, from the theme's own roles (Material You only).
 enum _Tone { good, warn, bad, quiet }
@@ -17,7 +20,8 @@ enum _Tone { good, warn, bad, quiet }
 /// bookmark clip (this phone's speech service, the same service online, Tippani's own model), each with a status pill,
 /// words, one fix button and its own Test button. A test runs the saved speech sample through that route and the
 /// result stays on the screen, and is kept for the next time. Nothing greys out and nothing locks: a test in
-/// progress says so in its row while the others stay usable ([ADR-0041]).
+/// progress says so in its row while the others stay usable ([ADR-0041]). A route that cannot be tested has no
+/// Test button.
 class SpeechCheckScreen extends StatefulWidget {
   const SpeechCheckScreen({super.key, required this.kit, this.engine});
 
@@ -476,25 +480,26 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
                       ),
                     ),
                     if (o.installed)
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
+                      ChipWrap(
+                        compact: true,
                         children: [
                           if (o.features.wordTimes)
-                            Chip(
-                              key: ValueKey('speech-chip-times-${o.id}'),
+                            AppChip(
+                              controlKey: ValueKey('speech-chip-times-${o.id}'),
                               label: Text(
                                 context.tr('app.speech.chip_word_times'),
                               ),
-                              visualDensity: VisualDensity.compact,
+                              compact: true,
                             ),
                           if (o.features.speakers)
-                            Chip(
-                              key: ValueKey('speech-chip-speakers-${o.id}'),
+                            AppChip(
+                              controlKey: ValueKey(
+                                'speech-chip-speakers-${o.id}',
+                              ),
                               label: Text(
                                 context.tr('app.speech.chip_speakers'),
                               ),
-                              visualDensity: VisualDensity.compact,
+                              compact: true,
                             ),
                         ],
                       ),
@@ -530,7 +535,10 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
     return switch (m.issue) {
       null => null,
       SpeechModelIssue.serverTooOld => context.tr('app.speech.issue_too_old', {
-        'version': ServerFeature.speechModels.since,
+        'version': versionToUpdateTo(
+          ServerFeature.speechModels,
+          widget.kit.abs.gateway.capabilities(),
+        ),
       }),
       SpeechModelIssue.unreachable => context.tr(
         'app.speech.issue_unreachable',
@@ -540,7 +548,7 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
       SpeechModelIssue.fetching => context.tr('app.speech.issue_fetching'),
       SpeechModelIssue.serverFailed => context.tr(
         'app.speech.issue_server_failed',
-        {'message': detail.isEmpty ? '-' : detail},
+        {'message': detail.isEmpty ? '-' : serverWords(detail)},
       ),
       SpeechModelIssue.noSpace => context.tr('app.speech.issue_no_space', {
         'size': bytesLabel(m.neededBytes ?? m.sizeBytes),
@@ -710,7 +718,7 @@ class _RouteCard extends StatelessWidget {
   final Widget? result;
   final String testLabel;
 
-  /// Null where the test cannot run at all (a version with no model of its own): the button is drawn greyed, so a
+  /// Null where the test cannot run at all (a version with no model of its own): there is no Test button, so a
   /// row that says it is not here yet does not offer to try it.
   final VoidCallback? onTest;
   final String? fixLabel;
@@ -730,7 +738,8 @@ class _RouteCard extends StatelessWidget {
       _Tone.bad => (scheme.errorContainer, scheme.onErrorContainer),
       _Tone.quiet => (scheme.surfaceContainerHighest, scheme.onSurfaceVariant),
     };
-    return Card(
+    // the app's card, as every settings group is drawn: a plain one was nearly the page's own colour in the dark
+    return SurfaceCard(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -780,16 +789,18 @@ class _RouteCard extends StatelessWidget {
                   child: result!,
                 ),
               ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (fixLabel != null)
-                  OutlinedButton(onPressed: onFix, child: Text(fixLabel!)),
-                ...actions,
-                FilledButton(onPressed: onTest, child: Text(testLabel)),
-              ],
-            ),
+            if (fixLabel != null || actions.isNotEmpty || onTest != null)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (fixLabel != null)
+                    OutlinedButton(onPressed: onFix, child: Text(fixLabel!)),
+                  ...actions,
+                  if (onTest != null)
+                    FilledButton(onPressed: onTest, child: Text(testLabel)),
+                ],
+              ),
           ],
         ),
       ),

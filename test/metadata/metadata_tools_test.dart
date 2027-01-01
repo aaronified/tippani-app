@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/metadata/metadata_service.dart';
 import 'package:tippani/screens/metadata_tools_screen.dart';
@@ -73,7 +74,7 @@ void main() {
       expect(find.textContaining('Missing: Cover, Synopsis'), findsOneWidget);
       // a work with every detail is not listed
       expect(find.text('Casablanca'), findsNothing);
-      await tester.tap(find.text('No Year (1)'));
+      await tester.tap(find.text('No year (1)'));
       await tester.pumpAndSettle();
       expect(find.text('Walden'), findsNothing);
       expect(find.text('Middlemarch'), findsOneWidget);
@@ -118,7 +119,7 @@ void main() {
       await open(tester, s);
       await tester.tap(find.text('Walden'));
       await tester.pumpAndSettle();
-      expect(find.text('try later'), findsOneWidget);
+      expect(find.text("Couldn't fetch: try later"), findsOneWidget);
     });
 
     testWidgets('fill and cover jobs start; covers are for an admin only', (
@@ -165,7 +166,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // choose another supplier for the genres
-        await tester.tap(find.text('google'));
+        await tester.tap(find.text('Google Books'));
         await tester.pumpAndSettle();
         expect(find.textContaining('Essays, Nature'), findsOneWidget);
 
@@ -185,6 +186,81 @@ void main() {
         expect(find.text('Walden'), findsWidgets);
       },
     );
+  });
+
+  testWidgets('what the web says names its sources and the year in words', (
+    tester,
+  ) async {
+    final s = FakeMetadata()
+      ..checkResult = [
+        item(
+          diffs: const [
+            FieldDiff(
+              field: 'year',
+              stored: 1850,
+              fresh: 1854,
+              source: 'wikidata',
+            ),
+            FieldDiff(
+              field: 'genres',
+              stored: <String>[],
+              fresh: ['Nature'],
+              alts: [
+                FieldAlt('openlibrary', ['Nature']),
+                FieldAlt('google', ['Essays']),
+              ],
+            ),
+          ],
+        ),
+      ];
+    await open(tester, s);
+    await tester.tap(find.text('Walden'));
+    await tester.pumpAndSettle();
+    expect(find.text('Year'), findsOneWidget);
+    expect(find.text('from Wikidata'), findsOneWidget);
+    expect(find.text('Open Library'), findsOneWidget);
+    expect(find.text('Google Books'), findsOneWidget);
+    for (final key in ['year', 'google', 'openlibrary']) {
+      expect(find.text(key), findsNothing);
+    }
+  });
+
+  testWidgets('with nothing ticked the button does not look like a live one', (
+    tester,
+  ) async {
+    final s = FakeMetadata()
+      ..checkResult = [
+        item(
+          diffs: const [
+            FieldDiff(field: 'published_year', stored: 1850, fresh: 1854),
+          ],
+        ),
+      ];
+    await open(tester, s);
+    await tester.tap(find.text('Walden'));
+    await tester.pumpAndSettle();
+
+    // the fill and the words of the button, as they are painted
+    (Color?, Color?) looks(String words) => (
+      tester
+          .widget<Material>(
+            find
+                .descendant(
+                  of: find.byType(FloatingActionButton),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color,
+      tester.renderObject<RenderParagraph>(find.text(words)).text.style?.color,
+    );
+
+    final off = looks('Nothing ticked');
+    await tester.tap(find.text('Year'));
+    await tester.pumpAndSettle();
+    final on = looks('Apply 1');
+    expect(off.$1, isNot(on.$1));
+    expect(off.$2, isNot(on.$2));
   });
 
   group('works saved twice', () {

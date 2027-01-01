@@ -14,16 +14,21 @@ class FakeSharer extends Sharer {
   /// When set, sending a picture throws, as a phone with no share sheet would.
   bool failImage = false;
 
+  /// When set, the reader closes the sheet without choosing where to send it.
+  bool dismiss = false;
+
   @override
-  Future<void> text(String text, String subject) async {
+  Future<bool> text(String text, String subject) async {
     texts.add(text);
     subjects.add(subject);
+    return !dismiss;
   }
 
   @override
-  Future<void> image(Uint8List png, String fileName, String text) async {
+  Future<bool> image(Uint8List png, String fileName, String text) async {
     if (failImage) throw Exception('no share sheet');
     images.add((png: png, name: fileName, text: text));
+    return !dismiss;
   }
 
   @override

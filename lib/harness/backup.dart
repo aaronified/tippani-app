@@ -109,6 +109,16 @@ String backupFileName(DateTime when) {
   return 'tippani-app-backup-${when.year}${two(when.month)}${two(when.day)}-${two(when.hour)}${two(when.minute)}.json';
 }
 
+/// When a copy was made, read back from the name [backupFileName] gave it; null for a name of another shape.
+DateTime? backupFileDate(String name) {
+  final m = RegExp(
+    r'^tippani-app-backup-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\.json$',
+  ).firstMatch(name);
+  if (m == null) return null;
+  final n = [for (var i = 1; i <= 5; i++) int.parse(m.group(i)!)];
+  return DateTime(n[0], n[1], n[2], n[3], n[4]);
+}
+
 /// Makes and restores backups from the registered contributors.
 class BackupService {
   BackupService(

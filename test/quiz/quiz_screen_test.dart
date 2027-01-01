@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tippani/account/preferences.dart';
 import 'package:tippani/quiz/quiz.dart';
 import 'package:tippani/screens/quiz_screen.dart';
 import 'package:tippani/theme/app_theme.dart';
+import 'package:tippani/widgets/edge_fade_row.dart';
 
+import '../support/fake_preferences.dart';
 import '../support/fake_quiz.dart';
 
 QuizCard _choice({
@@ -49,10 +52,28 @@ QuizCard _flip() => const QuizCard(
   mediaType: 'movie',
 );
 
-Future<void> _open(WidgetTester tester, FakeQuiz quiz, QuizMode mode) async {
-  await tester.pumpWidget(
+/// The app above the quiz, with "Confirm each answer" on unless [confirm] says otherwise (null: an account that
+/// has never touched the switch).
+Widget _app(Widget home, {ThemeData? theme, bool? confirm = true}) =>
     MaterialApp(
-      home: QuizScreen(key: UniqueKey(), service: quiz, mode: mode),
+      theme: theme,
+      builder: (context, child) => PrefsScope(
+        source: FakePreferences({'srSubmit': ?confirm}),
+        child: child!,
+      ),
+      home: home,
+    );
+
+Future<void> _open(
+  WidgetTester tester,
+  FakeQuiz quiz,
+  QuizMode mode, {
+  bool? confirm = true,
+}) async {
+  await tester.pumpWidget(
+    _app(
+      QuizScreen(key: UniqueKey(), service: quiz, mode: mode),
+      confirm: confirm,
     ),
   );
   await tester.pumpAndSettle();
@@ -122,14 +143,14 @@ void main() {
         'one red, in $b', (tester) async {
       final quiz = FakeQuiz(deck: QuizDeck(items: [_choice()]));
       await tester.pumpWidget(
-        MaterialApp(
+        _app(
+          QuizScreen(service: quiz, mode: QuizMode.daily),
           theme: buildTheme(
             ColorScheme.fromSeed(
               seedColor: const Color(0xFFB4482D),
               brightness: b,
             ),
           ),
-          home: QuizScreen(service: quiz, mode: QuizMode.daily),
         ),
       );
       await tester.pumpAndSettle();
@@ -153,6 +174,132 @@ void main() {
       expect(hue('Emma'), isNot(inInclusiveRange(60, 190)), reason: 'wrong');
     });
   }
+
+  ThemeData themed(Brightness b) => buildTheme(
+    ColorScheme.fromSeed(seedColor: const Color(0xFFB4482D), brightness: b),
+  );
+
+  Future<void> openOn(
+    WidgetTester tester,
+    Size size,
+    double textScale,
+    QuizCard card, {
+    Brightness brightness = Brightness.dark,
+    QuizMode mode = QuizMode.daily,
+    bool confirm = true,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    // the phone's status and gesture bars take their share of the height
+    tester.view.padding = const FakeViewPadding(top: 40, bottom: 34);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpWidget(
+      _app(
+        QuizScreen(
+          service: FakeQuiz(
+            deck: QuizDeck(items: [card]),
+            practiceCards: [card],
+          ),
+          mode: mode,
+        ),
+        theme: themed(brightness),
+        confirm: confirm,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  QuizCard longCard() => QuizCard(
+    kind: 'book',
+    id: 7,
+    direction: 'source',
+    quote: 'It was a bright cold day in April. ' * 40,
+    title: 'Walden',
+    // short, so each is one line in the test font too
+    options: const ['Dorian Gray', 'Walden', 'Middlemarch', 'Karamazov'],
+    answer: 1,
+  );
+
+  Material tile(WidgetTester tester, String option) => tester.widget<Material>(
+    find.ancestor(of: find.text(option), matching: find.byType(Material)).first,
+  );
+
+  for (final b in Brightness.values) {
+    testWidgets('an answer has an edge that shows against the page, in $b', (
+      tester,
+    ) async {
+      await openOn(tester, const Size(412, 860), 1, _choice(), brightness: b);
+      final side = (tile(tester, 'Emma').shape! as RoundedRectangleBorder).side;
+      expect(side.style, BorderStyle.solid);
+      expect(side.color, themed(b).colorScheme.outlineVariant);
+    });
+  }
+
+  for (final size in const [Size(412, 860), Size(360, 640)]) {
+    testWidgets('a long quote leaves all four answers above the button, at '
+        '${size.width}', (tester) async {
+      await openOn(tester, size, 1, longCard());
+      final bar = tester.getRect(find.byType(FilledButton)).top;
+      for (final option in longCard().options) {
+        expect(
+          tester.getRect(find.text(option)).bottom,
+          lessThan(bar - 8),
+          reason: option,
+        );
+      }
+    });
+  }
+
+  testWidgets('answers that cannot all fit fade out where the page goes on', (
+    tester,
+  ) async {
+    await openOn(tester, const Size(360, 640), 1.5, longCard());
+    final mask = tester.widget<EdgeMask>(
+      find
+          .ancestor(
+            of: find.text('Dorian Gray'),
+            matching: find.byType(EdgeMask),
+          )
+          .first,
+    );
+    expect(mask.after, isTrue);
+    await tester.ensureVisible(find.text('Karamazov'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Karamazov'));
+    await tester.pump();
+    expect(find.text('Submit'), findsOneWidget);
+  });
+
+  testWidgets('the quote does not move when a turned card shows its source', (
+    tester,
+  ) async {
+    await openOn(
+      tester,
+      const Size(412, 860),
+      1,
+      QuizCard(
+        kind: 'book',
+        id: 7,
+        direction: 'flip',
+        quote: 'It was a bright cold day in April. ' * 40,
+        title: 'Walden',
+      ),
+      mode: QuizMode.practice,
+    );
+    final words = find.textContaining('bright cold day');
+    Rect box() => tester.getRect(
+      find
+          .ancestor(of: words, matching: find.byType(SingleChildScrollView))
+          .first,
+    );
+    final before = box();
+    await tester.tap(find.text('Show me'));
+    await tester.pumpAndSettle();
+    expect(find.text('Got it'), findsOneWidget);
+    expect(box(), before);
+  });
 
   testWidgets('the right choice is sent as got', (tester) async {
     final quiz = FakeQuiz(deck: QuizDeck(items: [_choice()]));
@@ -245,6 +392,117 @@ void main() {
       expect(find.text('The server could not be reached.'), findsOneWidget);
     },
   );
+
+  for (final off in const [false, null]) {
+    final how = off == null ? 'never touched' : 'off';
+    for (final direction in const [
+      'source',
+      'quote',
+      'speaker',
+      'author',
+      'cloze-mcq',
+    ]) {
+      testWidgets('confirm each answer $how: a tap answers a $direction '
+          'question', (tester) async {
+        final quiz = FakeQuiz(
+          deck: QuizDeck(items: [_choice(direction: direction)]),
+        );
+        await _open(tester, quiz, QuizMode.daily, confirm: off);
+        expect(find.text('Submit'), findsNothing);
+        expect(find.text('Choose an answer'), findsNothing);
+        await tester.tap(find.text('Emma').first);
+        await tester.pumpAndSettle();
+
+        expect(quiz.answers.single.result, 'forgot');
+        expect(find.text('not quite'), findsOneWidget);
+        expect(find.text('Submit'), findsNothing);
+        expect(find.text('Finish'), findsOneWidget);
+      });
+    }
+  }
+
+  testWidgets('confirm each answer off: a second tap changes nothing, and '
+      'practice can still skip before the first', (tester) async {
+    final quiz = FakeQuiz(practiceCards: [_choice(), _choice()]);
+    await _open(tester, quiz, QuizMode.practice, confirm: false);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(quiz.answers.single.result, 'skip');
+    final answer = tester.getCenter(find.text('Walden').first);
+    // twice before the screen is drawn again
+    await tester.tapAt(answer);
+    await tester.tapAt(answer);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Emma').first);
+    await tester.pumpAndSettle();
+
+    expect(quiz.answers.map((a) => a.result), ['skip', 'got']);
+    expect(find.text('Skip'), findsNothing);
+  });
+
+  testWidgets('confirm each answer off and no server: a tap is kept and '
+      'marked on the phone', (tester) async {
+    final quiz = FakeQuiz(deck: QuizDeck(items: [_choice()]))
+      ..reply = (_) => null;
+    await _open(tester, quiz, QuizMode.daily, confirm: false);
+    await tester.tap(find.text('Walden').first);
+    await tester.pumpAndSettle();
+    expect(quiz.answers.single.result, 'got');
+    expect(find.text('correct'), findsOneWidget);
+    expect(find.textContaining('kept on this phone'), findsOneWidget);
+  });
+
+  testWidgets('confirm each answer off: a typed blank and a turned card '
+      'still take their own presses', (tester) async {
+    final quiz = FakeQuiz(practiceCards: [_cloze(), _flip()]);
+    await _open(tester, quiz, QuizMode.practice, confirm: false);
+    await tester.enterText(find.byType(TextField), 'woods');
+    await tester.pumpAndSettle();
+    expect(quiz.answers, isEmpty);
+    await tester.tap(find.text('Check'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show me'));
+    await tester.pumpAndSettle();
+    expect(quiz.answers, hasLength(1));
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+    expect(quiz.answers.last.result, 'got');
+  });
+
+  testWidgets('confirm each answer off: the quote and the answers hold still '
+      'when the tap is marked', (tester) async {
+    await openOn(tester, const Size(360, 640), 1, longCard(), confirm: false);
+    final words = find.textContaining('bright cold day');
+    Rect box() => tester.getRect(
+      find
+          .ancestor(of: words, matching: find.byType(SingleChildScrollView))
+          .first,
+    );
+    final before = box();
+    final first = tester.getTopLeft(find.text('Dorian Gray'));
+    await tester.tap(find.text('Walden').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Finish'), findsOneWidget);
+    expect(box(), before);
+    expect(tester.getTopLeft(find.text('Dorian Gray')), first);
+  });
+
+  testWidgets('confirm each answer on: a tap only selects, and another '
+      'changes it before Submit', (tester) async {
+    final quiz = FakeQuiz(deck: QuizDeck(items: [_choice()]));
+    await _open(tester, quiz, QuizMode.daily);
+    await tester.tap(find.text('Emma'));
+    await tester.pumpAndSettle();
+    expect(quiz.answers, isEmpty);
+    expect(find.text('not quite'), findsNothing);
+    await tester.tap(find.text('Walden').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Submit'));
+    await tester.pumpAndSettle();
+    expect(quiz.answers.single.result, 'got');
+  });
 
   testWidgets(
     'the daily round says it is done when the last card is answered',

@@ -1,23 +1,33 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../library/quote_text.dart' show placeWords;
 import '../api/server_call.dart';
 import '../l10n/l10n.dart';
 import '../library/models.dart';
 import '../library/quote_chips.dart';
 import '../people/people_directory.dart';
 import '../people/people_service.dart';
+import '../sources/sources_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/tabler.dart';
 import '../tools/context_names.dart';
 import '../tools/quote_context.dart';
 import '../tools/work_details_source.dart';
 import '../widgets/edge_fade_row.dart';
+import 'library_widgets.dart' show EmptyState;
 import 'person_screen.dart';
 import 'quote_form_screen.dart' show quoteColour;
+import 'source_files_screen.dart' show sourceSubjectOf;
+import 'work_form_screen.dart' show creatorLabel, workKindLabel;
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
+import '../widgets/message_bar.dart';
+import '../widgets/large_text.dart';
+import '../widgets/problem_note.dart';
+import '../text/text_direction.dart';
+import '../widgets/app_chip.dart';
 
 /// How many more paragraphs (or subtitle lines) each edge of the scroller asks for.
 const contextWindow = 6;
@@ -204,6 +214,7 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
     final act = await showModalBottomSheet<_SheetAction>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (_) => _CharacterSheet(
         who: w,
@@ -227,9 +238,14 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
     }
   }
 
+  String get _place => placeWords(
+    widget.quote.location,
+    book: widget.work?.kind == WorkKind.book,
+  );
+
   String get _locator => [
     if (widget.quote.chapter.isNotEmpty) widget.quote.chapter,
-    if (widget.quote.location.isNotEmpty) widget.quote.location,
+    if (_place.isNotEmpty) _place,
   ].join(' · ');
 
   void _showLocator() {
@@ -250,7 +266,11 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
-              if (w != null) _row(context, w.title, w.creator),
+              if (w != null) ...[
+                _row(context, workKindLabel(w.kind), w.title),
+                if (w.creator.isNotEmpty)
+                  _row(context, creatorLabel(w.kind), w.creator),
+              ],
               if (q.chapter.isNotEmpty)
                 _row(
                   context,
@@ -293,6 +313,26 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
     ),
   );
 
+  /// The most of the top bar the chip's words may take.
+  static const double _barChip = 150;
+
+  /// Whether [locator] stands whole in the top bar.
+  bool _fitsBar(BuildContext context, String locator) {
+    var style = Theme.of(context).textTheme.labelLarge;
+    if (MediaQuery.boldTextOf(context)) {
+      style = style?.copyWith(fontWeight: FontWeight.bold);
+    }
+    final painter = TextPainter(
+      text: TextSpan(text: locator, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final fits = painter.width <= _barChip;
+    painter.dispose();
+    return fits;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -305,6 +345,47 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
         if (counts[i] > 0) i,
     ];
     final locator = _locator;
+    // at large text the bar has no room for the chapter and the page, so they stand under it (ADR-0147), and a
+    // chapter too long for the bar at any size goes there too: cut short, it loses the page number
+    final under = isLargeText(context) || !_fitsBar(context, locator);
+    final chip = locator.isEmpty
+        ? null
+        : AppChip.action(
+            compact: true,
+            // wrapped words make a pill's ends so round that the outline crosses them: the cards' corner instead
+            shape: under
+                ? RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  )
+                : null,
+            avatar: Icon(
+              Ti.bookmark,
+              size: IconSizes.inline,
+              color: scheme.primary,
+            ),
+            label: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: under ? double.infinity : _barChip,
+              ),
+              // under the bar the words may take two lines or more, and need room above and below them
+              child: Padding(
+                // at large text the grown bookmark takes all of its slot, so the words stand off it
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  isLargeText(context) ? 6 : 0,
+                  under ? 8 : 0,
+                  0,
+                  under ? 8 : 0,
+                ),
+                child: Text(
+                  locator,
+                  maxLines: under ? 4 : 1,
+                  softWrap: under,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            onPressed: _showLocator,
+          );
     return Scaffold(
       appBar: ShellAppBar(
         title: Column(
@@ -328,65 +409,83 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
           ],
         ),
         actions: [
-          if (locator.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: ActionChip(
-                visualDensity: VisualDensity.compact,
-                avatar: Icon(
-                  Ti.bookmark,
-                  size: IconSizes.inline,
-                  color: scheme.primary,
-                ),
-                label: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 150),
-                  child: Text(
-                    locator,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                onPressed: _showLocator,
-              ),
-            ),
+          if (chip != null && !under)
+            Padding(padding: const EdgeInsets.only(right: 12), child: chip),
         ],
       ),
-      body: Column(
-        children: [
-          if (present.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 0, 8),
-              child: Row(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Text(
-                      context.tr('app.context.in_this_passage'),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        letterSpacing: 0.6,
+      body: AboveTheMessage(
+        child: Column(
+          children: [
+            if (chip != null && under)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: chip,
+                ),
+              ),
+            if (present.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 0, 8),
+                child: Row(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text(
+                        context.tr('app.context.in_this_passage'),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          letterSpacing: 0.6,
+                        ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: EdgeFadeRow(
-                      padding: Elevation.room,
-                      children: [
-                        for (final i in present)
-                          _Pill(
-                            who: _who[i],
-                            colour: colours[i].$1,
-                            onTap: () => _openCharacter(i),
-                          ),
-                      ],
+                    Expanded(
+                      child: EdgeFadeRow(
+                        padding: Elevation.room,
+                        children: [
+                          for (final i in present)
+                            _Pill(
+                              who: _who[i],
+                              colour: colours[i].$1,
+                              onTap: () => _openCharacter(i),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          Expanded(child: _scroller(context, c, colours)),
-        ],
+            Expanded(child: _scroller(context, c, colours)),
+          ],
+        ),
       ),
+    );
+  }
+
+  /// Nothing stored for this quote: the app's empty state, saying which file would hold its lines and, where one can
+  /// be attached, going there. Back from there the server is asked again.
+  Widget _noLines(BuildContext context) {
+    final w = widget.work;
+    final subject = w == null ? null : sourceSubjectOf(w);
+    final open = subject == null ? null : SourcesScope.of(context);
+    return EmptyState(
+      icon: Ti.article,
+      title: context.tr('app.quote_context.no_lines_title'),
+      hint: context.tr(switch (subject) {
+        'book' => 'app.quote_context.no_lines_book',
+        'screen' => 'app.quote_context.no_lines_screen',
+        _ => 'app.quote_context.no_lines_no_file',
+      }),
+      actions: [
+        if (open != null)
+          FilledButton(
+            onPressed: () async {
+              await open(context);
+              if (mounted) await _load();
+            },
+            child: Text(context.tr('metadata.section.files.label')),
+          ),
+      ],
     );
   }
 
@@ -402,35 +501,11 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
         return Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _problem!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: scheme.error),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: _load,
-                  child: Text(context.tr('common.source.retry')),
-                ),
-              ],
-            ),
+            child: ProblemNote(message: _problem!, onRetry: _load),
           ),
         );
       }
-      if (_asked) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              context.tr('app.quote_context.the_server_has_no_context_for'),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        );
-      }
+      if (_asked) return _noLines(context);
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -481,9 +556,17 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
 
     final body = c.body.isEmpty ? widget.quote.text : c.body;
     final mark = quoteColour(widget.quote.color);
+    final side = BorderSide(color: mark, width: 5);
+    final rtl =
+        textDirectionOf(body, language: widget.quote.language) ==
+        TextDirection.rtl;
     final ref = [
       context.tr('app.context.your_quote'),
-      if (widget.quote.location.isNotEmpty) widget.quote.location,
+      if (widget.quote.location.isNotEmpty)
+        placeWords(
+          widget.quote.location,
+          book: widget.work?.kind == WorkKind.book,
+        ),
     ].join(' · ');
 
     return NotificationListener<ScrollMetricsNotification>(
@@ -533,7 +616,10 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
                   decoration: BoxDecoration(
                     color: mark.withValues(alpha: 0.26),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border(left: BorderSide(color: mark, width: 5)),
+                    border: Border(
+                      left: rtl ? BorderSide.none : side,
+                      right: rtl ? side : BorderSide.none,
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

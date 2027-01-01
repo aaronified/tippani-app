@@ -31,21 +31,22 @@ The first Android build downloads the sherpa-onnx library (52 MB, pinned, SHA-25
 
 | Path | What it is |
 | --- | --- |
-| `lib/main.dart`, `lib/app.dart` | Opens the stored settings and starts the app; the theme and the four-tab shell (Home, Boards, Server, Settings). |
+| `lib/main.dart`, `lib/app.dart` | Opens the stored settings and starts the app; the theme and the four-tab shell (Home, Boards, Listen, Settings). |
 | `lib/app_controller.dart` | The state more than one screen needs: which server, whether it answered and is compatible, who the phone is paired as. |
 | `lib/api/` | The one way the app speaks to a server (`api_client.dart`), the version handshake (`capabilities.dart`), and what the server last said for the screens that only read (`offline_cache.dart`, [ADR-0022](ADR-0022-Everything-Reads-Offline-And-Changes-Wait-For-The-Server.md)), and the helper every server-backed screen loads through (`cached_read.dart`: the phone's copy first, the server behind it, [ADR-0032](ADR-0032-Every-Server-Screen-Draws-The-Phones-Copy-First.md)). |
-| `lib/settings/` | The server address and the device token (`settings_store.dart`), the address a reader types (`server_url.dart`), the settings' backup. |
+| `lib/settings/` | The server address and the device token (`settings_store.dart`), the address a reader types (`server_url.dart`), the settings' backup, and the search of Settings (`settings_search.dart`: FTS5 over the names and `assets/search/settings_synonyms.json`, [ADR-0162](ADR-0162-Settings-Is-Grouped-By-What-A-Reader-Comes-About-And-Searched-In-Both-Languages.md)). |
 | `lib/library/` | The phone's own library: models, the SQLite store, the cover cache, bulk operations, Markdown export, the backup contributor. See [The local library](#the-local-library). |
 | `lib/sync/` | Push, pull, boards, the fingerprint of what both sides agreed, and the automatic runs. See [Sending the library to the server](#sending-the-library-to-the-server). |
 | `lib/anthologies/` | Anthologies on the server (`anthologies.dart`) and with no server (`offline_anthologies.dart`: a kept copy and an ordered queue). |
 | `lib/capture/` | Scanning a page (Tesseract), the page adjuster, word selection, and voice. |
 | `lib/quiz/`, `lib/search/`, `lib/tags/`, `lib/people/`, `lib/boards/`, `lib/share/`, `lib/speech/` | The daily quiz, search, the tag manager, people and characters, boards, share pictures, reading aloud. |
-| `lib/checks/`, `lib/imports/`, `lib/metadata/`, `lib/sources/`, `lib/admin/`, `lib/account/` | What needs a server to change anything: Checks, imports, metadata, source files, administration, the account and its preferences. |
+| `lib/checks/`, `lib/imports/`, `lib/metadata/`, `lib/sources/`, `lib/admin/`, `lib/account/` | What needs a server to change anything: Checks, imports, metadata, source files, administration, the account and its preferences. The exception is `lib/metadata/supplier_keys.dart`: the suppliers' keys, kept on the phone with or without one ([ADR-0155](ADR-0155-The-Suppliers-Keys-Are-Kept-On-The-Phone-And-An-Admins-Are-Kept-In-Step-With-The-Servers.md)). `lib/metadata/date_sweep.dart` starts and reads the server's date sweep ([ADR-0160](ADR-0160-Find-Dates-Is-Started-From-The-Phone-And-Its-Days-Are-Pulled-When-It-Ends.md)). |
 | `lib/koreader/` | Opening a book in KOReader and reading the folder its plugin writes ([ADR-0099](ADR-0099-A-Book-Opens-In-KOReader-And-A-KOReader-Folder-Is-Read-On-A-Press.md)); the native half is `KoreaderChannel.kt`. |
 | `lib/pairing/` | The pairing code, the claim, and the device list. |
 | `lib/screens/` | Every screen. |
 | `lib/tour/` | The first-run tour: a hand-built overlay, its stops, and the phone's note of whether it was seen. See [ADR-0027](ADR-0027-The-App-Offers-Its-Own-Tour-And-Keeps-Whether-It-Was-Seen-On-The-Phone.md). |
 | `lib/harness/` | The base every feature stands on: version, update check and installer, the log, backup and restore, the changelog. See [The harness](#the-harness). |
+| `lib/lookup/` | The lookups the phone makes itself when no server can, for works, covers, casts and people: one HTTP door, a file for each group of suppliers, the field-by-field check, what was found about people until the server has it, which person a shared name means where the phone has to ask, and the doors that ask the server first ([ADR-0156](ADR-0156-The-Phone-Looks-Up-Works-And-Covers-Itself-When-No-Server-Can.md), [ADR-0157](ADR-0157-The-Phone-Looks-Up-People-And-Casts-Itself-When-No-Server-Can.md), [ADR-0164](ADR-0164-The-Reader-Says-Which-Person-A-Shared-Name-Means.md)). |
 | `lib/l10n/`, `lib/theme/`, `lib/widgets/`, `lib/tools/` | The words (generated from `assets/l10n`), the theme, shared widgets, and the server tools (contexts, details, lookups). |
 | `test/` | Tests by area, `test/support/` for the fakes (a server, a library, files), and `test/live/` against a real server. |
 
@@ -65,10 +66,11 @@ gets a log line, a backup section and an update toast without writing any of the
 | `version.dart`, `update_check.dart` | `appVersion` (a test fails if it differs from `pubspec.yaml`). On open the app asks GitHub for the latest release of this repository; only a tag `app-vX.Y.Z` counts, so the server's tags are never mistaken for an app release. A release whose APK is not uploaded yet reads as up to date. |
 | `update_controller.dart`, `update_ui.dart` | A newer version shows a toast with **Download**; one press downloads, with progress and Cancel, then opens Android's installer. A check that cannot reach GitHub on open is silent; one the reader asks for in Settings says what happened. Nothing downloads until Download is pressed. |
 | `apk_install.dart` | The download and the installer, through `ota_update`, into the app's own storage (no storage permission). A download whose SHA-256 differs from the release's is refused; one already on the phone with the right checksum is installed without downloading again. |
-| `changelog.dart`, `changelog_screen.dart` | `CHANGELOG.md` is bundled as an asset. After an update the entry for the new version appears once; **What's new** in Settings lists every version. A first install shows nothing: there is nothing to be new since. |
-| `app_log.dart`, `log_screen.dart` | A log of what the app did, written to its own storage, readable, copyable and shareable in Settings. Credentials are redacted before a line is kept, and callers pass what happened, never what was said. |
+| `changelog.dart`, `changelog_screen.dart` | `CHANGELOG.md` is bundled as an asset. After an update the entry for the new version appears once; **What's new** in Settings lists every version, each on a card, the dates in words; a "not released yet" heading with nothing under it is left out. A first install shows nothing: there is nothing to be new since. |
+| `app_log.dart`, `log_screen.dart` | A log of what the app did, written to its own storage, readable, copyable, shareable and clearable (at the foot) in Settings. Credentials are redacted before a line is kept, and callers pass what happened, never what was said. |
 | `backup.dart`, `backup_screen.dart` | A backup is a JSON file of sections, one per `BackupContributor`. It is written to the app's storage and to Downloads, restored from either or from a file, and refused with a sentence if it is not ours, too big or from a newer app. **The device token is never in it.** |
 | `files.dart`, `MainActivity.kt` | One narrow interface over one native channel: backups, the log, the Downloads copy (MediaStore, no permission) and the installer. Tests use `MemoryAppFiles`. |
+| `KeyboardInsets.kt`, `MainActivity.kt` | On Android 11 and newer, asks for the window insets again after the keyboard moves and when the app comes back, because Flutter can send its view old ones and leave pages cut off where the keyboard was (#433). |
 
 **Adding a feature to the harness.** A feature with data worth keeping (the offline capture queue) implements `BackupContributor` and
 adds itself to the list in `Harness.open`; it is then backed up and restored with no change to the backup code. A feature that wants
@@ -134,11 +136,12 @@ or a work; `work_screen.dart` is one work with its quotes; `library_widgets.dart
 
 ## Sending the library to the server
 
-`lib/sync/push_sync.dart` (`PushSync`, one per app, held by the harness) and `lib/screens/sync_screen.dart` (Settings > Send library to
-server, shown when paired). The design and what it deliberately does not do are [ADR-0015](ADR-0015-Sync-Starts-As-A-Push-That-Only-Adds.md);
+`lib/sync/push_sync.dart` (`PushSync`, one per app, held by the harness) and `lib/screens/sync_screen.dart` (Settings > Connections > Server and sync > Send what is only on this phone,
+shown when paired). The design and what it deliberately does not do are [ADR-0015](ADR-0015-Sync-Starts-As-A-Push-That-Only-Adds.md);
 the sync that reads the server back is [ADR-0016](ADR-0016-Conflicts-Are-Chosen-Per-Item-Never-By-A-Rule.md), below.
 
 - **The log gets counts and item numbers**, never a title or the words of a quote, like every other line the app logs.
+- **A standalone quote moved onto a work** (`lib/sync/quote_attach.dart`, [ADR-0165](ADR-0165-A-Standalone-Quote-Can-Be-Attached-To-A-Work-And-The-Phone-Maps-It-As-The-Server-Does.md)) is asked of the server through the queue of offline changes, and while it waits the push skips the quote and the pull skips the server's standalone row.
 - **`ApiException.body`** keeps the server's JSON for a refused request: a 409 on a quote carries `{"existing": {...}}`, and the push links
   to that row instead of creating a copy.
 - **The fake server** (`test/support/fake_server.dart`) answers the five create routes with the validation that matters here (colour,
@@ -151,16 +154,24 @@ the sync that reads the server back is [ADR-0016](ADR-0016-Conflicts-Are-Chosen-
 
 `lib/screens/share_screen.dart` (`ShareScreen`, opened with `openShare`), `lib/share/share_subject.dart` (`ShareSubject`: `QuoteShare`,
 `QuotesShare`, `AnthologyShare`), `lib/share/sharer.dart` (`Sharer`, `ShareScope`), `lib/library/share_format.dart` (`ShareFormat`,
-`shareFieldsOf`, `shareDefaults`, `buildShareText`, `buildQuotesText`, `shareCredit`) and `QuoteCard.show`. **Every share in the app is this one
-screen** ([ADR-0031](ADR-0031-Every-Share-Is-One-Screen-With-A-Subject.md)); no other screen calls Android's share sheet. The subject says what the
+`shareFieldsOf`, `shareDefaults`, `buildShareText`, `buildQuotesText`, `shareCredit`) and `lib/share/share_picture.dart` (`SharePicture`).
+**Every share in the app is this one screen** ([ADR-0031](ADR-0031-Every-Share-Is-One-Screen-With-A-Subject.md)); no other screen calls Android's share sheet. The subject says what the
 formats are, what the parts are and how each format is written; the screen is the same for all. It mirrors the web dialog
 (`web/frontend/src/share.jsx` in the Tippani repository) for one quote: the same five formats, the same parts, the same parts off by default.
 Keep the two in step when one changes. The picture is the card with only the switched-on parts drawn; the text formats are the same parts as
-text, regenerated on every change.
+text, regenerated on every change. The picture ignores the phone's and the app's text size and bold text (`SharePicture` sets that
+itself), so the preview and the file do not change with them; the screen around it follows them as usual.
+
+The **context viewer** (`lib/screens/quote_context_screen.dart`) with nothing stored for a quote draws `EmptyState` with a way to Source
+files, which reaches it through `SourcesScope` (`lib/sources/sources_service.dart`), filled in by the app from the harness.
 
 - **One sender.** `Sharer` has `text`, `image` and `file`; `SheetSharer` is the only code that calls `SharePlus`, and a test puts
   `FakeSharer` (`test/support/fake_sharer.dart`) in a `ShareScope` above the screen. No screen takes a `share:` function.
 - **The logs are not a share of a quote, a work or an anthology** and keep their own sheet call (`harness/log_screen.dart`).
+- **A quote shared is a quote seen.** As the web dialog does, the screen sends `POST /review/seen` (`book`, `screen` or `utterance`, and the
+  server's id) once each time it is opened, after the first share, copy or save that went: a sheet closed without choosing, a save backed out
+  of and a failed copy do not count, nor do several quotes, an anthology, a quote not yet on the server, or the copy button on a quote.
+  `ShareSeenScope` (`lib/share/share_seen.dart`) carries it from the harness; with no server it waits in `OfflineWrites`.
 
 ## Reading aloud
 
@@ -170,22 +181,22 @@ SharedPreferences. Screens take a `Speaker`, so tests use a fake.
 
 ## The quote screen, sharing and saving
 
-`lib/screens/quote_screen.dart` (`QuoteScreen`), `lib/screens/quote_card.dart` (`QuoteCard`, `captureCard`) and `lib/library/quote_text.dart`
-(`quoteAttribution`, `quoteShareText`). A quote in the library or on a work's page opens here, not in the editor; Edit is in its app bar.
+`lib/screens/quote_screen.dart` (`QuoteScreen`) and `lib/library/quote_text.dart` (`quoteAttribution`, `quoteShareText`). A quote in the
+library or on a work's page opens here, not in the editor; Edit is in its app bar.
 
-- **The picture is the screen.** `QuoteCard` is what the reader sees and what `captureCard` draws into a PNG (a `RepaintBoundary`, scaled to
-  about 1080 pixels wide). Sit it on a solid ground, as `QuoteScreen` does, or the rounded corners come out transparent and a chat app paints
-  them black.
-- **Sharing and saving go through functions the screen is given** (`ShareText`, `ShareImage`, `BackupPicker.save`), so a test stands in for the
-  share sheet and the file picker. Nothing here reaches a server.
-- **Testing a picture needs real time.** Drawing an image is not driven by the widget test's clock: run the tap inside `tester.runAsync` and
-  wait for the result (see `waitFor` in `test/library/quote_screen_test.dart`). One message per test: a snackbar made while a picture is
-  drawing gets a real timer, and two of them in one test fire after it ends.
+- **The picture is `SharePicture`, not the quote screen.** The Share screen draws it inside a `RepaintBoundary` and `captureCard`
+  (`lib/screens/quote_card.dart`) turns that into a PNG `shareWidth * shareScale` pixels wide. `QuoteCard`, in the same file, is an older
+  card that no screen draws; only tests use it.
+- **Sharing and saving go through objects the screen is given** (`Sharer`, from `ShareScope`, and `BackupPicker.save`), so a test stands in for
+  the share sheet and the file picker. Nothing here reaches a server.
+- **Testing a picture needs real time.** Drawing an image is not driven by the widget test's clock: draw it inside `tester.runAsync` (see
+  `test/share/share_text_size_test.dart`). One message per test: a snackbar made while a picture is drawing gets a real timer, and two of
+  them in one test fire after it ends.
 
 ## Syncing with the server (the pull)
 
-`lib/sync/pull_sync.dart` (`PullSync`, held by the harness as `harness.pull`), `lib/sync/fingerprint.dart` and `lib/screens/pull_screen.dart`
-(Settings > Sync with server, shown when paired). The design is [ADR-0016](ADR-0016-Conflicts-Are-Chosen-Per-Item-Never-By-A-Rule.md); read it first.
+`lib/sync/pull_sync.dart` (`PullSync`, held by the harness as `harness.pull`), `lib/sync/fingerprint.dart` and `lib/screens/settings/server_page.dart`
+(Settings > Connections > Server and sync, shown when paired). The design is [ADR-0016](ADR-0016-Conflicts-Are-Chosen-Per-Item-Never-By-A-Rule.md); read it first.
 
 - **Who moved is read from `synced_hash`, never from `updated_at`.** The server does not give a work's `updated_at`. `fingerprint.dart` turns
   the fields that sync into a canonical form on both sides (`quoteFields` and `serverQuoteFields`, `workFields` and `serverWorkFields`) and
@@ -210,7 +221,7 @@ SharedPreferences. Screens take a `Speaker`, so tests use a fake.
   account), each page written through the same per-row steps before the next is asked for. No cursor (a first sync, a reset) reads the whole
   library and applies what is missing under the wipe guard; a linked row changed here that no page brought is compared with its own row read
   alone. `FakeServer.offerChangeFeed` makes the fake speak the feed, from its own rows as a test changes them.
-- **Conflicts are never stored.** `PullScreen` holds them in memory; closing it forgets them, and the next sync finds them again.
+- **Conflicts are never stored.** `AutoSync` holds them in memory; closing the app forgets them, and the next sync finds them again.
 - **`setWorkServerId` and `markWorkSynced` do not touch `updated_at`.** Being linked or agreed is not an edit.
 - **The fake server** answers the list routes (`/books`, `/movies`, `/annotations`, `/dialogues`, `/quotes`, whose key is `utterances`),
   `GET /books/{id}` and `PUT /{route}/{id}`, and has `seed`, `edit` and `remove` so a test can do what the web would.
@@ -234,7 +245,8 @@ SharedPreferences. Screens take a `Speaker`, so tests use a fake.
 **App log** is this phone's own record (`lib/harness/app_log.dart`). **Server log** is the Tippani server's, read from
 `GET /admin/logs` by an admin (`server_log.dart`, `server_log_screen.dart`): levels, a window set by the server's clock, a keyword,
 paging with the first answer's window sent back so lines logged meanwhile are in neither page. They are never mixed on a screen,
-in Copy or in Share, and the server's lines are redacted on the way out like the app's.
+in Copy or in Share, and the server's lines are redacted on the way out like the app's. On the screen a line is stamped with the
+phone's clock under its day's heading, and a warning stands in a band; Copy and Share keep the full UTC stamps.
 
 ## Decisions made in the scaffold
 
@@ -289,12 +301,15 @@ Nothing a reader sees is written in the code. Every string is a **token**, and t
   many of them. When the server's text changes, `python3 tools/sync_server_words.py <server>/internal/i18n` carries over the changed
   words of every token both files carry and lists the ones the server dropped, which stay until `tokens_test.dart` shows the app no
   longer asks for them (then remove them by hand); `dart run tool/gen_l10n.dart` after either. What the web has no line for is an `app.<screen>.<name>` token in
-  `assets/l10n/app.en.txt`, with its Bengali in `assets/l10n/app.bn.txt` (that file may also carry Bengali for a web token whose own `bn.txt` has none).
+  `assets/l10n/app.en.txt`, with its Bengali in `assets/l10n/app.bn.txt` (that file may also carry Bengali for a web token whose own `bn.txt` has none, or says it
+  with টি where the app counts with টা).
   Prefer a web token whenever one says the same thing.
 - In a widget: `context.tr('token')`, with values for `{place}`s: `context.tr('token', {'n': 3})`. It follows a change of language while
   the screen is open. Where there is no `BuildContext` (a service wording an error), `tx('token')`. A phrase that depends on a number is
   `trn('base', n)` (the tokens `base.one` and `base.other`, with `{n}`); "5 quotes" is `countWords('quote', 5)`; a list is `andList([...])`.
   `tx` and `tr` never go in a `const`; an enum or a const table holds the token as a plain string and the widget that shows it wraps it in `context.tr`.
+- Flutter's own words (the selection menu, tooltips, the date picker) come from `flutter_localizations`, in the app's language with Western
+  figures (`lib/l10n/flutter_words.dart`, [ADR-0154](ADR-0154-Flutters-Own-Words-Follow-The-Apps-Language-And-Their-Figures-Stay-Western.md)).
 - English is compiled in (`lib/l10n/english.g.dart`, written by `dart run tool/gen_l10n.dart` from the two English files; a test fails when it is
   stale), so it is there with nothing to load. Bengali loads from the bundled files. The server's own `/locales` files override per token, and a
   token with no Bengali shows its English, never blank.
@@ -302,6 +317,11 @@ Nothing a reader sees is written in the code. Every string is a **token**, and t
   the Bengali, and no widget is handed English words directly.
 - A count is written once: `countText(n)` puts a comma every three digits, and `{n}`, `{count}`, `{total}` and the other count places get it
   from `fill()` by themselves. A year or a port is not a count and is left alone.
+- The server writes why something failed as finished English. `serverWords()` (`lib/l10n/server_words.dart`) says the
+  sentences it knows in the app's language and leaves the rest
+  ([ADR-0153](ADR-0153-The-Servers-Own-Sentences-Are-Said-In-The-Readers-Language-By-Matching-Their-Words.md)). A screen
+  that shows the server's words passes them through it. A new or reworded server sentence needs a token whose English
+  is the sentence exactly.
 
 ### The Bengali words
 
@@ -312,9 +332,10 @@ ones a reader meets most, one word each, and `test/l10n/bengali_words_test.dart`
 | --- | --- | --- |
 | a number | Western digits, `12`, `3.12` | ০-৯ |
 | a count | `12টা`, people `3 জন` | `12টি` |
+| a file's size | `12 MB` | এমবি |
 | work (what a quote came from) | উৎস | রচনা, কাজ |
 | quote (all kinds) / book line | উদ্ধৃতি | হাইলাইট, টীকা |
-| standalone quote, the Quotes tab | উক্তি | |
+| a quote on its own, the Quotes tab, a board | উক্তি | উক্তি for a quote of any kind |
 | film, show or game line | সংলাপ | |
 | show / game / cover | শো / গেম / কভার | ধারাবাহিক / খেলা / প্রচ্ছদ |
 | Library (the tab) / the whole collection | গ্রন্থাগার / লাইব্রেরি | |
@@ -339,25 +360,76 @@ popups). A `Material` takes `Elevation.of(context, lift)` and `Elevation.shadowO
 `Elevation.boxShadowsOf`. A row that scrolls sideways is an `EdgeFadeRow` (or a lazy list inside an `EdgeFade`), from
 `lib/widgets/edge_fade_row.dart`, which fades measured, side-aware and 26 px wide as the server's `useEdgeScroll` does; give it
 `padding: Elevation.room` when its children are raised pills shorter than a chip. `test/widgets/edge_fade_rule_test.dart` fails on a bare
-sideways scroller.
+sideways scroller. Chips that wrap onto rows are a `ChipWrap` (`lib/widgets/chip_wrap.dart`), not a `Wrap`: a chip keeps air round its pill
+for the finger, and a plain `Wrap` stands the rows 16 or more apart where the chips in a row are 8 apart.
 
 **The top of a page floats, as one surface** (ADR-0119, after Lexodle's; ADR-0121). The bar has no background: `ShellAppBar` puts its back
 button, its title, its actions and its tab row in one `TopBarUnit` in the tab bar's dress, and casts `TopEdgeShadow` (`Elevation.topEdge`)
 from the top of the screen; the page fades out under the unit's foot by `Elevation.edgeEase`, as it does under the tabs (`FadeUnderTheBar`).
 A screen with a `ShellAppBar` sets `extendBodyBehindAppBar: true` and builds its body in `UnderTheBar`; a tab with a top of its own (Home,
 the boards) floats it over its page with `UnderTopBar`. The Boards tab's header is one `TopBarUnit` holding the board's name, the search all
-boards share (`TopBarSearch`) and what the board on screen adds through its `BoardTopSlot` (`lib/screens/board_top.dart`). Either way the list starts at `PageHead.of(context)` (or
-`PageHead.under(context, padding)`), the top's twin of `PageFoot`, and nothing is drawn behind the status bar. Every add button is a
-`FloatingButton` (`lib/widgets/floating_button.dart`), which `test/widgets/floating_button_rule_test.dart` holds to. While the server cannot be
+boards share (`TopBarSearch`) and what the board on screen adds through its `BoardTopSlot` (`lib/screens/board_top.dart`), in a `SearchTop`, which holds its text on a short phone (ADR-0143). Either way the list starts at `PageHead.of(context)` (or
+`PageHead.under(context, padding)`), the top's twin of `PageFoot`, and nothing is drawn behind the status bar. Every floating add button is a
+`FloatingButton` (`lib/widgets/floating_button.dart`), which `test/widgets/floating_button_rule_test.dart` holds to: a small round one,
+placed with `FloatingButton.location`, while a list whose rows carry buttons at their end adds from its top bar (ADR-0128, and a board's list
+of quotes, ADR-0144). What a fetch, a lookup or a sync came to is worded and raised by `lib/widgets/outcome.dart` and nowhere else
+(ADR-0159). A message is raised with `ScaffoldMessenger` as anywhere; `AppMessenger` (`lib/widgets/message_bar.dart`) times it and tells the pages the room it takes, and a page with its
+own `Scaffold` and neither `UnderTheBar` nor `DetailFrame` puts its body in `AboveTheMessage` (ADR-0141). While the server cannot be
 reached or answers with errors (`OfflineCache.link`, told by every paired request), Home and the shelves carry `OfflineStrip` as the top's
-last row, or as a top of its own on Home (ADR-0122).
+last row, or as a top of its own on Home (ADR-0122), and a popup (`DetailFrame`) carries it under its header (ADR-0138).
+
+**A dialog is drawn one way** (ADR-0132). `buildTheme` sets every dialog's width and title; stacked fields go in `DialogFields` and a password or
+key in `PasswordField` (`lib/widgets/dialogs.dart`); a dialog that lays itself out (a date picker, a page opened as a card) takes
+`ownDialogWidth` or `ownWidthDialog`. It ends in words: a text button to leave, a filled button naming the act. A page or a sheet takes
+the same `PasswordField` for a password or a key.
+
+**A date or a year is taken by one field** (ADR-0158, `lib/widgets/date_field.dart`): `DateBox` with a `DateController` in a form or a
+dialog, `InlineDate` in a page's row. Where one field differs from another (how fine, BCE, Circa, the range) it is a `DateSpec`, never a second
+widget; `test/widgets/one_date_field_test.dart` fails on a date asked for any other way. The value itself is a `PartialDate`
+(`lib/text/partial_date.dart`), and `lib/text/human_date.dart` says it in words.
+
+**A list under a bar searches and switches in the bar** (ADR-0137): the search is a `BarSearch` (`lib/widgets/bar_search.dart`), tabs whose names
+must be read whole are `SharingTabs` (`lib/widgets/sharing_tabs.dart`), a figure is kept with its noun by `unbroken` (`lib/l10n/l10n.dart`), and
+deleting one thing for good is in the row's menu.
+
+**A list row on the listening screens is a `RowCard`** (`lib/widgets/row_card.dart`), with `RowGroupHeading` over a group, so a heading, a
+total and the rows' pictures share one edge; **how a download stands is text, and what stops or deletes it is a red button apart from it**
+(ADR-0134).
+
+**A settings page is groups of rows on cards**: `PrefPage` and `PrefGroup` (`lib/screens/prefs_widgets.dart`); a card built some other
+way wraps its rows in `CardRows`, so each keeps the same room above and below. A row carries one short line, with no full stop, and
+a status or a count is said once (ADR-0136).
+
+**A colour is chosen with `ColourSwatch`** (`lib/widgets/colour_swatch.dart`), a round dot that gets a ring and a tick, and a tag's colour and
+style are drawn as one small `TagMark` (`lib/widgets/tag_mark.dart`). Every popup menu opens under what was pressed (`popupMenuTheme` in
+`buildTheme`), and a menu of choices is made of `CheckItem`s with no `initialValue`, so the tint on the chosen row is the only mark.
+
+**Chips that wrap go in `ChipWrap`** (`lib/widgets/chip_wrap.dart`), which keeps the rows as far apart as the chips in a row. A pill the app
+draws itself goes in it as a `BarePill`, so it gets the air a Material chip already has; without that the rows overlap.
+
+**A text box of several lines that can scroll goes in `FieldEdgeFade`** (`lib/widgets/field_edge_fade.dart`), which fades the words at the
+end that holds more. **One choice of a few is a `FittingSegments`** (`lib/widgets/fitting_segments.dart`): one joined button at any size.
+**A name the reader is there to read is said whole above normal text size** (ADR-0142): its `maxLines` and `overflow` come from
+`nameLines` and `nameOverflow`, a search field's `hintMaxLines` from `hintLines` (`lib/widgets/large_text.dart`). A shelf's titles
+(a card, a cover, a pile) have no line limit at any size (ADR-0151).
+A language is shown in a form by its name (`languageName`) and stored through `languageStored` (`lib/text/language_names.dart`). A dictionary
+word takes its language from `wordLanguage` there, which reads the script where the quote names none (ADR-0135).
+
+**A details card folds its empty rows with `EmptyFold`** (`lib/detail/empty_fold.dart`), on a work's, a person's and a character's page alike
+(ADR-0131).
+
+**A page with its own large name hands `DetailFrame` its key as `bigTitle`**, as a person's and a character's page do: the header stays
+blank until that name has scrolled away, so it is not printed twice. On those pages Reframe is offered only once `canReframe`
+(`lib/people/frame_dialog.dart`) has drawn the kept picture.
 
 **A settings page is drawn one way** (`lib/screens/prefs_widgets.dart`). `PrefPage` is the page, `PrefGroup` a titled card of rows (its
 heading is the one heading style on a settings page), and a setting with a few named values is a `ChoiceTile`, which says the value in force under
 its name and opens a sheet of choices; a dropdown at the end of a settings row is not used. The name above a slider takes `settingTitleStyle`, the
-style of a row's title, so a slider and a row on one card read alike. A form's pick-one field (a quote's Kind, From and Board) is a
+style of a row's title, so a slider and a row on one card read alike. Every row built by hand on a card keeps a list tile's inner margin (`prefInset`), and a
+slider there is wrapped in `CardSliders`, so its track ends on that margin too. A form's pick-one field (a quote's Kind, From and Board) is a
 `DropdownButtonFormField` with its label; the buttons of a screen are one filled button for the press it is for and outlined ones beside it.
-Where a row is filed follows what it is about: Look holds App colours and Materials; how long the Bin keeps things is chosen on the Bin.
+Where a row is filed follows what a reader comes about, and a new one is added to the search's catalogue too
+([ADR-0162](ADR-0162-Settings-Is-Grouped-By-What-A-Reader-Comes-About-And-Searched-In-Both-Languages.md)): Look and language holds App colours and Surfaces and light; how long the Bin keeps things is chosen on the Bin.
 
 To see every screen without a phone, build the browser preview and open it in a phone-sized window (an iPhone user agent shows how the page
 transitions and scrolling feel on iOS):
@@ -450,7 +522,7 @@ The plan is [Plan: listen, read and bookmark](Plan-Listen.md); the decision is [
 | `lib/listen/abs/` | The Audiobookshelf client, models, `AbsAccount` (is it available now), and `GatewayAbsClient`/`AbsGateway` (every call goes through the Tippani server, ADR-0053, ADR-0059) |
 | `lib/listen/player/` | The Dart side of the native player: snapshots, controller, settings, downloads, bookmark clips and their pipeline into the annotations |
 | `lib/listen/mirror/` | Making the books of a library into works with audio editions (matching, `editions.db`, undo) |
-| `lib/screens/listen/` | The screens: browse, a book, the player, the sheets, the mini player, Downloads, the Bookmarks list (a tab of Import and checks, beside Imports), Listening settings, the mirror section |
+| `lib/screens/listen/` | The screens: browse, a book, the player, the sheets, the mini player, the Listen tab, the Bookmarks list (a tab of Import and checks, beside Imports), Listening settings, the mirror section |
 | `android/app/src/main/kotlin/.../listen/` | The service, the chapter player, Audiobookshelf over HTTP with the one token refresh, downloads, the Android Auto tree, clips (`clips/`) and widgets (`widget/`) |
 | `android/app/src/main/kotlin/.../AbsVault.kt` | The Keystore vault (the server address and device token; it deletes the old Audiobookshelf sign-ins) |
 | `android/app/src/main/kotlin/.../TippaniServer.kt` | The player's own encrypted copy of the Tippani server address and device token, set and cleared by Dart's `SettingsStore` through `lib/settings/server_mirror.dart` (ADR-0056) |
@@ -461,7 +533,7 @@ The plan is [Plan: listen, read and bookmark](Plan-Listen.md); the decision is [
 
 | Sign | Likely cause |
 |---|---|
-| "Sign in again" | The server's Audiobookshelf connection needs the password again: Settings > Server > Audiobookshelf |
+| "Sign in again" | The server's Audiobookshelf connection needs the password again: Settings > Connections > Audiobookshelf |
 | Nothing mirrors | No library is ticked on the Audiobookshelf page: nothing mirrors by default |
 | Downloads wait | Wi-Fi only is on (the default) and the network is metered |
 | Bookmarks wait for words | Below 15% battery, a book is playing, or the phone is hot; the work page's bookmarks card says which |

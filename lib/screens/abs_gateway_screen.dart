@@ -1,3 +1,9 @@
+import '../listen/listen_kit.dart';
+import '../listen/listen_scope.dart';
+import 'listen/mirror_section.dart';
+
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../widgets/problem_note.dart';
@@ -7,12 +13,22 @@ import '../api/api_client.dart';
 import '../api/capabilities.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
+import '../l10n/server_words.dart';
 import '../listen/abs/abs_account.dart';
 import '../theme/material_surface.dart';
 import '../widgets/address_fields.dart';
+import '../widgets/account_line.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/group_card.dart';
+import '../widgets/outcome.dart';
+import '../widgets/page_foot.dart';
 import 'background_queue.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
+import 'pair_screen.dart';
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
+import '../widgets/busy_button.dart';
 
 /// Runs one call on the Tippani server's Audiobookshelf routes. The screen asks through this so a test can answer
 /// without a network.
@@ -38,11 +54,14 @@ Future<void> openAbsServerSettings(
   AbsAccount? phone,
 ) => Navigator.of(context).push(
   MaterialPageRoute<void>(
-    builder: (_) => AbsGatewayScreen(
-      call: absGatewayCallFor(controller),
-      capabilities: controller.check?.capabilities,
-      phone: phone,
-    ),
+    // a phone with a server and no pairing cannot read or change the connection: pairing is what it needs first
+    builder: (_) => controller.serverUrl != null && !controller.paired
+        ? PairScreen(controller: controller)
+        : AbsGatewayScreen(
+            call: absGatewayCallFor(controller),
+            capabilities: controller.check?.capabilities,
+            phone: phone,
+          ),
   ),
 );
 
@@ -84,6 +103,9 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   Set<String> _chosen = {};
   bool _loading = true;
   bool _connecting = false;
+
+  /// A press of Sync now that the server has not answered yet.
+  bool _starting = false;
   bool _disconnecting = false;
 
   /// The server's words when the connection could not be read.
@@ -95,9 +117,15 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   /// Under the password: why the server turned the sign-in down.
   String? _formProblem;
 
-  /// One line under the buttons that stays until the next action: "Sync started", or why an action failed.
+  /// One line under the buttons that stays until the next action: how a sync went, or why an action failed.
   String? _message;
   bool _messageIsProblem = false;
+
+  /// The press of Sync now being followed, so only the latest says how it went.
+  int _press = 0;
+
+  /// How a followed run failed, as said under the buttons: the card's line about the last run says nothing twice.
+  String? _runSaid;
 
   bool get _gateway => serverHasAbsGateway(widget.capabilities);
 
@@ -122,7 +150,9 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   }
 
   String _words(Object e) {
-    if (e is ApiException && e.detail.trim().isNotEmpty) return e.detail.trim();
+    if (e is ApiException && e.detail.trim().isNotEmpty) {
+      return serverWords(e.detail.trim());
+    }
     return context.tr('app.abs_gateway.refused');
   }
 
@@ -144,7 +174,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       setState(() {
         _loading = false;
         // a plain sentence; the server's raw words wait behind Details
-        _loadProblem = context.tr('app.abs_gateway.cannot_read');
+        _loadProblem = causeWords(context, e);
         _loadDetail = serverWordsOf(e);
       });
     }
@@ -208,7 +238,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       );
       return;
     }
-    _connecting = true;
+    setState(() => _connecting = true);
     final user = _user.text.trim();
     final password = _password.text;
     setState(() {
@@ -230,13 +260,13 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       _password.clear();
       setState(() => _formProblem = _words(e));
     } finally {
-      _connecting = false;
+      if (mounted) setState(() => _connecting = false);
     }
   }
 
   Future<void> _disconnect() async {
     if (_disconnecting) return;
-    _disconnecting = true;
+    setState(() => _disconnecting = true);
     final was = _status;
     setState(() => _message = null);
     try {
@@ -256,7 +286,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       if (!mounted) return;
       setState(() => _flag(_words(e)));
     } finally {
-      _disconnecting = false;
+      if (mounted) setState(() => _disconnecting = false);
     }
   }
 
@@ -279,8 +309,19 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   }
 
   void _syncNow() {
-    setState(() => _message = null);
+    setState(() {
+      _message = null;
+      _starting = true;
+    });
+    final press = ++_press;
     _queue.add(() async {
+      var before = _status?.lastRunAt ?? '';
+      try {
+        // a run since this one is what the press asked for
+        before = (await widget.call((a) => a.status())).lastRunAt;
+      } on Object {
+        // the one on the screen will do
+      }
       try {
         await widget.call((a) => a.syncNow());
         if (!mounted) return;
@@ -288,9 +329,41 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
           _message = context.tr('app.abs_gateway.sync_started');
           _messageIsProblem = false;
         });
+        unawaited(_follow(press, before));
       } on Object catch (e) {
-        if (mounted) setState(() => _flag(_words(e)));
+        if (mounted) setState(() => _flag(syncedWords(why: _words(e))));
+      } finally {
+        if (mounted && press == _press) setState(() => _starting = false);
       }
+    });
+  }
+
+  /// Says how the sync just asked for went, once the server has run it.
+  Future<void> _follow(int press, String before) async {
+    bool wanted() => mounted && press == _press;
+    final end = await syncOutcome(
+      before: before,
+      alive: wanted,
+      read: () async {
+        final s = await widget.call((a) => a.status());
+        // a change still going out is drawn from the screen's own state until it lands
+        if (!s.syncing && wanted() && !_queue.working) {
+          setState(() => _status = s);
+        }
+        return (
+          running: s.syncing,
+          ranAt: s.lastRunAt,
+          failed: s.lastOutcome.isNotEmpty && s.lastOutcome != 'ok',
+          why: s.lastMessage,
+        );
+      },
+    );
+    // nothing else has been done on the screen in the meantime
+    if (end == null || !wanted()) return;
+    setState(() {
+      _message = end.words;
+      _messageIsProblem = end.failed;
+      _runSaid = end.failed ? end.words : null;
     });
   }
 
@@ -319,31 +392,46 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.abs_gateway.title'))),
       body: UnderTheBar(
-        builder: (context) => ListView(
-          padding: PageHead.under(context, const EdgeInsets.all(16)),
-          children: [if (!_gateway) ..._tooOld(context) else ..._body(context)],
-        ),
+        builder: (context) => _gateway && !_loading && _loadProblem != null
+            ? ProblemState(
+                title: context.tr('app.abs_gateway.cannot_read'),
+                cause: _loadProblem!,
+                detail: _loadDetail,
+                onRetry: _load,
+                retryLabel: context.tr('app.abs_gateway.try_again'),
+              )
+            : ListView(
+                padding: PageHead.under(
+                  context,
+                  // the last card ends clear of the gesture bar
+                  EdgeInsets.fromLTRB(16, 16, 16, PageFoot.of(context)),
+                ),
+                children: [
+                  if (!_gateway) ..._tooOld(context) else ..._body(context),
+                  if (_mirrored(context) case final kit?)
+                    MirrorSection(kit: kit),
+                ],
+              ),
       ),
     );
   }
 
+  /// The kit whose libraries can be shown in the library from here: the server's Audiobookshelf is connected and
+  /// signed in, and this phone has a library to mirror into.
+  ListenKit? _mirrored(BuildContext context) {
+    final s = _status;
+    if (s == null || !s.connected || s.needsLogin) return null;
+    final kit = ListenScope.of(context)?.kit;
+    return kit?.mirror != null && kit!.abs.available ? kit : null;
+  }
+
   List<Widget> _tooOld(BuildContext context) => [
-    Text(serverNeedsWords(ServerFeature.audiobookshelf)),
+    Text(serverNeedsWords(ServerFeature.audiobookshelf, widget.capabilities)),
   ];
 
   List<Widget> _body(BuildContext context) {
     final s = _status;
-    if (_loading) return const [LinearProgressIndicator()];
-    if (_loadProblem != null || s == null) {
-      return [
-        ProblemNote(
-          message: _loadProblem ?? context.tr('app.abs_gateway.cannot_read'),
-          detail: _loadDetail,
-          onRetry: _load,
-          retryLabel: context.tr('app.abs_gateway.try_again'),
-        ),
-      ];
-    }
+    if (_loading || s == null) return const [LinearProgressIndicator()];
     return [
       if (s.offline) ...[
         Text(context.tr('app.abs_gateway.offline')),
@@ -357,51 +445,41 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   }
 
   List<Widget> _form(BuildContext context, AbsConnection s) {
-    final scheme = Theme.of(context).colorScheme;
     return [
-      Text(
+      ErrorLine(
         s.needsLogin
             ? context.tr('app.abs_gateway.needs_login')
             : context.tr('app.abs_gateway.intro'),
-        style: s.needsLogin ? TextStyle(color: scheme.error) : null,
+        failed: s.needsLogin,
       ),
       const SizedBox(height: 16),
       AddressFields(controller: _address),
       const SizedBox(height: 8),
-      TextField(
+      AppTextField(
         controller: _user,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
-        decoration: InputDecoration(
-          labelText: context.tr('app.abs_gateway.username'),
-        ),
+        label: context.tr('app.abs_gateway.username'),
       ),
-      const SizedBox(height: 8),
-      TextField(
+      const SizedBox(height: 16),
+      PasswordField(
         controller: _password,
-        obscureText: true,
-        textCapitalization: TextCapitalization.none,
-        autocorrect: false,
-        enableSuggestions: false,
+        label: context.tr('app.abs_gateway.password'),
+        errorText: _formProblem,
         onSubmitted: (_) => _connect(),
-        decoration: InputDecoration(
-          labelText: context.tr('app.abs_gateway.password'),
-          errorText: _formProblem,
-          errorMaxLines: 6,
-        ),
       ),
       const SizedBox(height: 16),
       Align(
         alignment: Alignment.centerLeft,
-        child: FilledButton(
+        child: BusyButton(
+          busy: _connecting,
           onPressed: _connect,
-          child: Text(
-            context.tr(
-              s.needsLogin
-                  ? 'app.abs_gateway.sign_in'
-                  : 'app.abs_gateway.connect',
-            ),
+          label: context.tr(
+            s.needsLogin
+                ? 'app.abs_gateway.sign_in'
+                : 'app.abs_gateway.connect',
           ),
+          busyLabel: context.tr('app.gateway.connecting'),
         ),
       ),
     ];
@@ -414,99 +492,98 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
         ? context.tr('app.abs_gateway.never_synced')
         : context.tr('app.abs_gateway.last_sync', {
             'when': _when(s.lastRunAt),
-            'linked': s.linked,
-            'missing': s.missing,
+            'linked': countText(s.linked),
+            'missing': countText(s.missing),
           });
     final failed = s.lastOutcome.isNotEmpty && s.lastOutcome != 'ok';
     return [
-      SurfaceCard(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      GroupCard(
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Text(
+                context.tr('app.abs_gateway.connected'),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          AccountLine(
+            together: context.tr('app.abs_gateway.account_on', {
+              'user': s.username,
+              'host': _host(s.address),
+            }),
+            account: s.username,
+            server: _host(s.address),
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(last),
+          if (s.syncing) Text(context.tr('app.abs_gateway.syncing')),
+          if (failed &&
+              s.lastMessage.isNotEmpty &&
+              (_message == null || _message != _runSaid))
+            ErrorLine(
+              context.tr('app.abs_gateway.last_failed', {
+                'why': serverWords(s.lastMessage),
+              }),
+            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    context.tr('app.abs_gateway.connected'),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                    ),
-                  ),
-                ),
+              BusyButton(
+                busy: _starting,
+                onPressed: _syncNow,
+                label: context.tr('app.abs_gateway.sync_now'),
+                busyLabel: context.tr('app.gateway.starting_sync'),
               ),
-              const SizedBox(height: 8),
-              Text(
-                context.tr('app.abs_gateway.account_on', {
-                  'user': s.username,
-                  'host': _host(s.address),
-                }),
-                style: theme.textTheme.titleMedium,
+              BusyButton(
+                outlined: true,
+                busy: _disconnecting,
+                onPressed: _disconnect,
+                label: context.tr('app.abs_gateway.disconnect'),
+                busyLabel: context.tr('app.gateway.disconnecting'),
               ),
-              const SizedBox(height: 4),
-              Text(last),
-              if (s.syncing) Text(context.tr('app.abs_gateway.syncing')),
-              if (failed && s.lastMessage.isNotEmpty)
-                Text(
-                  context.tr('app.abs_gateway.last_failed', {
-                    'why': s.lastMessage,
-                  }),
-                  style: TextStyle(color: scheme.error),
-                ),
             ],
           ),
-        ),
-      ),
-      const SizedBox(height: 16),
-      Text(
-        context.tr('app.abs_gateway.libraries'),
-        style: theme.textTheme.titleSmall,
-      ),
-      if (_libraries.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(context.tr('app.abs_gateway.no_libraries')),
-        ),
-      for (final l in _libraries)
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text(l.name),
-          value: _chosen.contains(l.id),
-          onChanged: (v) => _toggle(l, v ?? false),
-        ),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          FilledButton(
-            onPressed: _syncNow,
-            child: Text(context.tr('app.abs_gateway.sync_now')),
-          ),
-          OutlinedButton(
-            onPressed: _disconnect,
-            child: Text(context.tr('app.abs_gateway.disconnect')),
-          ),
+          const SizedBox(height: 8),
+          Text(context.tr('app.abs_gateway.disconnect_note')),
+          if (_message != null) ...[
+            const SizedBox(height: 12),
+            ErrorLine(_message!, failed: _messageIsProblem),
+          ],
         ],
       ),
-      const SizedBox(height: 8),
-      Text(context.tr('app.abs_gateway.disconnect_note')),
-      if (_message != null) ...[
-        const SizedBox(height: 12),
-        Text(
-          _message!,
-          style: _messageIsProblem ? TextStyle(color: scheme.error) : null,
-        ),
-      ],
+      const SizedBox(height: GroupCard.gap),
+      GroupCard(
+        children: [
+          Text(
+            context.tr('app.abs_gateway.libraries'),
+            style: theme.textTheme.titleSmall,
+          ),
+          if (_libraries.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(context.tr('app.abs_gateway.no_libraries')),
+            ),
+          for (final l in _libraries)
+            AppCheckRow(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.name),
+              value: _chosen.contains(l.id),
+              onChanged: (v) => _toggle(l, v ?? false),
+            ),
+        ],
+      ),
     ];
   }
 }

@@ -20,7 +20,11 @@ class GapWork {
     this.gaps = const [],
     this.quotes = 0,
     this.mediaType = '',
+    this.local = false,
   });
+
+  /// Whether [id] is the phone's own, for a work listed from this phone rather than by the server.
+  final bool local;
 
   /// 'book' or 'movie' (a film, show or game).
   final String kind;
@@ -68,12 +72,16 @@ class FieldDiff {
     this.fresh,
     this.source = '',
     this.alts = const [],
+    this.yours = false,
   });
 
   final String field;
   final Object? stored, fresh;
   final String source;
   final List<FieldAlt> alts;
+
+  /// A month and day the reader set or cleared: offered, never ticked for them.
+  final bool yours;
 
   static FieldDiff? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -84,6 +92,7 @@ class FieldDiff {
       stored: j['stored'],
       fresh: j['fresh'],
       source: _s(j['source']),
+      yours: j['yours'] == true,
       alts: [
         if (j['alts'] is List)
           for (final a in j['alts'] as List)
@@ -103,10 +112,14 @@ class ReverifyItem {
     this.source = '',
     this.error = '',
     this.diffs = const [],
+    this.needsKey = false,
   });
 
   final String type, title, status, source, error;
   final int id;
+
+  /// Set by this phone's own check where typing a key would help (ADR-0156); a server never says it.
+  final bool needsKey;
   final List<FieldDiff> diffs;
 
   bool get checked => status == 'ok';

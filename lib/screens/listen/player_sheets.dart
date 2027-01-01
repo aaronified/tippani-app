@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme/danger.dart';
 
@@ -10,16 +11,39 @@ import '../../listen/player/listen_prefs.dart';
 import '../../theme/tabler.dart';
 import '../library_widgets.dart' show EmptyState;
 import 'listen_format.dart';
+import '../../widgets/chip_wrap.dart';
+import '../../widgets/message_bar.dart';
+import '../../widgets/app_field.dart';
+import '../../widgets/toggles.dart';
+import '../../widgets/app_chip.dart';
+import '../../widgets/dialogs.dart';
 
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       // every sheet spans the screen: one sized to its content stood inset while the next spanned it
       builder: (context) =>
           SizedBox(width: double.infinity, child: builder(context)),
     );
+
+/// A sheet's name, where the app's other sheets put theirs: at the start of the line.
+class _SheetTitle extends StatelessWidget {
+  const _SheetTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+    child: SizedBox(
+      width: double.infinity,
+      child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+    ),
+  );
+}
 
 /// Playback speed: presets and a stepper in tenths, from 0.5 to 2.
 Future<void> showSpeedSheet(BuildContext context, ListenKit kit) =>
@@ -40,15 +64,12 @@ class _SpeedSheet extends StatelessWidget {
         void set(double v) =>
             kit.player.setSpeed((v.clamp(0.5, 2.0) * 10).round() / 10);
         return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: const EdgeInsets.only(bottom: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                context.tr('app.listen.speed_title'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
+              _SheetTitle(context.tr('app.listen.speed_title')),
+              const SizedBox(height: 4),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -73,17 +94,18 @@ class _SpeedSheet extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final p in presets)
-                    ChoiceChip(
-                      label: Text(speedLabel(p)),
-                      selected: (speed - p).abs() < 0.05,
-                      onSelected: (_) => set(p),
-                    ),
-                ],
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ChipWrap(
+                  children: [
+                    for (final p in presets)
+                      AppChip.choice(
+                        label: Text(speedLabel(p)),
+                        selected: (speed - p).abs() < 0.05,
+                        onSelected: (_) => set(p),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -110,15 +132,12 @@ class _SleepSheet extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(context.tr('app.listen.sleep_custom')),
-        content: TextField(
+        content: AppTextField(
           controller: field,
           autofocus: true,
           keyboardType: TextInputType.number,
           textCapitalization: TextCapitalization.none,
-          decoration: InputDecoration(
-            suffixText: context.tr('app.listen.minutes_unit'),
-            border: const OutlineInputBorder(),
-          ),
+          suffixText: context.tr('app.listen.minutes_unit'),
         ),
         actions: [
           TextButton(
@@ -148,15 +167,12 @@ class _SleepSheet extends StatelessWidget {
         final running =
             s?.sleepRemaining != null || (s?.sleepEndOfChapter ?? false);
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: const EdgeInsets.only(bottom: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                context.tr('app.listen.sleep_title'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
+              _SheetTitle(context.tr('app.listen.sleep_title')),
+              const SizedBox(height: 4),
               if (running) ...[
                 if (s?.sleepRemaining != null)
                   Text(
@@ -191,33 +207,34 @@ class _SleepSheet extends StatelessWidget {
                   child: Text(context.tr('app.listen.sleep_cancel')),
                 ),
               ] else ...[
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final m in minutes)
-                      ActionChip(
-                        label: Text(
-                          context.tr('app.listen.sleep_minutes', {'n': m}),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: ChipWrap(
+                    children: [
+                      for (final m in minutes)
+                        AppChip.action(
+                          label: Text(
+                            context.tr('app.listen.sleep_minutes', {'n': m}),
+                          ),
+                          onPressed: () async {
+                            await kit.player.setSleepTimer(minutes: m);
+                            if (context.mounted) Navigator.pop(context);
+                          },
                         ),
-                        onPressed: () async {
-                          await kit.player.setSleepTimer(minutes: m);
-                          if (context.mounted) Navigator.pop(context);
-                        },
+                      if (s?.hasChapters ?? false)
+                        AppChip.action(
+                          label: Text(context.tr('app.listen.sleep_chapter')),
+                          onPressed: () async {
+                            await kit.player.setSleepTimer(endOfChapter: true);
+                            if (context.mounted) Navigator.pop(context);
+                          },
+                        ),
+                      AppChip.action(
+                        label: Text(context.tr('app.listen.sleep_custom')),
+                        onPressed: () => _custom(context),
                       ),
-                    if (s?.hasChapters ?? false)
-                      ActionChip(
-                        label: Text(context.tr('app.listen.sleep_chapter')),
-                        onPressed: () async {
-                          await kit.player.setSleepTimer(endOfChapter: true);
-                          if (context.mounted) Navigator.pop(context);
-                        },
-                      ),
-                    ActionChip(
-                      label: Text(context.tr('app.listen.sleep_custom')),
-                      onPressed: () => _custom(context),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ],
@@ -248,12 +265,8 @@ class _ChaptersSheet extends StatelessWidget {
       maxChildSize: 0.95,
       builder: (context, scroll) => Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              context.tr('app.listen.chapters_count', {'n': s.chapters.length}),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+          _SheetTitle(
+            context.tr('app.listen.chapters_count', {'n': s.chapters.length}),
           ),
           Expanded(
             child: ListView.builder(
@@ -317,6 +330,9 @@ class _BookmarksSheet extends StatefulWidget {
 }
 
 class _BookmarksSheetState extends State<_BookmarksSheet> {
+  /// The sheet's own message bar: one raised on the screen under the sheet would be drawn behind it.
+  final _messages = GlobalKey<ScaffoldMessengerState>();
+
   AbsClient? _client;
   List<AbsBookmark> _marks = const [];
   Object? _error;
@@ -374,14 +390,16 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(context.tr('app.listen.new_bookmark')),
-        content: TextField(
+        content: AppTextField(
           controller: field,
           autofocus: true,
+          // the date the note starts as is wider than the box on a narrow phone: it wraps, so all of it is read
+          maxLines: null,
+          keyboardType: TextInputType.text,
+          textInputAction: TextInputAction.done,
+          inputFormatters: [FilteringTextInputFormatter.singleLineFormatter],
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            labelText: context.tr('app.listen.bookmark_note'),
-            border: const OutlineInputBorder(),
-          ),
+          label: context.tr('app.listen.bookmark_note'),
         ),
         actions: [
           TextButton(
@@ -412,30 +430,19 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
           ),
         ]..sort((a, b) => a.time.compareTo(b.time));
       });
-      ScaffoldMessenger.of(context).showSnackBar(
+      _messages.currentState?.showSnackBar(
         SnackBar(content: Text(context.tr('app.listen.bookmark_added'))),
       );
     }
   }
 
   Future<void> _delete(AbsBookmark m) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.listen.remove_bookmark')),
-        content: Text(m.title),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.listen.remove')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.listen.remove_bookmark'),
+      body: m.title,
+      yes: context.tr('app.listen.remove'),
+      danger: true,
     );
     if (yes != true) return;
     try {
@@ -461,86 +468,94 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
           expand: false,
           initialChildSize: 0.6,
           maxChildSize: 0.95,
-          builder: (context, scroll) => Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(
-                  context.tr('app.listen.your_bookmarks'),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              Expanded(
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView(
-                        controller: scroll,
-                        children: [
-                          if (_error != null)
-                            Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Text(
-                                context.tr('app.listen.bookmarks_offline'),
-                              ),
-                            ),
-                          if (_marks.isEmpty && _error == null)
-                            EmptyState(
-                              icon: Ti.bookmark,
-                              title: context.tr('app.listen.no_bookmarks'),
-                            ),
-                          for (final m in _marks)
-                            ListTile(
-                              leading: Icon(
-                                Ti.bookmark,
-                                color: m.time == now ? scheme.primary : null,
-                              ),
-                              title: Text(m.title),
-                              subtitle: Text(
-                                clock(
-                                  atSpeed(
-                                    m.time.toDouble(),
-                                    speed,
-                                    scale: kit.prefs.scaleBySpeed,
+          builder: (context, scroll) => AppMessenger(
+            key: _messages,
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              body: AboveTheMessage(
+                child: Column(
+                  children: [
+                    _SheetTitle(context.tr('app.listen.your_bookmarks')),
+                    Expanded(
+                      child: _loading
+                          ? const Center(child: CircularProgressIndicator())
+                          : ListView(
+                              controller: scroll,
+                              children: [
+                                if (_error != null)
+                                  Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Text(
+                                      context.tr(
+                                        'app.listen.bookmarks_offline',
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                              trailing: IconButton(
-                                tooltip: context.tr(
-                                  'app.listen.remove_bookmark',
-                                ),
-                                icon: Icon(
-                                  Ti.trash,
-                                  color: dangerColor(context),
-                                ),
-                                onPressed: () => _delete(m),
-                              ),
-                              onTap: () {
-                                kit.player.seek(m.time.toDouble());
-                                Navigator.pop(context);
-                              },
+                                if (_marks.isEmpty && _error == null)
+                                  EmptyState(
+                                    icon: Ti.bookmark,
+                                    title: context.tr(
+                                      'app.listen.no_bookmarks',
+                                    ),
+                                  ),
+                                for (final m in _marks)
+                                  ListTile(
+                                    leading: Icon(
+                                      Ti.bookmark,
+                                      color: m.time == now
+                                          ? scheme.primary
+                                          : null,
+                                    ),
+                                    title: Text(m.title),
+                                    subtitle: Text(
+                                      clock(
+                                        atSpeed(
+                                          m.time.toDouble(),
+                                          speed,
+                                          scale: kit.prefs.scaleBySpeed,
+                                        ),
+                                      ),
+                                    ),
+                                    trailing: IconButton(
+                                      tooltip: context.tr(
+                                        'app.listen.remove_bookmark',
+                                      ),
+                                      icon: Icon(
+                                        Ti.trash,
+                                        color: dangerColor(context),
+                                      ),
+                                      onPressed: () => _delete(m),
+                                    ),
+                                    onTap: () {
+                                      kit.player.seek(m.time.toDouble());
+                                      Navigator.pop(context);
+                                    },
+                                  ),
+                              ],
                             ),
-                        ],
-                      ),
-              ),
-              if (!exists)
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: s == null ? null : _create,
-                        icon: const Icon(Ti.bookmark),
-                        label: Text(
-                          context.tr('app.listen.create_bookmark_at', {
-                            'time': clock(kit.player.position),
-                          }),
+                    ),
+                    if (!exists)
+                      SafeArea(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: s == null ? null : _create,
+                              icon: const Icon(Ti.bookmark),
+                              label: Text(
+                                context.tr('app.listen.create_bookmark_at', {
+                                  'time': clock(kit.player.position),
+                                }),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
-            ],
+              ),
+            ),
           ),
         );
       },
@@ -566,17 +581,18 @@ class _SettingsSheet extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SwitchListTile(
+            _SheetTitle(context.tr('app.listen.player_settings')),
+            AppSwitchRow(
               title: Text(context.tr('app.listen.total_track')),
               value: p.totalTrack,
               onChanged: p.setTotalTrack,
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.chapter_track')),
               value: p.chapterTrack,
               onChanged: p.setChapterTrack,
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.scale_elapsed')),
               value: p.scaleBySpeed,
               onChanged: p.setScaleBySpeed,
@@ -591,13 +607,13 @@ class _SettingsSheet extends StatelessWidget {
               value: p.jumpForward,
               onChanged: p.setJumpForward,
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.auto_rewind')),
               // kept as "turned off" so a stored choice reads the same; shown as what it does when on
               value: !p.disableAutoRewind,
               onChanged: (on) => p.setDisableAutoRewind(!on),
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.fade_before_sleep')),
               value: !p.disableFade,
               onChanged: (on) => p.setDisableFade(!on),
@@ -622,10 +638,8 @@ class _JumpTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     title: Text(title),
-    trailing: DropdownButton<int>(
-      icon: const Icon(Ti.chevronDown),
+    trailing: AppDropdown<int>.inline(
       value: ListenPrefs.jumpChoices.contains(value) ? value : 10,
-      underline: const SizedBox.shrink(),
       items: [
         for (final s in ListenPrefs.jumpChoices)
           DropdownMenuItem(value: s, child: Text(jumpLabel(context.tr, s))),

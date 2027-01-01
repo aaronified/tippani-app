@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/floating_button.dart';
-
+import '../widgets/message_bar.dart';
 import '../theme/danger.dart';
 
 import '../anthologies/anthologies.dart';
@@ -15,14 +14,23 @@ import '../tags/tag_ops.dart';
 import '../tags/tag_service.dart';
 import 'filtered_quotes_screen.dart';
 import 'library_widgets.dart';
-import 'quote_form_screen.dart' show quoteColour;
+import 'quote_form_screen.dart' show quoteColour, quoteColourName;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../widgets/edge_fade_row.dart';
 import '../theme/material_surface.dart';
 import 'background_queue.dart';
-import '../theme/elevation.dart';
 import '../widgets/page_foot.dart';
+import '../widgets/check_item.dart';
 import '../text/soft_breaks.dart';
+import '../widgets/bar_search.dart';
+import '../widgets/chip_wrap.dart';
+import '../widgets/colour_swatch.dart';
+import '../widgets/tag_mark.dart';
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
 
 class _Row {
   _Row(this.name, this.local, this.server);
@@ -192,14 +200,12 @@ class _TagsScreenState extends State<TagsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: TextField(
+        content: AppTextField(
           textCapitalization: TextCapitalization.none,
           controller: c,
           autofocus: true,
           maxLength: 64,
-          decoration: InputDecoration(
-            labelText: context.tr('app.tags.tag_name'),
-          ),
+          label: context.tr('app.tags.tag_name'),
           onSubmitted: (v) => Navigator.of(context).pop(v),
         ),
         actions: [
@@ -264,80 +270,77 @@ class _TagsScreenState extends State<TagsScreen> {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => StatefulBuilder(
         builder: (context, setSheet) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                BreakableText(
-                  context.tr('app.search.name', {'name': r.name}),
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  context.tr('common.field.colour.label'),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 10,
-                  children: [
-                    for (final c in quoteColors)
-                      Semantics(
-                        button: true,
-                        selected: c == colour,
-                        label: c,
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () => setSheet(() => colour = c),
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: quoteColour(c),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                width: c == colour ? 3 : 1,
-                                color: c == colour
-                                    ? Theme.of(context).colorScheme.onSurface
-                                    : Theme.of(context).colorScheme.outline,
-                              ),
-                            ),
-                          ),
+          // Save stays at the foot: at large text a long name and the choices are taller than the sheet (ADR-0147)
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                child: VerticalEdgeFade(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        BreakableText(
+                          context.tr('app.search.name', {'name': r.name}),
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
-                      ),
-                  ],
+                        const SizedBox(height: 16),
+                        Text(
+                          context.tr('common.field.colour.label'),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          children: [
+                            for (final c in quoteColors)
+                              ColourSwatch(
+                                colour: quoteColour(c),
+                                label: quoteColourName(c),
+                                selected: c == colour,
+                                onTap: () => setSheet(() => colour = c),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          context.tr('common.field.style.label'),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: 8),
+                        ChipWrap(
+                          children: [
+                            for (final s in tagStyles)
+                              AppChip.choice(
+                                label: Text(
+                                  context.tr('vocab.tag-style.$s.label'),
+                                ),
+                                selected: s == style,
+                                onSelected: (_) => setSheet(() => style = s),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  context.tr('common.field.style.label'),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final s in tagStyles)
-                      ChoiceChip(
-                        label: Text(s),
-                        selected: s == style,
-                        onSelected: (_) => setSheet(() => style = s),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Align(
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                child: Align(
                   alignment: Alignment.centerRight,
                   child: FilledButton(
                     onPressed: () => Navigator.of(context).pop(true),
                     child: Text(context.tr('common.action.save.label')),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -356,27 +359,14 @@ class _TagsScreenState extends State<TagsScreen> {
     final what = rows.length == 1
         ? '#${rows.single.name}'
         : '${rows.length} tags';
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.tags.delete_what', {'what': what})),
-        content: Text(
-          n == 0
-              ? context.tr('app.tags.no_quote_wears_it')
-              : trn('app.tags.comes_off', n),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('app.tags.delete_what', {'what': what}),
+      body: n == 0
+          ? context.tr('app.tags.no_quote_wears_it')
+          : trn('app.tags.comes_off', n),
+      yes: context.tr('common.action.delete.label'),
+      danger: true,
     );
     if (sure != true) return;
     _hide([for (final r in rows) r.name]);
@@ -412,7 +402,7 @@ class _TagsScreenState extends State<TagsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final r in rows)
-                  RadioListTile<_Row>(
+                  AppRadioRow<_Row>(
                     value: r,
                     title: BreakableText(
                       context.tr('app.search.name', {'name': r.name}),
@@ -506,6 +496,20 @@ class _TagsScreenState extends State<TagsScreen> {
     ];
     return Scaffold(
       appBar: ShellAppBar(
+        bottom: rows == null || rows.isEmpty
+            ? null
+            : PreferredSize(
+                preferredSize: Size.fromHeight(
+                  BarSearch.heightFor(
+                    context,
+                    context.tr('app.tags.find_a_tag'),
+                  ),
+                ),
+                child: BarSearch(
+                  hintText: context.tr('app.tags.find_a_tag'),
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+              ),
         title: Text(
           selecting
               ? '${picked.length} selected'
@@ -530,91 +534,73 @@ class _TagsScreenState extends State<TagsScreen> {
               icon: Icon(Ti.trash, color: dangerColor(context)),
               onPressed: () => _delete(picked),
             ),
-          ] else
-            PopupMenuButton<_Sort>(
-              tooltip: context.tr('common.filters.sort.aria'),
-              icon: const Icon(Ti.arrowsSort),
-              initialValue: _sort,
-              onSelected: (s) => setState(() => _sort = s),
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: _Sort.name,
-                  child: Text(context.tr('app.tags.by_name')),
-                ),
-                PopupMenuItem(
-                  value: _Sort.used,
-                  child: Text(context.tr('app.tags.most_used')),
-                ),
-              ],
-            ),
+          ] else ...[
+            // in the top bar: a floating button lay on the rows' own menus (ADR-0128)
+            if (_svc != null)
+              IconButton(
+                tooltip: context.tr('tags.new.title'),
+                icon: const Icon(Ti.plus),
+                onPressed: _create,
+              ),
+            // nothing to put in order with no tags
+            if (rows != null && rows.isNotEmpty)
+              PopupMenuButton<_Sort>(
+                tooltip: context.tr('common.filters.sort.aria'),
+                icon: const Icon(Ti.arrowsSort),
+                onSelected: (s) => setState(() => _sort = s),
+                itemBuilder: (_) => [
+                  CheckItem(
+                    value: _Sort.name,
+                    checked: _sort == _Sort.name,
+                    child: Text(context.tr('app.tags.by_name')),
+                  ),
+                  CheckItem(
+                    value: _Sort.used,
+                    checked: _sort == _Sort.used,
+                    child: Text(context.tr('app.tags.most_used')),
+                  ),
+                ],
+              ),
+          ],
         ],
       ),
-      floatingActionButton: _svc == null || selecting
-          ? null
-          : FloatingButton(
-              heroTag: 'add-tag',
-              onPressed: _create,
-              icon: const Icon(Ti.plus),
-              label: Text(context.tr('tags.new.title')),
-            ),
-      body: rows == null
-          ? const Center(child: CircularProgressIndicator())
-          : rows.isEmpty
-          ? EmptyState(
-              foot: PageFoot.of(context, withButton: _svc != null),
-              icon: Ti.tag,
-              title: context.tr('app.library.no_tags_yet'),
-              hint: context.tr('app.tags.tag_a_quote_and_it_appears'),
-            )
-          : Column(
-              children: [
-                if (_queue.working) const LinearProgressIndicator(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Raised(
-                    shape: const StadiumBorder(),
-                    child: TextField(
-                      textCapitalization: TextCapitalization.none,
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(Ti.search),
-                        hintText: context.tr('app.tags.find_a_tag'),
-                        filled: true,
-                        fillColor: scheme.surfaceContainerHigh,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(28),
-                          borderSide: BorderSide.none,
+      body: AboveTheMessage(
+        child: rows == null
+            ? const Center(child: CircularProgressIndicator())
+            : rows.isEmpty
+            ? EmptyState(
+                foot: PageFoot.of(context),
+                icon: Ti.tag,
+                title: context.tr('app.library.no_tags_yet'),
+                hint: context.tr('app.tags.tag_a_quote_and_it_appears'),
+              )
+            : Column(
+                children: [
+                  if (_queue.working) const LinearProgressIndicator(),
+                  if (_note != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      child: Text(
+                        _note!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
                         ),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                      ),
-                      onChanged: (v) => setState(() => _query = v),
-                    ),
-                  ),
-                ),
-                if (_note != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                    child: Text(
-                      _note!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
-                Expanded(
-                  child: ListView(
-                    padding: EdgeInsets.only(
-                      bottom: PageFoot.of(
-                        context,
-                        withButton: _svc != null && !selecting,
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.only(
+                        top: 4,
+                        bottom: PageFoot.of(context),
                       ),
+                      children: [
+                        for (final r in _shown) _tile(context, r, selecting),
+                      ],
                     ),
-                    children: [
-                      for (final r in _shown) _tile(context, r, selecting),
-                    ],
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 
@@ -630,22 +616,10 @@ class _TagsScreenState extends State<TagsScreen> {
         color: on ? scheme.secondaryContainer : null,
         child: ListTile(
           leading: selecting
-              ? Checkbox(value: on, onChanged: (_) => _toggle(r))
-              : Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: colour,
-                    shape: BoxShape.circle,
-                  ),
-                ),
+              ? AppCheckBox(value: on, onChanged: (_) => _toggle(r))
+              : TagMark(colour: colour, style: r.server?.style ?? ''),
           title: BreakableText(context.tr('app.search.name', {'name': r.name})),
-          subtitle: Text(
-            [
-              _count(r.count),
-              if (r.server != null) r.server!.style,
-            ].join(' · '),
-          ),
+          subtitle: Text(_count(r.count)),
           onTap: selecting ? () => _toggle(r) : () => _open(r),
           onLongPress: () => _toggle(r),
           trailing: selecting

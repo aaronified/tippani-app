@@ -1,5 +1,11 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+
+import '../text/human_date.dart';
+import '../library/quote_text.dart' show placeWords;
+import '../account/preferences.dart';
 import '../people/file_art.dart';
 import '../people/people_directory.dart';
 import '../quiz/quiz.dart';
@@ -13,6 +19,8 @@ import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
 import '../widgets/edge_fade_row.dart' show VerticalEdgeFade;
+import '../widgets/message_bar.dart';
+import '../widgets/app_field.dart';
 
 /// Which deck a round is.
 enum QuizMode { daily, practice }
@@ -171,6 +179,30 @@ class _QuizScreenState extends State<QuizScreen> {
     });
   }
 
+  /// The account's "Confirm each answer" (`srSubmit`, off unless the reader turns it on). Off, a tap on a choice is
+  /// the answer; on, the tap only selects and Submit records it. The phone's copy, so it holds with no network.
+  bool _confirms(BuildContext context) => PrefsScope.of(context).srSubmit;
+
+  void _choose(QuizCard c, int i, {required bool confirm}) {
+    if (_graded || _sending) return;
+    setState(() => _picked = i);
+    if (!confirm) _answerChoice(c);
+  }
+
+  void _answerChoice(QuizCard c) {
+    if (_graded || _sending || _picked == null) return;
+    final right = _picked == c.answer;
+    _submit(
+      QuizAnswer(
+        kind: c.kind,
+        id: c.id,
+        result: right ? 'got' : 'forgot',
+        mode: widget.mode.name,
+      ),
+      localCorrect: right,
+    );
+  }
+
   Future<void> _skip() => _submit(
     QuizAnswer(
       kind: _card.kind,
@@ -197,7 +229,7 @@ class _QuizScreenState extends State<QuizScreen> {
             ),
         ],
       ),
-      body: SafeArea(child: _body(context)),
+      body: AboveTheMessage(child: SafeArea(child: _body(context))),
     );
   }
 
@@ -332,34 +364,71 @@ class _QuizScreenState extends State<QuizScreen> {
           ),
         ),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            children: [
-              Text(
-                _stem(c).toUpperCase(),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
+          child: LayoutBuilder(
+            builder: (context, box) => VerticalEdgeFade(
+              child: SingleChildScrollView(
+                // each card starts at its top
+                key: ValueKey(_index),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: _AnswersFirst(
+                  height: box.maxHeight - 12,
+                  least: _leastPrompt(context, c),
+                  hold: _graded || _flipShown,
+                  stem: Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      _stem(c).toUpperCase(),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ),
+                  prompt: _prompt(context, c),
+                  answers: Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (c.isCloze) _clozeInput(context, c),
+                        if (c.isChoice) _options(context, c),
+                        if (c.isFlip) _flip(context, c),
+                      ],
+                    ),
+                  ),
+                  after: _graded
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _verdict(context, c),
+                              _reveal(context, c),
+                            ],
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
               ),
-              const SizedBox(height: 8),
-              _prompt(context, c),
-              const SizedBox(height: 16),
-              if (c.isCloze) _clozeInput(context, c),
-              if (c.isChoice) _options(context, c),
-              if (c.isFlip) _flip(context, c),
-              if (_graded) ...[
-                const SizedBox(height: 12),
-                _verdict(context, c),
-                _reveal(context, c),
-              ],
-            ],
+            ),
           ),
         ),
         _bar(context, c),
       ],
     );
+  }
+
+  /// The least the question is squeezed to for the answers' sake: its card's own room and two and a half lines of the
+  /// quote. "Which quote" has no words to scroll, so it is never squeezed.
+  double _leastPrompt(BuildContext context, QuizCard c) {
+    if (c.direction == 'quote') return double.infinity;
+    final text = MediaQuery.textScalerOf(context);
+    final style = quoteStyle(context, size: 20, height: 1.55);
+    final pills = c.easyChips.length + c.easyPeople.length;
+    return 52 +
+        2.5 * text.scale(style.fontSize ?? 20) * (style.height ?? 1.55) +
+        (pills == 0 ? 0 : 14 + (pills + 1) ~/ 2 * (text.scale(20) + 16));
   }
 
   /// What is shown as the question: the quote (with its blank), or for "which quote" the work it is from.
@@ -404,6 +473,7 @@ class _QuizScreenState extends State<QuizScreen> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
@@ -416,9 +486,13 @@ class _QuizScreenState extends State<QuizScreen> {
             ),
             const SizedBox(height: 12),
             // a long quote scrolls inside its card, so the answers under it are still on the screen
-            _CappedScroll(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.4,
-              child: _clozeText(context, c.shown, style),
+            Flexible(
+              child: VerticalEdgeFade(
+                share: 0.12,
+                child: SingleChildScrollView(
+                  child: _clozeText(context, c.shown, style),
+                ),
+              ),
             ),
             if (c.easyChips.isNotEmpty || c.easyPeople.isNotEmpty) ...[
               const SizedBox(height: 14),
@@ -601,26 +675,32 @@ class _QuizScreenState extends State<QuizScreen> {
       );
     }
     final quoteOption = c.direction == 'quote' || c.direction == 'cloze-mcq';
+    final confirm = _confirms(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         elevation: Elevation.of(context),
         shadowColor: Elevation.shadowOf(context),
         color: bg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: picked && !_graded ? scheme.primary : Colors.transparent,
-            width: 2,
-          ),
+          // an answer not yet told right or wrong has an edge of its own: in a dark theme its fill is nearly the
+          // page's, and it read as loose words
+          side: picked && !_graded
+              ? BorderSide(color: scheme.primary, width: 2)
+              : isAnswer || isWrongPick
+              ? BorderSide.none
+              : BorderSide(color: scheme.outlineVariant),
         ),
         child: InkWell(
           customBorder: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          onTap: _graded || _sending ? null : () => setState(() => _picked = i),
+          onTap: _graded || _sending
+              ? null
+              : () => _choose(c, i, confirm: confirm),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -665,8 +745,8 @@ class _QuizScreenState extends State<QuizScreen> {
         context.tr('app.quiz.from_source', {'source': m.source}),
       [
         if (m.creator.isNotEmpty) m.creator,
-        if (m.year != 0) '${m.year}',
-        if (m.date.isNotEmpty) m.date,
+        if (m.year != 0) yearText(m.year),
+        if (m.date.isNotEmpty) humanPartialDate(m.date),
       ].join(' · '),
       if (m.speaker.isNotEmpty) m.speaker,
     ].where((s) => s.isNotEmpty).toList();
@@ -694,17 +774,15 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   Widget _clozeInput(BuildContext context, QuizCard c) {
-    return TextField(
+    return AppTextField(
       textCapitalization: TextCapitalization.none,
       controller: _field,
       enabled: !_graded && !_sending,
       textInputAction: TextInputAction.done,
       onChanged: (v) => setState(() => _typed = v),
       onSubmitted: (_) => _checkTyped(c),
-      decoration: InputDecoration(
-        labelText: context.tr('quiz.cloze.field.label'),
-        hintText: context.tr('quiz.cloze.placeholder'),
-      ),
+      label: context.tr('quiz.cloze.field.label'),
+      hint: context.tr('quiz.cloze.placeholder'),
     );
   }
 
@@ -743,9 +821,11 @@ class _QuizScreenState extends State<QuizScreen> {
       else if (c.speaker.isNotEmpty)
         c.speaker,
       if (c.chapter.isNotEmpty) c.chapter,
-      if (c.location.isNotEmpty) c.location,
+      // the server sends a location for a book's card only
+      if (c.location.isNotEmpty) placeWords(c.location, book: true),
       if (c.timestamp.isNotEmpty) c.timestamp,
-      if (c.occasionDate.isNotEmpty) c.occasionDate,
+      if (c.occasionDate.isNotEmpty)
+        humanPartialDate(c.occasionDate, circa: c.occasionCirca),
     ];
     return SurfaceCard(
       color: scheme.surfaceContainerHigh,
@@ -943,22 +1023,18 @@ class _QuizScreenState extends State<QuizScreen> {
           _sending ? 'checking…' : context.tr('quiz.cloze.check.label'),
         ),
       );
+    } else if (!_confirms(context)) {
+      // the tap is the answer, so there is no button; its room is kept, so nothing moves when Next arrives
+      primary = const Visibility(
+        visible: false,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: FilledButton(onPressed: null, child: Text('')),
+      );
     } else {
       primary = FilledButton(
-        onPressed: _picked == null || _sending
-            ? null
-            : () {
-                final right = _picked == c.answer;
-                _submit(
-                  QuizAnswer(
-                    kind: c.kind,
-                    id: c.id,
-                    result: right ? 'got' : 'forgot',
-                    mode: widget.mode.name,
-                  ),
-                  localCorrect: right,
-                );
-              },
+        onPressed: _picked == null || _sending ? null : () => _answerChoice(c),
         child: Text(
           context.tr(
             _picked == null ? 'app.quiz.choose_an_answer' : 'app.quiz.submit',
@@ -983,19 +1059,84 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 }
 
-/// At most [maxHeight] tall: what is longer scrolls inside, and the edge it can still scroll toward fades.
-class _CappedScroll extends StatelessWidget {
-  const _CappedScroll({required this.maxHeight, required this.child});
+/// A question's parts one under the other, where the [prompt] is given only what the [stem] and the [answers] leave of
+/// [height] (and never less than [least]), so the answers are on the screen at once. Where even that does not fit,
+/// the page is longer than the screen and scrolls. What comes [after] an answer is not counted, and while [hold] (the
+/// card has been answered, and its options have grown) the answers are counted at the height they had before.
+class _AnswersFirst extends MultiChildRenderObjectWidget {
+  _AnswersFirst({
+    required this.height,
+    required this.least,
+    required this.hold,
+    required Widget stem,
+    required Widget prompt,
+    required Widget answers,
+    required Widget after,
+  }) : super(children: [stem, prompt, answers, after]);
 
-  final double maxHeight;
-  final Widget child;
+  final double height, least;
+  final bool hold;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: BoxConstraints(maxHeight: maxHeight),
-    child: VerticalEdgeFade(
-      share: 0.12,
-      child: SingleChildScrollView(child: child),
-    ),
-  );
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderAnswersFirst(height, least, hold);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderAnswersFirst r) => r
+    ..height = height
+    ..least = least
+    ..hold = hold
+    ..markNeedsLayout();
+}
+
+class _PartData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderAnswersFirst extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _PartData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _PartData> {
+  _RenderAnswersFirst(this.height, this.least, this.hold);
+
+  double height, least;
+  bool hold;
+
+  /// How tall the answers were before the card was answered.
+  double? _asked;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _PartData) child.parentData = _PartData();
+  }
+
+  @override
+  void performLayout() {
+    final width = constraints.maxWidth;
+    final free = BoxConstraints.tightFor(width: width);
+    final parts = getChildrenAsList();
+    final [stem, prompt, answers, after] = parts;
+    for (final p in [stem, answers, after]) {
+      p.layout(free, parentUsesSize: true);
+    }
+    final asked = hold ? _asked ?? answers.size.height : answers.size.height;
+    _asked = asked;
+    final room = math.max(least, height - stem.size.height - asked);
+    prompt.layout(
+      BoxConstraints(minWidth: width, maxWidth: width, maxHeight: room),
+      parentUsesSize: true,
+    );
+    var y = 0.0;
+    for (final p in parts) {
+      (p.parentData! as _PartData).offset = Offset(0, y);
+      y += p.size.height;
+    }
+    size = constraints.constrain(Size(width, y));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }

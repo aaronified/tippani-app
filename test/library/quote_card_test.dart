@@ -16,11 +16,12 @@ import '../support/memory_library.dart';
 
 class _Voice implements Speaker {
   final said = <String>[];
+  var has = true;
   var stopped = 0;
   @override
   Future<bool> speak(String text, String language) async {
     said.add(text);
-    return true;
+    return has;
   }
 
   @override
@@ -29,12 +30,16 @@ class _Voice implements Speaker {
   Future<List<SpeechVoice>> voices() async => const [];
 }
 
-Quote _quote({List<String> tags = const [], String speaker = ''}) => Quote(
+Quote _quote({
+  List<String> tags = const [],
+  String speaker = '',
+  String language = '',
+}) => Quote(
   id: 7,
   workId: 1,
   text: 'You\'re gonna need a bigger boat.',
   translation: '',
-  language: '',
+  language: language,
   speaker: speaker,
   chapter: '',
   location: '01:12:40',
@@ -149,6 +154,16 @@ void main() {
     await tester.tap(find.byTooltip('Read aloud'));
     await tester.pump();
     expect(voice.said, ['You\'re gonna need a bigger boat.']);
+  });
+
+  testWidgets('a card with no voice for its language names the language', (
+    tester,
+  ) async {
+    QuoteSpeech.instance = QuoteSpeech(_Voice()..has = false);
+    await tester.pumpWidget(_tile(_quote(language: 'fr'), []));
+    await tester.tap(find.byTooltip('Read aloud'));
+    await tester.pumpAndSettle();
+    expect(find.text('This phone has no voice for "French".'), findsOneWidget);
   });
 
   testWidgets('Share opens the share screen with the quote and its credit', (

@@ -14,6 +14,7 @@ import 'package:tippani/settings/preference_scope.dart';
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/tools/koreader_service.dart';
 
+import '../support/settings_nav.dart';
 import '../support/fake_listen.dart';
 import '../support/fake_server.dart';
 import '../support/memory_library.dart';
@@ -97,10 +98,11 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  /// Presses the card's Try again, or the Check again row while the card has none.
+  /// Presses the card's Try again, or Check again on Server and sync while the card has none.
   Future<void> askAgain(WidgetTester t) async {
     final again = find.text('Try again');
-    await t.tap(again.evaluate().isEmpty ? find.text('Check again') : again);
+    if (again.evaluate().isEmpty) return onServerPage(t, 'Check again');
+    await t.tap(again);
     await t.pumpAndSettle();
   }
 
@@ -142,9 +144,8 @@ void main() {
       expect(find.text('Try again'), findsNothing);
 
       server.upToDate();
-      await t.tap(find.text('Check again'));
-      await t.pumpAndSettle();
-      expect(find.text('Connected (version 3.22.0).'), findsOneWidget);
+      await onServerPage(t, 'Check again');
+      expect(find.text('Connected (version 3.22.0)'), findsOneWidget);
       expect(find.textContaining('or newer'), findsNothing);
     });
 
@@ -168,7 +169,7 @@ void main() {
         server.minAppVersion = fine;
         await askAgain(t);
         expect(
-          find.text('Connected (version 3.22.0).'),
+          find.text('Connected (version 3.22.0)'),
           findsOneWidget,
           reason: '$fine',
         );
@@ -181,7 +182,7 @@ void main() {
       await open(t, pair: false, world: (s) => s.upToDate());
       expect(
         find.text(
-          'Tippani 3.22.0 answers here. This phone is not paired with it yet.',
+          'Found Tippani 3.22.0. This phone is not paired with it yet.',
         ),
         findsOneWidget,
       );
@@ -194,8 +195,7 @@ void main() {
       await open(t);
       expect(find.text(_outdated), findsOneWidget);
       server.unreachable = true;
-      await t.tap(find.text('Check again'));
-      await t.pumpAndSettle();
+      await onServerPage(t, 'Check again');
       expect(find.text(_outdated), findsNothing);
       expect(find.textContaining('Connected'), findsNothing);
       expect(find.text('Try again'), findsOneWidget);
@@ -203,38 +203,44 @@ void main() {
   });
 
   group('the rows a server lacks', () {
-    testWidgets('each is greyed out and says the one sentence with the version '
-        'that brings it; the card names the newest of them', (t) async {
+    testWidgets('each is greyed out and says the one sentence with the one '
+        'version to update to, the card\'s', (t) async {
       await open(t);
-      await openGroup(t, 'Servers and sync');
+      await openGroup(t, 'Connections');
       await greyed(
         t,
         'Audiobookshelf',
-        'Update your Tippani server to 3.12 or newer.',
-      );
-      await greyed(
-        t,
-        'Grimmory',
-        'Update your Tippani server to 3.16 or newer.',
-      );
-      await greyed(
-        t,
-        'KOReader and Readest',
         'Update your Tippani server to 3.19 or newer.',
       );
       await greyed(
         t,
-        'Speech models',
-        'Update your Tippani server to 3.12 or newer.',
+        'Grimmory',
+        'Update your Tippani server to 3.19 or newer.',
+      );
+      await greyed(
+        t,
+        'E-readers',
+        'Update your Tippani server to 3.19 or newer.',
+      );
+      // the speech models are with the clips they read, under Listening
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      await openGroup(t, 'Listening');
+      await pressText(t, 'Clips into words');
+      await greyed(
+        t,
+        'Server’s speech models',
+        'Update your Tippani server to 3.19 or newer.',
       );
 
       // the server is updated: every row opens again
       server.upToDate();
       await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Check again'));
+      await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
-      await openGroup(t, 'Servers and sync');
+      await onServerPage(t, 'Check again');
+      await openGroup(t, 'Connections');
       expect(find.textContaining('Update your Tippani server'), findsNothing);
       final pages = find
           .byType(Scaffold, skipOffstage: false)
@@ -251,20 +257,26 @@ void main() {
 
     testWidgets('translation, for an admin, says its version too', (t) async {
       await open(t, admin: true, world: (s) => s.revision = 18);
-      await openGroup(t, 'Administration');
+      await openGroup(t, 'Server admin');
       await greyed(
         t,
-        'Translation',
-        'Update your Tippani server to 3.14 or newer.',
+        'Offer translation',
+        'Update your Tippani server to 3.19 or newer.',
       );
     });
 
     testWidgets('Audiobooks on a server without the gateway says which version '
         'brings it, and offers no form that would only repeat it', (t) async {
       await open(t);
-      await openGroup(t, 'Audiobooks and voice');
+      await t.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Listen'),
+        ),
+      );
+      await t.pumpAndSettle();
       expect(
-        find.text('Update your Tippani server to 3.12 or newer.'),
+        find.text('Update your Tippani server to 3.19 or newer.'),
         findsOneWidget,
       );
       expect(find.text('Audiobookshelf settings'), findsNothing);

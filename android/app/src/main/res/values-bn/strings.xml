@@ -2,7 +2,6 @@
 <resources>
     <string name="listen_channel_name">অডিওবুক চালানো</string>
     <string name="listen_root">টিপ্পণী</string>
-    <string name="listen_continue">চালিয়ে যান</string>
     <string name="listen_jump_back">%1$d সেকেন্ড পিছনে</string>
     <string name="listen_jump_forward">%1$d সেকেন্ড সামনে</string>
     <string name="listen_speed">চালানোর গতি বদলান</string>
@@ -11,30 +10,16 @@
     <string name="listen_download_channel_name">অডিওবুক ডাউনলোড</string>
     <string name="listen_download_title">অডিওবুক ডাউনলোড হচ্ছে</string>
     <string name="listen_download_waiting">প্রস্তুত হচ্ছে</string>
-    <string name="listen_tab_recent">সাম্প্রতিক</string>
-    <string name="listen_tab_libraries">লাইব্রেরি</string>
+    <string name="listen_tab_library">লাইব্রেরি</string>
     <string name="listen_tab_downloads">ডাউনলোড</string>
-    <string name="listen_authors">লেখক</string>
-    <string name="listen_series">ধারাবাহিক</string>
-    <string name="listen_collections">সংগ্রহ</string>
-    <string name="listen_discovery">নতুন কিছু খুঁজুন</string>
     <string name="listen_sign_in_on_phone">ফোনে সাইন ইন করুন</string>
     <string name="listen_unreachable">অডিওবুকশেলফে পৌঁছানো যাচ্ছে না</string>
     <string name="listen_no_signal">কোনো সিগন্যাল নেই</string>
     <string name="listen_tippani_unreachable">আপনার টিপ্পনি সার্ভারে পৌঁছানো যাচ্ছে না</string>
     <string name="listen_abs_unreachable">আপনার টিপ্পনি সার্ভার অডিওবুকশেলফে পৌঁছাতে পারছে না</string>
-    <string name="listen_offline_hint">এই ফোনে যা আছে তা দেখানো হচ্ছে</string>
-    <string name="listen_nothing_downloaded">কিছু ডাউনলোড করা নেই</string>
-    <string name="listen_loading">লোড হচ্ছে…</string>
+    <string name="listen_connecting">সংযোগ করা হচ্ছে…</string>
+    <string name="listen_books_range">বই %1$d থেকে %2$d</string>
     <string name="listen_unreachable_hint">ফোনের সংযোগ দেখে নিন</string>
-    <plurals name="listen_books_count">
-        <item quantity="one">%1$dটি বই</item>
-        <item quantity="other">%1$dটি বই</item>
-    </plurals>
-    <plurals name="listen_items_count">
-        <item quantity="one">%1$dটি</item>
-        <item quantity="other">%1$dটি</item>
-    </plurals>
     <string name="widget_now_playing_label">এখন চলছে</string>
     <string name="widget_now_playing_description">যে অডিওবুক শুনছেন, সঙ্গে চালানো, পিছনে-সামনে যাওয়া আর বুকমার্কের বোতাম</string>
     <string name="widget_bookmark_label">বুকমার্ক</string>

@@ -11,6 +11,8 @@ import 'page_selector.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/app_field.dart';
+import '../widgets/problem_note.dart';
 
 /// Text read from a page, handed back to the quote form: [text] as the reader corrected it, and how it was
 /// captured ([source]: "ocr").
@@ -149,12 +151,19 @@ class _CaptureScreenState extends State<CaptureScreen> {
         builder: (context) => ListView(
           padding: PageHead.under(context, const EdgeInsets.all(16)),
           children: [
-            DropdownButtonFormField<String>(
-              icon: const Icon(Ti.chevronDown),
-              initialValue: _language,
-              decoration: InputDecoration(
-                labelText: context.tr('app.capture.language_of_the_page'),
+            // what will happen, until there is a picture to show for it
+            if (_image == null) ...[
+              Text(
+                context.tr('app.capture.help'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
+              const SizedBox(height: 16),
+            ],
+            AppDropdown<String>(
+              value: _language,
+              label: context.tr('app.capture.language_of_the_page'),
               items: [
                 for (final e in captureLanguages.entries)
                   DropdownMenuItem(
@@ -167,21 +176,16 @@ class _CaptureScreenState extends State<CaptureScreen> {
                   : (v) => setState(() => _language = v ?? 'eng'),
             ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: _busy ? null : () => _get(_photos.take),
-                  icon: const Icon(Ti.camera),
-                  label: Text(context.tr('app.capture.take_a_photo')),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: _busy ? null : () => _get(_photos.choose),
-                  icon: const Icon(Ti.photo),
-                  label: Text(context.tr('anthologies.front.cover.choose')),
-                ),
-              ],
+            FilledButton.icon(
+              onPressed: _busy ? null : () => _get(_photos.take),
+              icon: const Icon(Ti.camera),
+              label: Text(context.tr('app.capture.take_a_photo')),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: _busy ? null : () => _get(_photos.choose),
+              icon: const Icon(Ti.photo),
+              label: Text(context.tr('anthologies.front.cover.choose')),
             ),
             if (_image != null && _page == null) ...[
               const SizedBox(height: 16),
@@ -205,7 +209,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
             ],
             if (_problem != null) ...[
               const SizedBox(height: 16),
-              Text(_problem!, style: TextStyle(color: theme.colorScheme.error)),
+              ErrorLine(_problem!),
             ],
             if (_page != null && !_busy) ...[
               const SizedBox(height: 16),
@@ -218,18 +222,15 @@ class _CaptureScreenState extends State<CaptureScreen> {
             ],
             if (_image != null && !_busy) ...[
               const SizedBox(height: 16),
-              TextField(
+              AppTextField(
                 textCapitalization: TextCapitalization.sentences,
                 controller: _text,
                 minLines: 5,
                 maxLines: 14,
                 onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: context.tr('app.capture.the_text_as_read'),
-                  helperText: context.tr(
-                    'app.capture.correct_anything_it_got_wrong_and',
-                  ),
-                  alignLabelWithHint: true,
+                label: context.tr('app.capture.the_text_as_read'),
+                helper: context.tr(
+                  'app.capture.correct_anything_it_got_wrong_and',
                 ),
               ),
               const SizedBox(height: 16),

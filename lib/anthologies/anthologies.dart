@@ -149,7 +149,8 @@ class AnthologySwitch {
 
 /// The display switches of an anthology, in the order the page offers them: what the document prints about a
 /// passage, what the quote itself carries, what its book or film knows, and who is answerable for it.
-final anthologySwitches = <AnthologySwitch>[
+/// A getter, so the words follow a change of language.
+List<AnthologySwitch> get anthologySwitches => <AnthologySwitch>[
   AnthologySwitch(
     'hide_credit',
     tx('app.anthologies.who_it_is_by'),

@@ -8,15 +8,19 @@ import 'package:flutter/services.dart';
 
 import '../anthologies/anthologies.dart';
 import '../harness/harness.dart' show BackupPicker;
+import '../library/cover_cache.dart' show WorkCover;
 import '../library/library_store.dart';
 import '../library/kind_fields.dart';
 import '../library/models.dart';
+import '../library/quote_text.dart' show placeWords;
 import '../library/share_format.dart';
 import '../listen/listen_scope.dart';
 import '../listen/player/play_from_here.dart';
 import 'listen/player_screen.dart' show openPlayer;
 import '../speech/speaker.dart';
 import '../sync/fingerprint.dart' show realmOfQuote;
+import '../sync/quote_attach.dart';
+import 'attach_quote_screen.dart';
 import 'anthologies_screen.dart' show addToAnthologyDialog;
 import 'quote_chips_row.dart';
 import 'quote_context_section.dart';
@@ -24,9 +28,12 @@ import 'quote_form_screen.dart' show quoteColour, quoteColourName;
 import 'quote_menu.dart' show deleteQuoteWithUndo;
 import '../share/share_subject.dart';
 import 'share_screen.dart';
+import 'library_widgets.dart' show MonogramCover;
 import 'work_screen.dart';
 import '../l10n/l10n.dart';
 import '../text/human_date.dart';
+import '../widgets/date_field.dart';
+import '../text/language_names.dart';
 import '../theme/icon_sizes.dart';
 import '../translate/translate_service.dart';
 import '../detail/detail_frame.dart';
@@ -42,6 +49,8 @@ import 'package:flutter/foundation.dart' show listEquals;
 import '../theme/tabler.dart';
 import '../theme/elevation.dart';
 import '../text/text_direction.dart';
+import '../widgets/chip_wrap.dart';
+import '../widgets/app_chip.dart';
 
 /// One quote, read in full: drawn as a card, with its note, tags and place, and what can be done with it:
 /// favourite, edit, delete, share it as text or as a picture, or save the picture to a file. It reads only the
@@ -106,7 +115,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
     try {
       final ok = await _speaker.speak(q.text, language);
       if (!ok && mounted) {
-        _say(context.tr('app.quote.no_voice_for', {'language': language}));
+        _say(
+          context.tr('app.quote.no_voice_for', {
+            'language': languageName(language),
+          }),
+        );
       }
     } on Object {
       if (mounted) _say(context.tr('app.quote.the_quote_could_not_be_read'));
@@ -191,6 +204,20 @@ class _QuoteScreenState extends State<QuoteScreen> {
       picker: widget.picker,
     );
     await _load();
+  }
+
+  Future<void> _attach() async {
+    final q = _quote, attach = QuoteAttachScope.of(context);
+    if (q == null || attach == null) return;
+    await attachQuote(
+      context,
+      attach: attach,
+      store: widget.store,
+      quote: q,
+      picker: widget.picker,
+      anthologies: widget.anthologies,
+    );
+    if (mounted) await _load();
   }
 
   Future<void> _delete() async {
@@ -327,8 +354,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
           KindField.when => _WhenRow(
             date: f.occasionDate,
             circa: f.occasionCirca,
-            onDate: (v) => _saveKind((f) => f.copyWith(occasionDate: v)),
-            onCirca: (v) => _saveKind((f) => f.copyWith(occasionCirca: v)),
+            onSave: (date, circa) => _saveKind(
+              (f) => f.copyWith(occasionDate: date, occasionCirca: circa),
+            ),
           ),
         },
     ];
@@ -393,9 +421,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
     }
     final scheme = theme.colorScheme;
     final inWork = _work != null;
-    final who = inWork
-        ? context.tr('app.detail.character')
-        : context.tr('app.detail.speaker');
+    // one name for the field here and on the form, whoever said it: a character or a real person
+    final who = context.tr('common.field.speaker.label');
     final names = _names(q.speaker);
     return DetailFrame(
       title: context.tr('common.field.quote.label'),
@@ -405,26 +432,37 @@ class _QuoteScreenState extends State<QuoteScreen> {
           tooltip: q.favorite
               ? context.tr('common.action.favourite.off.label')
               : context.tr('common.field.favourite.label'),
-          icon: Icon(q.favorite ? Ti.starFilled : Ti.star),
+          icon: Icon(q.favorite ? Ti.heartFilled : Ti.heart),
           onPressed: _favourite,
         ),
       ],
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 0, 0),
-          // the bar runs the whole height of the quote, as in the design
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        // the block reads the way its words do, so the bar stands where an Arabic or Hebrew quote starts and the
+        // pencil where it ends
+        OwnDirection(
+          direction: textDirectionOf(q.text, language: q.language),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16),
+            // the bar runs the whole height of the quote, pinned behind it: a folded quote measures itself, so the
+            // bar cannot ask for its height first
+            child: Stack(
               children: [
-                Container(
+                PositionedDirectional(
+                  start: 0,
+                  top: 0,
+                  bottom: 0,
                   width: 4,
-                  decoration: BoxDecoration(
-                    color: quoteColour(q.color),
-                    borderRadius: BorderRadius.circular(2),
+                  child: DecoratedBox(
+                    key: const ValueKey('quote-bar'),
+                    decoration: BoxDecoration(
+                      color: quoteColour(q.color),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-                Expanded(
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsetsDirectional.only(start: 4),
                   child: InlineText(
                     key: const ValueKey('quote-words'),
                     label: context.tr('app.quote_form.the_words'),
@@ -465,11 +503,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                     saved: names,
                     same: listEquals,
                     view: (ctx, v, editing) => v.isEmpty
-                        ? NotSaid(
-                            text: editing
-                                ? ctx.tr('app.detail.who')
-                                : ctx.tr('app.detail.no_one'),
-                          )
+                        ? const NotSaid()
                         : Wrap(
                             spacing: 8,
                             runSpacing: 4,
@@ -477,6 +511,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                               for (final n in v)
                                 PersonChip(
                                   whole: true,
+                                  what: who,
                                   chip: QuoteChip(
                                     inWork
                                         ? ChipKind.character
@@ -515,23 +550,36 @@ class _QuoteScreenState extends State<QuoteScreen> {
                 _Labelled(
                   label: context.tr('app.detail.author'),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    // one chip per person credited, as the work's own page draws them
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                    // one chip per person credited, as the work's own page draws them; the pencil stands beside them
+                    // however many rows they take, as it does beside the speakers above, and the chips stand as far
+                    // under their caption as the speakers' do under theirs
+                    child: Row(
                       children: [
-                        for (final name in creditNames(_work!.creator))
-                          PersonChip(
-                            whole: true,
-                            chip: QuoteChip(ChipKind.author, name),
-                            onTap: () => pressChip(
-                              context,
-                              QuoteChip(ChipKind.author, name),
-                              (f) => Navigator.of(context).pop(f),
+                        Flexible(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                for (final name in creditNames(_work!.creator))
+                                  PersonChip(
+                                    whole: true,
+                                    chip: QuoteChip(ChipKind.author, name),
+                                    onTap: () => pressChip(
+                                      context,
+                                      QuoteChip(ChipKind.author, name),
+                                      (f) => Navigator.of(context).pop(f),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
+                        ),
                         PencilKey(
                           label: context.tr('app.detail.author'),
                           onPressed: () {},
@@ -621,7 +669,6 @@ class _QuoteScreenState extends State<QuoteScreen> {
             ),
           ),
         const SizedBox(height: 12),
-        DetailLabel(context.tr('identity.field.note')),
         DetailCard(
           child: InlineText(
             key: const ValueKey('quote-note'),
@@ -642,7 +689,12 @@ class _QuoteScreenState extends State<QuoteScreen> {
           DetailLabel(context.tr('app.quote.from')),
           DetailCard(
             child: ListTile(
-              leading: const Icon(Ti.book2),
+              leading: WorkCover(
+                work: _work!,
+                width: 36,
+                height: 52,
+                fallback: MonogramCover(work: _work!, width: 36, height: 52),
+              ),
               title: LibraryText(_work!.title),
               subtitle: LibraryText(_work!.creator),
               trailing: const Icon(Ti.chevronRight),
@@ -676,8 +728,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   label: context.tr('app.detail.position'),
                   saved: [q.chapter, q.location],
                   same: listEquals,
+                  words: _position,
                   view: (ctx, v, editing) {
-                    final t = v.where((s) => s.trim().isNotEmpty).join(' · ');
+                    final t = _position(v);
                     return t.isEmpty ? const NotSaid() : Text(t);
                   },
                   open: (anchor, draft, set) => editParts(
@@ -745,14 +798,23 @@ class _QuoteScreenState extends State<QuoteScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton.icon(
-              style: dangerOutlinedStyle(context),
-              onPressed: _delete,
-              icon: const Icon(Ti.trash),
-              label: Text(context.tr('app.quote.delete_this')),
-            ),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              if (q.workId == null && QuoteAttachScope.of(context) != null)
+                OutlinedButton.icon(
+                  onPressed: _attach,
+                  icon: const Icon(Ti.arrowRight),
+                  label: Text(context.tr('common.action.attach.label')),
+                ),
+              OutlinedButton.icon(
+                style: dangerOutlinedStyle(context),
+                onPressed: _delete,
+                icon: const Icon(Ti.trash),
+                label: Text(context.tr('app.quote.delete_this')),
+              ),
+            ],
           ),
         ),
         Padding(
@@ -770,66 +832,39 @@ class _QuoteScreenState extends State<QuoteScreen> {
     );
   }
 
+  /// A quote's chapter and place in it, as the Position row reads them.
+  String _position(List<String> v) => [
+    v[0],
+    placeWords(v[1], book: _work?.kind == WorkKind.book),
+  ].where((s) => s.trim().isNotEmpty).join(' · ');
+
   static String _date(DateTime t) {
     return humanDay(t.toLocal());
   }
 }
 
-/// A quote's date as the server keeps it (a year, a year and month, or a full day) with the pill that says it is
-/// only about right.
+/// When a quote was said: a date as far as it is known, before the common era or after, and whether it is only
+/// about right.
 class _WhenRow extends StatelessWidget {
   const _WhenRow({
     required this.date,
     required this.circa,
-    required this.onDate,
-    required this.onCirca,
+    required this.onSave,
   });
 
   final String date;
   final bool circa;
-  final Future<void> Function(String v) onDate;
-  final Future<void> Function(bool v) onCirca;
-
-  static final _shape = RegExp(r'^\d{4}(-\d{2}(-\d{2})?)?$');
+  final Future<void> Function(String date, bool circa) onSave;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InlineText(
-          key: const ValueKey('quote-when'),
-          label: context.tr('app.detail.date'),
-          value: date,
-          shown: humanPartialDate,
-          hint: context.tr('app.detail.date_hint'),
-          caps: TextCapitalization.none,
-          keyboard: TextInputType.datetime,
-          onSave: (v) async {
-            if (v.isNotEmpty && !_shape.hasMatch(v)) {
-              ScaffoldMessenger.of(context)
-                ..clearSnackBars()
-                ..showSnackBar(
-                  SnackBar(content: Text(context.tr('app.detail.date_shape'))),
-                );
-              throw const KeepOpen();
-            }
-            await onDate(v);
-          },
-        ),
-        if (date.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: FilterChip(
-              key: const ValueKey('quote-circa'),
-              label: Text(context.tr('app.detail.circa')),
-              selected: circa,
-              onSelected: onCirca,
-            ),
-          ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => InlineDate(
+    key: const ValueKey('quote-when'),
+    label: context.tr('app.detail.date'),
+    value: date,
+    circa: circa,
+    spec: DateSpec.said,
+    onSave: onSave,
+  );
 }
 
 /// The small caption over a field that stands apart from the rows (who said it, who wrote it).
@@ -1001,11 +1036,7 @@ class _TagChipsState extends State<_TagChips> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [for (final t in tags) Chip(label: Text('#$t'))],
-        ),
+        ChipWrap(children: [for (final t in tags) AppChip(label: Text('#$t'))]),
         if (folds)
           TextButton(
             onPressed: () => setState(() => _all = !_all),

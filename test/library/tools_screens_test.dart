@@ -70,7 +70,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Walden'), findsOneWidget);
-        expect(find.textContaining('with 2 quotes'), findsOneWidget);
+        expect(find.textContaining('with 2\u00A0quotes'), findsOneWidget);
         expect(find.textContaining('Book quote'), findsOneWidget);
       },
     );
@@ -105,13 +105,19 @@ void main() {
     testWidgets('deleting for good asks first', (tester) async {
       tools.put(2, 'Simplify.');
       await open(tester);
-      await tester.tap(find.byTooltip('Delete for good'));
-      await tester.pumpAndSettle();
+      // deleting for good is in the row's menu (A-098)
+      Future<void> choose() async {
+        await tester.tap(find.byTooltip('More'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete for good'));
+        await tester.pumpAndSettle();
+      }
+
+      await choose();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(tools.calls, isEmpty);
-      await tester.tap(find.byTooltip('Delete for good'));
-      await tester.pumpAndSettle();
+      await choose();
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       expect(tools.calls, ['forever 2']);
@@ -121,7 +127,7 @@ void main() {
       tools.put(1, 'A');
       tools.put(2, 'B');
       await open(tester);
-      await tester.tap(find.byTooltip('Empty the bin'));
+      await tester.tap(find.text('Empty bin'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Empty it'));
       await tester.pumpAndSettle();
@@ -171,7 +177,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Quotes'), findsOneWidget);
       expect(find.text('5'), findsOneWidget);
-      expect(find.text('2026-11-06'), findsOneWidget);
+      expect(find.text('6 November 2026'), findsOneWidget);
       expect(find.text('#life'), findsOneWidget);
       expect(find.text('Games'), findsNothing);
     });

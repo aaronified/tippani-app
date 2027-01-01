@@ -4,7 +4,10 @@ import 'package:flutter/services.dart';
 import '../l10n/l10n.dart';
 import '../settings/address_parts.dart';
 import '../theme/app_theme.dart' show flushTextButton;
+import '../theme/tabler.dart';
 import 'field_pair.dart';
+import 'app_field.dart';
+import 'toggles.dart';
 
 /// What an address form holds: the host, the port, the HTTPS switch and the URL base (ADR-0078). It makes the address the app
 /// has always sent ([address]), and takes one apart again ([fill]), so a saved connection shows in the new form and a whole
@@ -75,7 +78,7 @@ class AddressFieldsController extends ChangeNotifier {
   }
 }
 
-/// The arr-style address questions: Host, Port (optional), Use HTTPS, and, under Advanced, the URL base. The line under the
+/// The arr-style address questions: Host, Port (which may be left empty), Use HTTPS, and, under Advanced, the URL base. The line under the
 /// fields says that a whole address can be pasted, because the owner asked that it be written in the form itself. An empty port
 /// adds nothing to the address, so behind a proxy only the host is typed.
 class AddressFields extends StatefulWidget {
@@ -164,11 +167,13 @@ class _AddressFieldsState extends State<AddressFields> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FieldPair(
-          endWidth: 128,
+          // room for five digits, and the rest for the host; at large text the two stand one above the other
+          endWidth: MediaQuery.textScalerOf(context).scale(104),
+          startWidth: MediaQuery.textScalerOf(context).scale(200),
           startLabel: context.tr('app.address.host'),
           endLabel: context.tr('app.address.port'),
-          start: TextField(
-            key: const Key('address-host'),
+          start: AppTextField(
+            controlKey: const Key('address-host'),
             controller: _c.host,
             focusNode: _hostFocus,
             enabled: widget.enabled,
@@ -176,18 +181,20 @@ class _AddressFieldsState extends State<AddressFields> {
             textCapitalization: TextCapitalization.none,
             autocorrect: false,
             enableSuggestions: false,
+            // a long host wraps, so none of it is out of sight; it is still one line of text
+            minLines: 1,
+            maxLines: 3,
+            inputFormatters: [FilteringTextInputFormatter.singleLineFormatter],
             textInputAction: TextInputAction.next,
             onChanged: _hostTyped,
             onSubmitted: (_) => _tidy(),
-            decoration: InputDecoration(
-              labelText: context.tr('app.address.host'),
-              hintText: context.tr('app.address.host_hint'),
-              errorText: hostBad ? context.tr('app.address.bad_host') : null,
-              errorMaxLines: 3,
-            ),
+            label: context.tr('app.address.host'),
+            hint: context.tr('app.address.host_hint'),
+            error: hostBad ? context.tr('app.address.bad_host') : null,
+            errorMaxLines: 3,
           ),
-          end: TextField(
-            key: const Key('address-port'),
+          end: AppTextField(
+            controlKey: const Key('address-port'),
             controller: _c.port,
             enabled: widget.enabled,
             keyboardType: TextInputType.number,
@@ -196,11 +203,9 @@ class _AddressFieldsState extends State<AddressFields> {
             enableSuggestions: false,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             textInputAction: TextInputAction.next,
-            decoration: InputDecoration(
-              labelText: context.tr('app.address.port'),
-              errorText: portBad ? context.tr('app.address.bad_port') : null,
-              errorMaxLines: 3,
-            ),
+            label: context.tr('app.address.port'),
+            error: portBad ? context.tr('app.address.bad_port_short') : null,
+            errorMaxLines: 3,
           ),
         ),
         const SizedBox(height: 4),
@@ -210,8 +215,8 @@ class _AddressFieldsState extends State<AddressFields> {
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: scheme.onSurfaceVariant),
         ),
-        SwitchListTile(
-          key: const Key('address-https'),
+        AppSwitchRow(
+          controlKey: const Key('address-https'),
           contentPadding: EdgeInsets.zero,
           title: Text(context.tr('app.address.use_https')),
           value: _c.https,
@@ -219,8 +224,8 @@ class _AddressFieldsState extends State<AddressFields> {
         ),
         if (widget.showUrlBase)
           if (_advanced) ...[
-            TextField(
-              key: const Key('address-url-base'),
+            AppTextField(
+              controlKey: const Key('address-url-base'),
               controller: _c.urlBase,
               enabled: widget.enabled,
               keyboardType: TextInputType.url,
@@ -228,20 +233,21 @@ class _AddressFieldsState extends State<AddressFields> {
               autocorrect: false,
               enableSuggestions: false,
               onSubmitted: (_) => widget.onSubmitted?.call(),
-              decoration: InputDecoration(
-                labelText: context.tr('app.address.url_base'),
-                helperText: context.tr('app.address.url_base_hint'),
-                helperMaxLines: 2,
-              ),
+              label: context.tr('app.address.url_base'),
+              helper: context.tr('app.address.url_base_hint'),
+              helperMaxLines: 2,
             ),
           ] else
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton(
+              child: TextButton.icon(
                 key: const Key('address-advanced'),
                 style: flushTextButton,
                 onPressed: () => setState(() => _advanced = true),
-                child: Text(context.tr('app.address.advanced')),
+                // the chevron says it opens something under it
+                icon: const Icon(Ti.chevronDown),
+                iconAlignment: IconAlignment.end,
+                label: Text(context.tr('app.address.advanced')),
               ),
             ),
       ],

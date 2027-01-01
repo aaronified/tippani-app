@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/capture/photo_source.dart';
 import 'package:tippani/people/people_console.dart';
@@ -125,7 +126,10 @@ void main() {
       await open(tester);
       expect(find.text('People (3)'), findsOneWidget);
       expect(find.text('Humphrey Bogart'), findsOneWidget);
-      expect(find.textContaining('2 works · 5 quotes'), findsOneWidget);
+      expect(
+        find.textContaining('2\u00A0works\u00A0· 5\u00A0quotes'),
+        findsOneWidget,
+      );
       await tester.enterText(find.byType(SearchBar), 'u. k.');
       await tester.pumpAndSettle();
       // a spelling of the first one finds it, and the others fall away
@@ -249,18 +253,42 @@ void main() {
       expect(find.text('Humphrey Bogart'), findsNothing);
     });
 
+    testWidgets('at 150% text the screen\'s whole name is in the bar, beside '
+        'the button that adds a character', (tester) async {
+      tester.view.physicalSize = const Size(412, 860);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final console = FakeConsole();
+      await tester.pumpWidget(
+        _app(
+          console,
+          PeopleConsoleScreen(console: console, onFilter: (_) {}, start: 1),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Add a character'), findsOneWidget);
+      final title = tester.renderObject<RenderParagraph>(
+        find.text('People and characters'),
+      );
+      expect(title.didExceedMaxLines, isFalse);
+    });
+
     testWidgets('characters: add one, and the unused are tidied away', (
       tester,
     ) async {
       final console = await open(tester, start: 1);
       expect(find.text('Rick Blaine'), findsOneWidget);
       expect(find.textContaining('Casablanca'), findsOneWidget);
-      await tester.tap(find.text('Add a character'));
+      await tester.tap(find.byTooltip('Add a character'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Name'),
         'Ilsa Lund',
       );
+      // the frame that lights Add, as one passes for a reader
+      await tester.pump();
       await _tapText(tester, 'Add');
       expect(console.calls, ['createCharacter Ilsa Lund']);
       expect(find.text('Ilsa Lund'), findsOneWidget);
@@ -272,6 +300,28 @@ void main() {
       expect(find.textContaining('1 person and 2 characters'), findsOneWidget);
       await _tapText(tester, 'Remove');
       expect(console.calls.last, 'prune');
+    });
+
+    testWidgets('a new character cannot be added without a name, and the form '
+        'says why', (tester) async {
+      final console = await open(tester, start: 1);
+      await tester.tap(find.byTooltip('Add a character'));
+      await tester.pumpAndSettle();
+      final add = find.widgetWithText(FilledButton, 'Add');
+      expect(tester.widget<FilledButton>(add).enabled, isFalse);
+      expect(find.text('A character needs a name.'), findsOneWidget);
+
+      // spaces are no name
+      final name = find.widgetWithText(TextField, 'Name');
+      await tester.enterText(name, '   ');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(add).enabled, isFalse);
+
+      await tester.enterText(name, 'Ilsa Lund');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(add).enabled, isTrue);
+      expect(find.text('A character needs a name.'), findsNothing);
+      expect(console.calls, isEmpty);
     });
 
     testWidgets('asks the server to fetch what is missing', (tester) async {

@@ -1,3 +1,4 @@
+import '../text/language_names.dart';
 import 'models.dart';
 
 /// The works whose characters count for [work]: the work itself and, when it belongs to a series, every work in that
@@ -77,6 +78,15 @@ List<String> languageOptions(List<Work> works) {
     add(l);
   }
   return out;
+}
+
+/// The same offer for a box that shows names: one entry a language, however the works keep it.
+List<String> languageNameOptions(List<Work> works) {
+  final seen = <String>{};
+  return [
+    for (final l in languageOptions(works).map(languageName))
+      if (seen.add(l.toLowerCase())) l,
+  ];
 }
 
 /// The people to suggest for a work's credit: the server's people of the kinds that suit the kind of work, then the

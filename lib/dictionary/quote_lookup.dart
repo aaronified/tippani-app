@@ -6,6 +6,8 @@ import 'dictionary_service.dart';
 import 'lookup_sheet.dart';
 import 'saved_words.dart';
 import 'wiki_lookup.dart';
+import '../widgets/chip_wrap.dart';
+import '../widgets/app_chip.dart';
 
 /// The words of [text], each once, in the order they first appear, with the punctuation around them left off.
 List<String> lookupWords(String text) {
@@ -35,6 +37,7 @@ Future<void> showQuoteLookup(
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
+  useSafeArea: true,
   showDragHandle: true,
   builder: (ctx) => FractionallySizedBox(
     heightFactor: 0.78,
@@ -52,16 +55,15 @@ Future<void> showQuoteLookup(
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 4,
+            child: ChipWrap(
               children: [
                 for (final w in lookupWords(text))
-                  ActionChip(
+                  AppChip.action(
                     label: Text(w),
                     onPressed: () => showModalBottomSheet<void>(
                       context: ctx,
                       isScrollControlled: true,
+                      useSafeArea: true,
                       showDragHandle: true,
                       builder: (_) => FractionallySizedBox(
                         heightFactor: 0.78,

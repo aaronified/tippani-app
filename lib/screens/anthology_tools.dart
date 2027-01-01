@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/date_field.dart';
 import '../anthologies/anthologies.dart';
 import '../capture/photo_source.dart';
 import '../library/cover_cache.dart';
@@ -11,6 +12,13 @@ import 'library_widgets.dart' show EmptyState;
 import 'prefs_widgets.dart' show Choice, ChoiceTile;
 import '../theme/material_surface.dart';
 import '../text/text_direction.dart';
+import '../widgets/chip_wrap.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/problem_note.dart';
+import '../widgets/above_keyboard.dart';
 
 /// A cover picture of an anthology, or [fallback] while there is none (and while it loads).
 class AnthologyCover extends StatelessWidget {
@@ -153,33 +161,24 @@ Future<({String title, String prose})?> askSection(
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
         title: Text(heading),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                textCapitalization: TextCapitalization.words,
-                controller: t,
-                autofocus: true,
-                maxLength: 200,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: context.tr('anthologies.section.heading.label'),
-                ),
-              ),
-              TextField(
-                textCapitalization: TextCapitalization.sentences,
-                controller: p,
-                minLines: 2,
-                maxLines: 6,
-                decoration: InputDecoration(
-                  labelText: context.tr(
-                    'app.anthology_tools.words_under_it_optional',
-                  ),
-                ),
-              ),
-            ],
-          ),
+        content: DialogFields(
+          children: [
+            AppTextField(
+              textCapitalization: TextCapitalization.words,
+              controller: t,
+              autofocus: true,
+              maxLength: 200,
+              onChanged: (_) => setState(() {}),
+              label: context.tr('anthologies.section.heading.label'),
+            ),
+            AppTextField(
+              textCapitalization: TextCapitalization.sentences,
+              controller: p,
+              minLines: 2,
+              maxLines: 6,
+              label: context.tr('app.anthology_tools.words_under_it_optional'),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -207,16 +206,14 @@ Future<String?> askCommentary(BuildContext context, String note) {
     context: context,
     builder: (context) => AlertDialog(
       title: Text(context.tr('app.anthologies.commentary')),
-      content: TextField(
+      content: AppTextField(
         controller: c,
         autofocus: true,
         minLines: 3,
         maxLines: 8,
         textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(
-          hintText: context.tr(
-            'app.anthology_tools.your_words_for_this_passage_shown',
-          ),
+        hint: context.tr(
+          'app.anthology_tools.your_words_for_this_passage_shown',
         ),
       ),
       actions: [
@@ -251,7 +248,7 @@ Future<String?> askGrouping(BuildContext context, String current) =>
                   ('person', context.tr('bin.kind.person.label')),
                   ('character', context.tr('common.field.character.label')),
                 ])
-                  RadioListTile<String>(value: value, title: Text(label)),
+                  AppRadioRow<String>(value: value, title: Text(label)),
               ],
             ),
           ),
@@ -287,6 +284,7 @@ Future<Map<String, bool>?> askSwitches(
   return showModalBottomSheet<Map<String, bool>>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => SafeArea(
@@ -330,8 +328,8 @@ Future<Map<String, bool>?> askSwitches(
                       for (final s in anthologySwitches.where(
                         (x) => x.part == part,
                       ))
-                        SwitchListTile(
-                          key: ValueKey('switch-${s.key}'),
+                        AppSwitchRow(
+                          controlKey: ValueKey('switch-${s.key}'),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 24,
                           ),
@@ -424,10 +422,7 @@ askEntryDisplay(BuildContext context, Anthology a, AnthologyEntry e) {
     showDragHandle: true,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
+        child: AboveKeyboard(
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.9,
@@ -495,30 +490,27 @@ askEntryDisplay(BuildContext context, Anthology a, AnthologyEntry e) {
                       ),
                       for (final entry in texts.entries) ...[
                         const SizedBox(height: 8),
-                        TextField(
-                          key: ValueKey('say-${entry.key}'),
+                        AppTextField(
+                          controlKey: ValueKey('say-${entry.key}'),
                           controller: entry.value,
                           textCapitalization: TextCapitalization.sentences,
                           minLines: 1,
                           maxLines: 6,
                           onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            labelText: labels[entry.key],
-                            suffixIcon: entry.value.text == original(entry.key)
-                                ? null
-                                : IconButton(
-                                    key: ValueKey('put-back-${entry.key}'),
-                                    tooltip: context.tr(
-                                      'anthologies.display.put-back.label',
-                                    ),
-                                    icon: const Icon(Ti.history),
-                                    onPressed: () => setState(
-                                      () => entry.value.text = original(
-                                        entry.key,
-                                      ),
-                                    ),
+                          label: labels[entry.key],
+                          suffixIcon: entry.value.text == original(entry.key)
+                              ? null
+                              : IconButton(
+                                  key: ValueKey('put-back-${entry.key}'),
+                                  tooltip: context.tr(
+                                    'anthologies.display.put-back.label',
                                   ),
-                          ),
+                                  icon: const Icon(Ti.history),
+                                  onPressed: () => setState(
+                                    () =>
+                                        entry.value.text = original(entry.key),
+                                  ),
+                                ),
                         ),
                       ],
                     ],
@@ -731,44 +723,33 @@ Future<bool> editFrontMatter(
               if (problem != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    problem!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
+                  child: ErrorLine(problem!),
                 ),
               const SizedBox(height: 12),
               if (service.hasPoster)
-                TextField(
+                AppTextField(
                   textCapitalization: TextCapitalization.sentences,
                   controller: description,
                   minLines: 3,
                   maxLines: 8,
                   maxLength: 4000,
-                  decoration: InputDecoration(
-                    labelText: context.tr('app.anthology_tools.description'),
-                  ),
+                  label: context.tr('app.anthology_tools.description'),
                 ),
-              TextField(
+              AppTextField(
                 textCapitalization: TextCapitalization.sentences,
                 controller: epigraph,
                 minLines: 2,
                 maxLines: 4,
                 maxLength: 1000,
-                decoration: InputDecoration(
-                  labelText: context.tr('anthologies.front.epigraph.label'),
-                ),
+                label: context.tr('anthologies.front.epigraph.label'),
               ),
-              TextField(
+              AppTextField(
                 textCapitalization: TextCapitalization.sentences,
                 controller: dedication,
                 minLines: 1,
                 maxLines: 3,
                 maxLength: 1000,
-                decoration: InputDecoration(
-                  labelText: context.tr('anthologies.front.dedication.label'),
-                ),
+                label: context.tr('anthologies.front.dedication.label'),
               ),
             ],
           ),
@@ -875,7 +856,7 @@ class _RemovedScreenState extends State<RemovedScreen> {
         ),
         body: UnderTheBar(
           builder: (context) => _problem != null
-              ? Center(child: Text(_problem!))
+              ? ProblemState(cause: _problem!)
               : all == null
               ? const Center(child: CircularProgressIndicator())
               : all.isEmpty
@@ -947,7 +928,8 @@ class _FillScreenState extends State<FillScreen> {
   FillVocabulary _vocab = const FillVocabulary();
   FillSource _source = FillSource.all;
   String _value = '';
-  String _from = '', _to = '';
+  final _from = DateController(DateSpec.saved);
+  final _to = DateController(DateSpec.saved);
   bool _auto = false;
   bool _busy = false;
   String? _problem;
@@ -958,6 +940,8 @@ class _FillScreenState extends State<FillScreen> {
   void initState() {
     super.initState();
     _auto = widget.anthology.ruleAuto;
+    _from.addListener(_dated);
+    _to.addListener(_dated);
     widget.service.vocabulary().then(
       (v) {
         if (mounted) setState(() => _vocab = v);
@@ -968,7 +952,22 @@ class _FillScreenState extends State<FillScreen> {
     );
   }
 
-  String get _rule => fillRule(_source, value: _value, from: _from, to: _to);
+  String get _rule => fillRule(
+    _source,
+    value: _value,
+    from: _from.value?.stored ?? '',
+    to: _to.value?.stored ?? '',
+  );
+
+  @override
+  void dispose() {
+    _from.dispose();
+    _to.dispose();
+    super.dispose();
+  }
+
+  /// A date typed or picked: what the last preview showed is no longer what is asked for.
+  void _dated() => setState(() => _preview = null);
 
   List<({String key, String name})> get _options => switch (_source) {
     FillSource.book => _vocab.books,
@@ -1006,32 +1005,15 @@ class _FillScreenState extends State<FillScreen> {
     }
   }
 
-  Future<void> _pickDate(bool from) async {
-    final now = DateTime.now();
-    final d = await showDatePicker(
-      context: context,
-      firstDate: DateTime(2000),
-      lastDate: now,
-      initialDate: now,
-    );
-    if (d == null) return;
-    final s =
-        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-    setState(() {
-      if (from) {
-        _from = s;
-      } else {
-        _to = s;
-      }
-      _preview = null;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final options = _options;
-    final ready = _rule.isNotEmpty;
+    // a date that never was is said under its box, and nothing is asked for until it is put right
+    final ready =
+        _rule.isNotEmpty &&
+        (_source != FillSource.dates ||
+            (_from.fault == null && _to.fault == null));
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
@@ -1053,12 +1035,10 @@ class _FillScreenState extends State<FillScreen> {
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
+              ChipWrap(
                 children: [
                   for (final s in FillSource.values)
-                    ChoiceChip(
+                    AppChip.choice(
                       label: Text(context.tr(s.label)),
                       selected: _source == s,
                       onSelected: (_) => setState(() {
@@ -1088,38 +1068,20 @@ class _FillScreenState extends State<FillScreen> {
                     _preview = null;
                   }),
                 ),
-              if (_source == FillSource.dates)
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => _pickDate(true),
-                        child: Text(
-                          _from.isEmpty
-                              ? context.tr('anthologies.fill.from.label')
-                              : context.tr('app.anthology_tools.from_from', {
-                                  'from': _from,
-                                }),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => _pickDate(false),
-                        child: Text(
-                          _to.isEmpty
-                              ? 'To'
-                              : context.tr('app.anthology_tools.to_to', {
-                                  'to': _to,
-                                }),
-                        ),
-                      ),
-                    ),
-                  ],
+              if (_source == FillSource.dates) ...[
+                DateBox(
+                  controller: _from,
+                  label: context.tr('anthologies.fill.from.label'),
+                  action: TextInputAction.next,
                 ),
+                const SizedBox(height: 8),
+                DateBox(
+                  controller: _to,
+                  label: context.tr('anthologies.fill.to.label'),
+                ),
+              ],
               const SizedBox(height: 8),
-              SwitchListTile(
+              AppSwitchRow(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
                   context.tr(
@@ -1135,10 +1097,7 @@ class _FillScreenState extends State<FillScreen> {
               if (_problem != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    _problem!,
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
+                  child: ErrorLine(_problem!),
                 ),
               if (_preview != null) ...[
                 const SizedBox(height: 8),

@@ -12,6 +12,7 @@ import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/theme/tabler.dart';
 
 import 'support/server_link.dart';
+import 'support/settings_nav.dart';
 import 'support/fake_server.dart';
 import 'support/memory_library.dart';
 
@@ -73,12 +74,12 @@ void main() {
     (tester) async {
       await open(tester);
       expect(find.text('Connect to your server'), findsOneWidget);
-      expect(find.text('Not connected to a server yet.'), findsOneWidget);
-      for (final group in ['Look', 'About and updates']) {
+      expect(find.text('Not connected to a server yet'), findsOneWidget);
+      for (final group in ['Look & language', 'Backup, updates & help']) {
         expect(find.text(group), findsOneWidget, reason: group);
       }
       expect(find.text('App colours'), findsNothing);
-      await openGroup(tester, 'Look');
+      await openGroup(tester, 'Look & language');
       expect(find.text('App colours'), findsOneWidget);
     },
   );
@@ -116,37 +117,34 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(inBar('Settings'));
       await tester.pumpAndSettle();
-      final kept = [
-        'Account',
-        'Language',
-        'Text and quotes',
-        'Colours',
-        'Sections',
-        'Daily review',
-        'Context around a quote',
-      ];
-      for (final entry in kept) {
+      // the account's own settings are a level down, on the page each belongs to; what is pressed often has a tile
+      // on the first screen as well
+      const kept = {
+        'Look & language': [
+          'App language',
+          'App colours',
+          'Surfaces and light',
+          'Quote colours',
+          'Bottom tabs',
+        ],
+        'Reading & review': ['Lines before', 'Splitting names in a credit'],
+      };
+      for (final entry in kept.values.expand((e) => e)) {
         expect(
           find.text(entry),
           findsNothing,
           reason: '$entry is a level down',
         );
       }
-      await openGroup(tester, 'Preferences');
-      for (final entry in kept) {
-        expect(
-          find.text(entry),
-          findsOneWidget,
-          reason: '$entry in Preferences',
-        );
+      expect(find.text('Account & alerts'), findsOneWidget);
+      for (final MapEntry(key: page, value: entries) in kept.entries) {
+        await openGroup(tester, page);
+        for (final entry in entries) {
+          expect(find.text(entry), findsOneWidget, reason: '$entry in $page');
+        }
+        await tester.pageBack();
+        await tester.pumpAndSettle();
       }
-      // what the app is made of is how it looks: it is beside the app's colours, not among the preferences
-      expect(find.text('Materials'), findsNothing);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await openGroup(tester, 'Look');
-      expect(find.text('App colours'), findsOneWidget);
-      expect(find.text('Materials'), findsOneWidget);
     },
   );
 
@@ -178,14 +176,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(inBar('Settings'));
       await tester.pumpAndSettle();
-      await openGroup(tester, 'Preferences');
-      expect(find.text('Colours'), findsOneWidget);
-      expect(find.text('Daily review'), findsOneWidget);
       expect(
-        find.text('Account'),
+        find.text('Account & alerts'),
         findsNothing,
         reason: 'there is no account to show',
       );
+      await openGroup(tester, 'Look & language');
+      expect(find.text('Quote colours'), findsOneWidget);
       expect(brokenLink, findsNothing);
 
       await tester.pageBack();
@@ -243,8 +240,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(inBar('Settings'));
       await tester.pumpAndSettle();
-      await openGroup(tester, 'Preferences');
-      await tester.tap(find.text('Colours'));
+      await openGroup(tester, 'Look & language');
+      await tester.tap(find.text('Quote colours'));
       await tester.pumpAndSettle();
       expect(find.byType(AppBar), findsOneWidget);
       expect(
@@ -280,13 +277,11 @@ void main() {
     'with an address set, the section says whether the server answers, and Check again asks',
     (tester) async {
       final (_, server) = await open(tester, url: 'https://q.example.org');
-      expect(find.text('Server'), findsWidgets);
       expect(find.textContaining('https://q.example.org'), findsOneWidget);
       // an unpaired phone is told the server answers, and that it is not paired yet, not "Connected" (issue #253)
-      expect(find.textContaining('3.6.2 answers here'), findsOneWidget);
+      expect(find.textContaining('Found Tippani 3.6.2'), findsOneWidget);
       final before = server.paths.where((p) => p == 'GET /capabilities').length;
-      await tester.tap(find.text('Check again'));
-      await tester.pumpAndSettle();
+      await onServerPage(tester, 'Check again');
       expect(
         server.paths.where((p) => p == 'GET /capabilities').length,
         greaterThan(before),
@@ -307,7 +302,7 @@ void main() {
     'a paired phone shows who it is paired as, and the things that need the server',
     (tester) async {
       await open(tester, url: 'https://q.example.org', pair: true);
-      await openGroup(tester, 'Servers and sync');
+      await openSettingsGroup(tester, 'Server and sync');
       expect(find.text('Paired devices'), findsOneWidget);
       expect(find.textContaining('Paired as'), findsOneWidget);
       expect(find.text('Pair this phone'), findsNothing);
@@ -330,10 +325,7 @@ void main() {
         .withClient((client) => client.getJson('/auth/me'))
         .catchError((_) => null);
     await tester.pumpAndSettle();
-    expect(
-      find.text('This phone was unpaired from the server'),
-      findsOneWidget,
-    );
+    expect(find.text('This phone is no longer paired.'), findsOneWidget);
   });
 
   Future<(AppController, FakeServer)> openPaired(
@@ -381,48 +373,36 @@ void main() {
   ) async {
     final (c, _) = await openPaired(tester, admin: false);
     expect(c.isAdmin, isFalse);
-    expect(find.text('Administration'), findsNothing);
-    await openGroup(tester, 'Library');
+    expect(find.text('Server admin'), findsNothing);
+    await openGroup(tester, 'Library tools');
     expect(find.text('Jobs'), findsOneWidget);
     await tester.tap(find.text('Jobs'));
     await tester.pumpAndSettle();
     expect(find.byType(AdminJobsScreen), findsOneWidget);
   });
 
-  testWidgets(
-    'an administrator reaches Jobs through Server administration, not twice, '
-    'and the row is named for the page it opens',
-    (tester) async {
-      final (c, _) = await openPaired(tester, admin: true);
-      expect(c.isAdmin, isTrue);
-      await openGroup(tester, 'Library');
-      expect(find.text('Jobs'), findsNothing);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await openGroup(tester, 'Administration');
-      await tester.tap(find.text('Server administration'));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('Server administration'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Jobs'), findsOneWidget);
-    },
-  );
+  testWidgets('an administrator has Jobs under Library too, and not a second '
+      'time under Server admin', (tester) async {
+    final (c, _) = await openPaired(tester, admin: true);
+    expect(c.isAdmin, isTrue);
+    await openGroup(tester, 'Library tools');
+    expect(find.text('Jobs'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await openGroup(tester, 'Server admin');
+    expect(find.text('Jobs'), findsNothing);
+  });
 
   // What each Settings group and the rows on its page are drawn with, as a person sees them: the row's title and its
   // leading glyph, and whether it shows the chevron that says "this opens a page".
+  // each page by the names pressed to reach it from the first screen
   const groups = [
-    'Library',
-    'Servers and sync',
-    'Preferences',
-    'Audiobooks and voice',
-    'Look',
-    'Administration',
-    'About and updates',
+    ['Library tools'],
+    ['Look & language'],
+    ['Connections'],
+    ['Connections', 'Server and sync'],
+    ['Backup, updates & help'],
+    ['Server admin'],
   ];
   List<(String, IconData?, bool)> rowsOnScreen(WidgetTester tester) => [
     for (final tile in tester.widgetList<ListTile>(
@@ -448,8 +428,8 @@ void main() {
     'an unpaired phone\'s Servers and sync page says what pairing would bring',
     (tester) async {
       await open(tester, url: 'https://q.example.org');
-      await openGroup(tester, 'Servers and sync');
-      expect(find.text('Forget this server'), findsOneWidget);
+      await openSettingsGroup(tester, 'Server and sync');
+      expect(find.text('Disconnect this phone'), findsOneWidget);
       expect(
         find.textContaining('Pair this phone to keep it in step'),
         findsOneWidget,
@@ -465,9 +445,10 @@ void main() {
       int pagesOpen() =>
           find.byType(Scaffold, skipOffstage: false).evaluate().length;
       final bare = <String>[];
-      for (final group in groups) {
-        if (find.text(group).evaluate().isEmpty) continue;
-        await openGroup(tester, group);
+      for (final path in groups) {
+        for (final name in path) {
+          await pressText(tester, name);
+        }
         for (final (title, _, chevron) in rowsOnScreen(tester)) {
           if (chevron || title.isEmpty) continue;
           final pages = pagesOpen();
@@ -484,8 +465,10 @@ void main() {
             await tester.pumpAndSettle();
           }
         }
-        await tester.pageBack();
-        await tester.pumpAndSettle();
+        for (var i = 0; i < path.length; i++) {
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+        }
       }
       expect(bare, isEmpty);
     },
@@ -508,17 +491,24 @@ void main() {
     for (final (title, glyph, _) in hub) {
       claim('hub', title, glyph);
     }
-    for (final group in groups) {
-      if (find.text(group).evaluate().isEmpty) continue;
-      final own = hub.firstWhere((r) => r.$1 == group).$2;
-      await openGroup(tester, group);
-      for (final (title, glyph, _) in rowsOnScreen(tester)) {
-        // a row on a group's own page may wear the group's glyph: it is the same place
-        if (glyph == own) continue;
-        claim(group, title, glyph);
+    for (final path in groups) {
+      // a row on a page may wear the glyph of the row that opened it: it is the same place
+      final own = <IconData?>{};
+      for (final name in path) {
+        own.addAll([
+          for (final (title, glyph, _) in rowsOnScreen(tester))
+            if (title == name) glyph,
+        ]);
+        await pressText(tester, name);
       }
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      for (final (title, glyph, _) in rowsOnScreen(tester)) {
+        if (own.contains(glyph)) continue;
+        claim(path.last, title, glyph);
+      }
+      for (var i = 0; i < path.length; i++) {
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
     }
     expect(clashes, isEmpty);
   });
@@ -550,15 +540,13 @@ void main() {
       final (c, server) = await open(tester, url: 'https://q.example.org');
       expect(find.byIcon(Ti.server), findsOneWidget);
       server.unreachable = true;
-      await tester.tap(find.text('Check again'));
-      await tester.pumpAndSettle();
+      await onServerPage(tester, 'Check again');
       final red = Theme.of(tester.element(find.text('Try again')))
           .colorScheme
           .error;
       expect(find.byIcon(Ti.server), findsNothing);
       expect(tester.widget<Icon>(find.byIcon(Ti.alertTriangle)).color, red);
       expect(colourOf(tester, 'Could not reach that address'), red);
-      // the card carries its own Try again, so the row that says the same is gone
       expect(find.text('Check again'), findsNothing);
     });
 

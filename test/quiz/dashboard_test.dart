@@ -236,6 +236,8 @@ void main() {
     (tester) async {
       _tall(tester);
       final lib = MemoryLibrary();
+      // something in the library: an empty one is offered its first steps instead (home_test.dart)
+      await lib.addWork(const WorkDraft(title: 'Walden'));
       final controller = await _controller();
       await tester.pumpWidget(
         MaterialApp(
@@ -261,7 +263,6 @@ void main() {
         ),
       );
       expect(practice.onPressed, isNull);
-      expect(find.textContaining('Nothing saved yet'), findsOneWidget);
     },
   );
 

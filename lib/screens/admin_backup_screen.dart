@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/message_bar.dart';
 import '../admin/admin_service.dart';
 import '../admin/server_files.dart';
 import '../api/cached_read.dart';
@@ -11,6 +12,9 @@ import '../text/human_date.dart';
 import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/fitting_segments.dart';
+import '../widgets/problem_note.dart';
 
 /// What the reader typed to open or seal a backup: the account's password, or a passphrase.
 typedef BackupSecret = ({String password, String passphrase});
@@ -33,42 +37,30 @@ Future<BackupSecret?> askBackupSecret(
       return StatefulBuilder(
         builder: (context, set) => AlertDialog(
           title: Text(title),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          content: DialogFields(
             children: [
               Text(body),
-              const SizedBox(height: 12),
               if (mode == null)
-                SegmentedButton<bool>(
-                  segments: [
-                    ButtonSegment(
-                      value: false,
-                      label: Text(context.tr('common.field.password.label')),
-                    ),
-                    ButtonSegment(
-                      value: true,
-                      label: Text(context.tr('common.field.passphrase.label')),
-                    ),
-                  ],
-                  selected: {passphrase},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) => set(() => passphrase = s.single),
+                FittingSegments<bool>(
+                  values: const [false, true],
+                  label: (v) => context.tr(
+                    v
+                        ? 'common.field.passphrase.label'
+                        : 'common.field.password.label',
+                  ),
+                  selected: passphrase,
+                  onChanged: (v) => set(() => passphrase = v),
                 ),
-              TextField(
-                textCapitalization: TextCapitalization.none,
+              PasswordField(
                 controller: c,
                 autofocus: true,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: passphrase
-                      ? context.tr('common.field.passphrase.label')
-                      : account.isEmpty
-                      ? context.tr('settings.restore.password.label')
-                      : tx('app.admin_backup.password_of_account', {
-                          'account': account,
-                        }),
-                ),
+                label: passphrase
+                    ? context.tr('common.field.passphrase.label')
+                    : account.isEmpty
+                    ? context.tr('settings.restore.password.label')
+                    : tx('app.admin_backup.password_of_account', {
+                        'account': account,
+                      }),
               ),
             ],
           ),
@@ -298,7 +290,9 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
               'name': file!.name,
             })
           : tx('app.admin_backup.every_reader_s_library_on_the_2', {
-              'created': info!.created,
+              // the date as the card above writes it
+              'created':
+                  humanStamp(info!.created, withTime: true) ?? info.created,
             }),
       yes: context.tr('home.daily.resume.label'),
       danger: true,
@@ -365,162 +359,177 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
       appBar: ShellAppBar(
         title: Text(context.tr('app.admin_backup.server_backup')),
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: _problem != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(_problem!, textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: _read,
-                            child: Text(context.tr('common.source.retry')),
+      body: AboveTheMessage(
+        child: Column(
+          children: [
+            Expanded(
+              child: _problem != null
+                  ? ProblemState(
+                      cause: _problem!,
+                      onRetry: _read,
+                      retryLabel: context.tr('common.source.retry'),
+                    )
+                  : !_loaded
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        if (_working != null)
+                          SurfaceCard(
+                            color: scheme.primaryContainer,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(_working!, style: text.titleSmall),
+                                  const SizedBox(height: 10),
+                                  const LinearProgressIndicator(),
+                                ],
+                              ),
+                            ),
                           ),
-                        ],
-                      ),
-                    ),
-                  )
-                : !_loaded
-                ? const Center(child: CircularProgressIndicator())
-                : ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      if (_working != null)
                         SurfaceCard(
-                          color: scheme.primaryContainer,
                           child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(_working!, style: text.titleSmall),
-                                const SizedBox(height: 10),
-                                const LinearProgressIndicator(),
+                                Text(
+                                  context.tr(
+                                    'app.admin_backup.the_kept_backup',
+                                  ),
+                                  style: text.titleSmall,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  info == null
+                                      ? context.tr(
+                                          'app.admin_backup.the_server_has_no_backup_yet',
+                                        )
+                                      : '${humanStamp(info.created, withTime: true) ?? info.name} · ${bytesLabel(info.size)}',
+                                ),
+                                // how it is locked, a sentence of its own under when it was made
+                                if (info != null)
+                                  Text(switch (info.key) {
+                                    'password' =>
+                                      info.account.isEmpty
+                                          ? context.tr(
+                                              'app.admin_backup.kind_password_unknown',
+                                            )
+                                          : context.tr(
+                                              'app.admin_backup.kind_password',
+                                              {'account': info.account},
+                                            ),
+                                    'passphrase' => context.tr(
+                                      'app.admin_backup.kind_passphrase',
+                                    ),
+                                    'none' => context.tr(
+                                      'app.admin_backup.kind_none',
+                                    ),
+                                    _ => context.tr(
+                                      'app.admin_backup.kind_unknown',
+                                    ),
+                                  }),
+                                const SizedBox(height: 12),
+                                // one under another at one width, as on this phone's own Backup and restore
+                                Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  spacing: 8,
+                                  children: [
+                                    FilledButton.icon(
+                                      onPressed: _working == null
+                                          ? _make
+                                          : null,
+                                      icon: const Icon(Ti.databaseExport),
+                                      label: Text(
+                                        context.tr(
+                                          info == null
+                                              ? 'app.admin_backup.back_up_now'
+                                              : 'app.admin_backup.back_up_again',
+                                        ),
+                                      ),
+                                    ),
+                                    if (info != null)
+                                      OutlinedButton.icon(
+                                        onPressed: _working == null
+                                            ? _download
+                                            : null,
+                                        icon: const Icon(Ti.download),
+                                        label: Text(
+                                          context.tr(
+                                            'app.admin_backup.save_on_this_phone',
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ],
                             ),
                           ),
                         ),
-                      SurfaceCard(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                context.tr('app.admin_backup.the_kept_backup'),
-                                style: text.titleSmall,
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                info == null
-                                    ? context.tr(
-                                        'app.admin_backup.the_server_has_no_backup_yet',
-                                      )
-                                    : '${humanStamp(info.created, withTime: true) ?? info.name} · ${bytesLabel(info.size)} · ${switch (info.key) {
-                                        'password' => info.account.isEmpty ? context.tr('app.admin_backup.kind_password_unknown') : context.tr('app.admin_backup.kind_password', {'account': info.account}),
-                                        'passphrase' => context.tr('app.admin_backup.kind_passphrase'),
-                                        'none' => context.tr('app.admin_backup.kind_none'),
-                                        _ => context.tr('app.admin_backup.kind_unknown'),
-                                      }}',
-                              ),
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  FilledButton.icon(
-                                    onPressed: _working == null ? _make : null,
-                                    icon: const Icon(Ti.databaseExport),
-                                    label: Text(
-                                      context.tr(
-                                        info == null
-                                            ? 'app.admin_backup.back_up_now'
-                                            : 'app.admin_backup.back_up_again',
-                                      ),
-                                    ),
+                        const SizedBox(height: 8),
+                        SurfaceCard(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  context.tr(
+                                    'app.admin_backup.put_a_backup_back',
                                   ),
-                                  if (info != null)
-                                    OutlinedButton.icon(
-                                      onPressed: _working == null
-                                          ? _download
-                                          : null,
-                                      icon: const Icon(Ti.download),
-                                      label: Text(
-                                        context.tr(
-                                          'app.admin_backup.save_on_this_phone',
+                                  style: text.titleSmall?.copyWith(
+                                    color: scheme.error,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  context.tr(
+                                    'app.admin_backup.this_replaces_every_reader_s_library',
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  spacing: 8,
+                                  children: [
+                                    if (info != null)
+                                      OutlinedButton(
+                                        style: dangerOutlinedStyle(context),
+                                        onPressed: _working == null
+                                            ? () => _restore(fromPhone: false)
+                                            : null,
+                                        child: Text(
+                                          context.tr(
+                                            'app.admin_backup.restore_the_kept_backup',
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SurfaceCard(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                context.tr(
-                                  'app.admin_backup.put_a_backup_back',
-                                ),
-                                style: text.titleSmall?.copyWith(
-                                  color: scheme.error,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                context.tr(
-                                  'app.admin_backup.this_replaces_every_reader_s_library',
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  if (info != null)
                                     OutlinedButton(
                                       style: dangerOutlinedStyle(context),
                                       onPressed: _working == null
-                                          ? () => _restore(fromPhone: false)
+                                          ? () => _restore(fromPhone: true)
                                           : null,
                                       child: Text(
                                         context.tr(
-                                          'app.admin_backup.restore_the_kept_backup',
+                                          'app.admin_backup.restore_from_a_file',
                                         ),
                                       ),
                                     ),
-                                  OutlinedButton(
-                                    style: dangerOutlinedStyle(context),
-                                    onPressed: _working == null
-                                        ? () => _restore(fromPhone: true)
-                                        : null,
-                                    child: Text(
-                                      context.tr(
-                                        'app.admin_backup.restore_from_a_file',
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

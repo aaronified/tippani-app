@@ -3,6 +3,10 @@ package io.github.aaronified.tippani.listen
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 /// A string key-value store. SharedPreferences in the app, a map in a test.
 interface KeyValue {
@@ -92,7 +96,21 @@ data class ListenSettings(
     val minBatteryPercent: Int = 15,
     /// The widgets are drawn with no background and white marks (the cover stays in colour) instead of on an accent block.
     val widgetMonochrome: Boolean = false,
+    /// The twelve months in the app's language, joined by "|", for [bookmarkName]; '' until Dart has said.
+    val monthNames: String = "",
 ) {
+    /// The note of a bookmark whose press gave none (the notification, a widget, a car): "28 November 2026, 14:05", as
+    /// the app writes it, with the month in the app's language, or in English when Dart has not said.
+    fun bookmarkName(at: Date): String {
+        val c = Calendar.getInstance(Locale.ENGLISH).apply { time = at }
+        val month = monthNames.split("|").takeIf { it.size == 12 }?.get(c.get(Calendar.MONTH))
+            ?: SimpleDateFormat("MMMM", Locale.ENGLISH).format(at)
+        return String.format(
+            Locale.ENGLISH, "%d %s %d, %02d:%02d",
+            c.get(Calendar.DAY_OF_MONTH), month, c.get(Calendar.YEAR), c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE),
+        )
+    }
+
     fun toJson(): JSONObject = JSONObject()
         .put("bookmarkWindowBeforeSeconds", bookmarkWindowBeforeSeconds)
         .put("bookmarkWindowAfterSeconds", bookmarkWindowAfterSeconds)
@@ -103,6 +121,7 @@ data class ListenSettings(
         .put("carBack", carBack).put("carForward", carForward).put("carSeek", carSeek)
         .put("wifiOnly", wifiOnly).put("storageCeilingBytes", storageCeilingBytes)
         .put("deleteAfterFinishing", deleteAfterFinishing).put("widgetMonochrome", widgetMonochrome)
+        .put("monthNames", monthNames)
 
     companion object {
         fun fromJson(j: JSONObject): ListenSettings {
@@ -124,6 +143,7 @@ data class ListenSettings(
                 allowOnlineSpeech = j.optBoolean("allowOnlineSpeech", d.allowOnlineSpeech),
                 minBatteryPercent = j.optInt("minBatteryPercent", d.minBatteryPercent).coerceIn(10, 100),
                 widgetMonochrome = j.optBoolean("widgetMonochrome", d.widgetMonochrome),
+                monthNames = j.optString("monthNames", d.monthNames),
             )
         }
     }

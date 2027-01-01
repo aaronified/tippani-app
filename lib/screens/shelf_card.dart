@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/date_field.dart';
+import '../text/human_date.dart';
+import '../detail/inline_edit.dart';
 import '../theme/danger.dart';
 import 'admin_widgets.dart' show confirmDialog;
 
@@ -16,6 +19,10 @@ import '../tools/work_edit_service.dart';
 import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
+import '../widgets/chip_wrap.dart';
+import '../widgets/fitting_segments.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/above_keyboard.dart';
 
 /// The word the server uses for "in progress" on a work: reading a book, watching a film or show, playing a game.
 String activeStatusOf(WorkKind kind) => switch (kind) {
@@ -25,22 +32,30 @@ String activeStatusOf(WorkKind kind) => switch (kind) {
 };
 
 /// What a shelf status is called, in the reader's language.
-String shelfStatusLabel(BuildContext context, String status) =>
-    switch (status) {
-      'reading' => context.tr('common.shelf.reading.book.label'),
-      'watching' => context.tr('common.shelf.reading.film.label'),
-      'playing' => context.tr('common.shelf.playing.book.label'),
-      'paused' => context.tr('common.shelf.paused.book.label'),
-      'abandoned' => context.tr('common.shelf.abandoned.book.label'),
-      'completed' => context.tr('common.field.finished.label'),
-      '' => context.tr('app.shelf.not_started'),
-      // a status this app has no word for is the server's own word, never a claim that the work is not started
-      _ => status,
-    };
+String shelfStatusLabel(
+  BuildContext context,
+  String status,
+) => switch (status) {
+  'reading' => context.tr('common.shelf.reading.book.label'),
+  'watching' => context.tr('common.shelf.reading.film.label'),
+  'playing' => context.tr('common.shelf.playing.book.label'),
+  'paused' => context.tr('common.shelf.paused.book.label'),
+  'abandoned' => context.tr('common.shelf.abandoned.book.label'),
+  'completed' => context.tr('common.field.finished.label'),
+  '' => context.tr('app.shelf.not_started'),
+  // a status this app has no word for is the server's own word, never a claim that the work is not started; its
+  // key is written out as words ("want-to-read-later" is "Want to read later")
+  _ => _cap(status.replaceAll(RegExp(r'[-_]+'), ' ').trim()),
+};
+
+/// Whether there is a server to keep a shelf on: none where no server is paired, or one was forgotten.
+bool _hasServer(BuildContext context) =>
+    DetailsScope.of(context) != null &&
+    (WorkEditScope.of(context)?.available ?? true);
 
 /// Where the reader is with a work: not started, in progress, paused, abandoned or finished, how far along, and
 /// every time it was finished. The server owns the shelf (the same one the web shows), so a change goes there
-/// first and the phone keeps the answer; offline, or for a work the server does not have, it is read-only.
+/// first and the phone keeps the answer; with no server, or for a work the server does not have, it is read-only.
 class ShelfCard extends StatefulWidget {
   const ShelfCard({
     super.key,
@@ -119,8 +134,9 @@ class _ShelfCardState extends State<ShelfCard> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final w = widget.work;
-    final source = DetailsScope.of(context);
-    final canSet = source != null && w.serverId != null;
+    // a work keeps its server id after the server is forgotten, so the id alone does not say it can be changed
+    final server = _hasServer(context);
+    final canSet = server && w.serverId != null;
     final active = activeStatusOf(w.kind);
     final status = _statusNow;
     final inProgress = status == active || status == 'paused';
@@ -133,27 +149,29 @@ class _ShelfCardState extends State<ShelfCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // why nothing here can be changed comes first, in the body's own size; the choices are not drawn at all.
+          // With no server there is nothing to explain: what is recorded is only shown.
+          if (server && !canSet)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                context.tr('app.shelf.the_shelf_is_kept_on_your'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
           if (_twoForms) ...[
             SizedBox(
               width: double.infinity,
-              child: SegmentedButton<String>(
-                key: const ValueKey('shelf-format'),
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: 'text',
-                    icon: const Icon(Ti.book),
-                    label: Text(context.tr('app.shelf.book')),
-                  ),
-                  ButtonSegment(
-                    value: 'audio',
-                    icon: const Icon(Ti.headphones),
-                    label: Text(context.tr('app.shelf.audiobook')),
-                  ),
-                ],
-                selected: {_format},
-                onSelectionChanged: (v) => setState(() {
-                  _format = v.first;
+              child: FittingSegments<String>(
+                buttonKey: const ValueKey('shelf-format'),
+                values: const ['text', 'audio'],
+                label: (v) => context.tr(
+                  v == 'audio' ? 'app.shelf.audiobook' : 'app.shelf.book',
+                ),
+                icon: (v) => v == 'audio' ? Ti.headphones : Ti.book,
+                selected: _format,
+                onChanged: (v) => setState(() {
+                  _format = v;
                   _dragging = null;
                 }),
               ),
@@ -166,9 +184,13 @@ class _ShelfCardState extends State<ShelfCard> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  status.isEmpty
-                      ? context.tr('app.status.label')
-                      : '${context.tr('app.status.label')} · ${_label(status)}',
+                  [
+                    context.tr('app.status.label'),
+                    if (status.isNotEmpty) _label(status),
+                    // where there is no bar to show it
+                    if (!canSet && inProgress && _progressNow > 0)
+                      context.tr('app.shelf.round', {'round': _progressNow}),
+                  ].join(' · '),
                   style: theme.textTheme.titleSmall,
                 ),
               ),
@@ -179,68 +201,58 @@ class _ShelfCardState extends State<ShelfCard> {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final o in options)
-                ChoiceChip(
-                  key: ValueKey('shelf-$o'),
-                  label: Text(_label(o)),
-                  selected: status == o,
-                  onSelected: canSet && !_busy
-                      ? (_) => _set(
-                          o,
-                          progress: o == 'completed' ? 100 : _progressNow,
-                        )
-                      : null,
-                ),
-            ],
-          ),
-          if (inProgress) ...[
+          if (canSet) ...[
             const SizedBox(height: 8),
-            Row(
+            ChipWrap(
               children: [
-                Expanded(
-                  child: Slider(
-                    value: (_dragging ?? _progressNow).toDouble(),
-                    max: 100,
-                    divisions: 20,
-                    label: context.tr('app.shelf.round', {
-                      'round': (_dragging ?? _progressNow).round(),
-                    }),
-                    onChanged: canSet && !_busy
-                        ? (v) => setState(() => _dragging = v)
-                        : null,
-                    onChangeEnd: canSet && !_busy
-                        ? (v) => _set(status, progress: v.round())
+                for (final o in options)
+                  AppChip.choice(
+                    controlKey: ValueKey('shelf-$o'),
+                    label: Text(_label(o)),
+                    selected: status == o,
+                    onSelected: !_busy
+                        ? (_) => _set(
+                            o,
+                            progress: o == 'completed' ? 100 : _progressNow,
+                          )
                         : null,
                   ),
-                ),
-                SizedBox(
-                  width: 44,
-                  child: Text(
-                    context.tr('app.shelf.round', {
-                      'round': (_dragging ?? _progressNow).round(),
-                    }),
-                    textAlign: TextAlign.end,
-                    style: theme.textTheme.labelLarge,
-                  ),
-                ),
               ],
             ),
-          ],
-          if (!canSet)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                context.tr('app.shelf.the_shelf_is_kept_on_your'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+            if (inProgress) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Slider(
+                      value: (_dragging ?? _progressNow).toDouble(),
+                      max: 100,
+                      divisions: 20,
+                      label: context.tr('app.shelf.round', {
+                        'round': (_dragging ?? _progressNow).round(),
+                      }),
+                      onChanged: !_busy
+                          ? (v) => setState(() => _dragging = v)
+                          : null,
+                      onChangeEnd: !_busy
+                          ? (v) => _set(status, progress: v.round())
+                          : null,
+                    ),
+                  ),
+                  SizedBox(
+                    width: 44,
+                    child: Text(
+                      context.tr('app.shelf.round', {
+                        'round': (_dragging ?? _progressNow).round(),
+                      }),
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.labelLarge,
+                    ),
+                  ),
+                ],
               ),
-            ),
+            ],
+          ],
           if (times > 0) ...[
             const SizedBox(height: 8),
             Text(
@@ -295,6 +307,16 @@ class ShelfButton extends StatelessWidget {
   /// Draws the small status pill a popup's hero carries instead of the full-size tonal button; it opens the same card.
   final bool pill;
 
+  /// Whether the button has anything to open. With no server nothing can be chosen, so a work with no status and no
+  /// reads has no button: it would open an empty sheet.
+  static bool offered(BuildContext context, Work work) {
+    final d = work.details;
+    return _hasServer(context) ||
+        d.status.isNotEmpty ||
+        d.audioStatus.isNotEmpty ||
+        d.reads.isNotEmpty;
+  }
+
   @override
   Widget build(BuildContext context) {
     final editions = ListenScope.of(context)?.editions;
@@ -329,18 +351,21 @@ class ShelfButton extends StatelessWidget {
     void open() => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (sheet) => DetailsScope(
         source: source,
         child: WorkEditScope(
           service: edit,
-          child: SafeArea(
-            child: SingleChildScrollView(
-              child: ShelfCard(
-                work: work,
-                store: store,
-                onChanged: onChanged,
-                hasAudio: hasAudio,
+          child: AboveKeyboard(
+            child: SafeArea(
+              child: SingleChildScrollView(
+                child: ShelfCard(
+                  work: work,
+                  store: store,
+                  onChanged: onChanged,
+                  hasAudio: hasAudio,
+                ),
               ),
             ),
           ),
@@ -352,34 +377,60 @@ class ShelfButton extends StatelessWidget {
       // status wears its own colour, the one its strip under a cover wears, so Finished and Paused are not alike.
       final state = workStateOf(status);
       final tone = status.isEmpty ? null : workStateColor(context, state);
+      // the word is the state's colour taken most of the way to the page's ink: amber on its own pale wash was too
+      // faint to read
       final ink = status.isEmpty
           ? scheme.onSurfaceVariant
-          : tone ?? scheme.onSecondaryContainer;
-      return Material(
-        elevation: status.isEmpty ? 0 : Elevation.of(context),
-        shadowColor: Elevation.shadowOf(context),
-        key: const ValueKey('shelf-button'),
-        color: status.isEmpty
-            ? Colors.transparent
-            : tone == null
-            ? scheme.secondaryContainer
-            : Color.alphaBlend(tone.withValues(alpha: 0.16), scheme.surface),
-        shape: StadiumBorder(
-          side: status.isEmpty
-              ? BorderSide(color: scheme.outline)
-              : BorderSide.none,
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: open,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: ink, fontWeight: FontWeight.w600),
+          : tone == null
+          ? scheme.onSecondaryContainer
+          : Color.alphaBlend(scheme.onSurface.withValues(alpha: 0.4), tone);
+      // as tall as the format tiles beside it, with a further 6 above and below that is its to press
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Material(
+            elevation: status.isEmpty ? 0 : Elevation.of(context),
+            shadowColor: Elevation.shadowOf(context),
+            key: const ValueKey('shelf-button'),
+            color: status.isEmpty
+                ? Colors.transparent
+                : tone == null
+                ? scheme.secondaryContainer
+                : Color.alphaBlend(
+                    tone.withValues(alpha: 0.16),
+                    scheme.surface,
+                  ),
+            shape: StadiumBorder(
+              side: status.isEmpty
+                  ? BorderSide(color: scheme.outline)
+                  : BorderSide.none,
+            ),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: open,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 36),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(color: ink, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -407,7 +458,7 @@ String shelfFormatFirst(WorkDetails d, bool hasAudio) {
 
 String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-String _shown(String date) => date.isEmpty ? '—' : date;
+String _shown(String date) => date.isEmpty ? '—' : humanPartialDate(date);
 
 /// The past reads of a work, each one changeable: its dates (a tap opens the date picker), how it ended, and a
 /// button to take it out; and "Add a read" for one that was never logged. The read in progress is the shelf
@@ -440,11 +491,12 @@ class _ReadsEditor extends StatefulWidget {
 class _ReadsEditorState extends State<_ReadsEditor> {
   bool _busy = false;
 
-  Future<void> _do(Future<void> Function(WorkEditService svc) change) async {
+  /// Makes one change and reads the work again; false when it was not made.
+  Future<bool> _do(Future<void> Function(WorkEditService svc) change) async {
     final svc = WorkEditScope.of(context);
     final source = DetailsScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    if (svc == null || source == null || _busy) return;
+    if (svc == null || source == null || _busy) return false;
     setState(() => _busy = true);
     try {
       await change(svc);
@@ -453,47 +505,40 @@ class _ReadsEditorState extends State<_ReadsEditor> {
         await widget.store.setWorkDetails(widget.work.id, d);
         widget.fresh(d);
       }
+      return true;
     } on ServerException catch (e) {
       messenger
         ..clearSnackBars()
         ..showSnackBar(SnackBar(content: Text(e.message)));
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  static DateTime? _parse(String s) {
-    final m = RegExp(r'^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$').firstMatch(s);
-    if (m == null) return null;
-    return DateTime(
-      int.parse(m[1]!),
-      int.tryParse(m[2] ?? '') ?? 1,
-      int.tryParse(m[3] ?? '') ?? 1,
-    );
-  }
-
   static String _iso(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  Future<String?> _pick(String current) => showDatePicker(
-    context: context,
-    initialDate: _parse(current) ?? DateTime.now(),
-    firstDate: DateTime(1900),
-    lastDate: DateTime.now().add(const Duration(days: 1)),
-  ).then((d) => d == null ? null : _iso(d));
-
-  Future<void> _changeDate(ReadEntry r, {required bool start}) async {
-    final picked = await _pick(start ? r.startedAt : r.finishedAt);
-    if (picked == null || !mounted) return;
-    await _do(
-      (svc) => svc.updateRead(
-        r.id,
-        startedAt: start ? picked : r.startedAt,
-        finishedAt: start ? r.finishedAt : picked,
-        outcome: r.outcome,
-      ),
-    );
-  }
+  Widget _date(ReadEntry r, {required bool start, required bool canEdit}) =>
+      InlineDate(
+        key: ValueKey('read-${start ? 'started' : 'ended'}-${r.id}'),
+        label: context.tr(start ? 'app.shelf.started' : 'app.shelf.ended'),
+        value: start ? r.startedAt : r.finishedAt,
+        spec: DateSpec.read,
+        locked: !canEdit || r.id <= 0,
+        tapToEdit: true,
+        onSave: (date, _) async {
+          final done = await _do(
+            (svc) => svc.updateRead(
+              r.id,
+              startedAt: start ? date : r.startedAt,
+              finishedAt: start ? r.finishedAt : date,
+              outcome: r.outcome,
+            ),
+          );
+          if (!done) throw const KeepOpen();
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -548,107 +593,127 @@ class _ReadsEditorState extends State<_ReadsEditor> {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-                  child: Row(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _DateField(
-                        label: context.tr('app.shelf.started'),
-                        value: _shown(r.startedAt),
-                        onTap: canEdit && r.id > 0 && !_busy
-                            ? () => _changeDate(r, start: true)
-                            : null,
-                      ),
-                      const SizedBox(width: 12),
-                      _DateField(
-                        label: context.tr('app.shelf.ended'),
-                        value: _shown(r.finishedAt),
-                        onTap: canEdit && r.id > 0 && !_busy
-                            ? () => _changeDate(r, start: false)
-                            : null,
-                      ),
-                      const Spacer(),
-                      PopupMenuButton<String>(
-                        key: ValueKey('read-outcome-${r.id}'),
-                        enabled: canEdit && r.id > 0 && !_busy,
-                        tooltip: context.tr('app.shelf.how_it_ended'),
-                        initialValue: r.outcome,
-                        onSelected: (v) => _do(
-                          (s) => s.updateRead(
-                            r.id,
-                            startedAt: r.startedAt,
-                            finishedAt: r.finishedAt,
-                            outcome: v,
-                          ),
-                        ),
-                        itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: 'finished',
-                            key: const ValueKey('read-outcome-finished'),
-                            child: Text(
-                              _cap(
-                                context.tr(
-                                  'common.read-log.outcome.finished.label',
-                                ),
-                              ),
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'abandoned',
-                            key: const ValueKey('read-outcome-abandoned'),
-                            child: Text(
-                              _cap(
-                                context.tr(
-                                  'common.read-log.outcome.abandoned.label',
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                      _date(r, start: true, canEdit: canEdit),
+                      _date(r, start: false, canEdit: canEdit),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 0, 8, 0),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                _cap(
-                                  r.outcome == 'abandoned'
-                                      ? context.tr(
-                                          'common.read-log.outcome.abandoned.label',
-                                        )
-                                      : context.tr(
+                              PopupMenuButton<String>(
+                                key: ValueKey('read-outcome-${r.id}'),
+                                enabled: canEdit && r.id > 0 && !_busy,
+                                tooltip: context.tr('app.shelf.how_it_ended'),
+                                initialValue: r.outcome,
+                                onSelected: (v) => _do(
+                                  (s) => s.updateRead(
+                                    r.id,
+                                    startedAt: r.startedAt,
+                                    finishedAt: r.finishedAt,
+                                    outcome: v,
+                                  ),
+                                ),
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                    value: 'finished',
+                                    key: const ValueKey(
+                                      'read-outcome-finished',
+                                    ),
+                                    child: Text(
+                                      _cap(
+                                        context.tr(
                                           'common.read-log.outcome.finished.label',
                                         ),
-                                ),
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: theme.colorScheme.tertiary,
+                                      ),
+                                    ),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'abandoned',
+                                    key: const ValueKey(
+                                      'read-outcome-abandoned',
+                                    ),
+                                    child: Text(
+                                      _cap(
+                                        context.tr(
+                                          'common.read-log.outcome.abandoned.label',
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        _cap(
+                                          r.outcome == 'abandoned'
+                                              ? context.tr(
+                                                  'common.read-log.outcome.abandoned.label',
+                                                )
+                                              : context.tr(
+                                                  'common.read-log.outcome.finished.label',
+                                                ),
+                                        ),
+                                        style: theme.textTheme.labelLarge
+                                            ?.copyWith(
+                                              color: theme.colorScheme.tertiary,
+                                            ),
+                                      ),
+                                      if (canEdit)
+                                        const Icon(
+                                          Ti.chevronDown,
+                                          size: IconSizes.dense,
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                              const Icon(Ti.chevronDown, size: IconSizes.dense),
+                              if (canEdit)
+                                IconButton(
+                                  tooltip: context.tr(
+                                    'common.action.delete.label',
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                  icon: Icon(
+                                    Ti.trash,
+                                    size: IconSizes.dense,
+                                    color: dangerColor(context),
+                                  ),
+                                  onPressed: r.id > 0 && !_busy
+                                      ? () async {
+                                          if (await confirmDialog(
+                                            context,
+                                            title: context.tr(
+                                              'app.read.delete_title',
+                                            ),
+                                            body: context.tr(
+                                              'app.read.delete_body',
+                                            ),
+                                            yes: context.tr(
+                                              'common.action.delete.label',
+                                            ),
+                                            danger: true,
+                                          )) {
+                                            await _do(
+                                              (s) => s.deleteRead(r.id),
+                                            );
+                                          }
+                                        }
+                                      : null,
+                                ),
                             ],
                           ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: context.tr('common.action.delete.label'),
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(
-                          Ti.trash,
-                          size: IconSizes.dense,
-                          color: dangerColor(context),
-                        ),
-                        onPressed: canEdit && r.id > 0 && !_busy
-                            ? () async {
-                                if (await confirmDialog(
-                                  context,
-                                  title: context.tr('app.read.delete_title'),
-                                  body: context.tr('app.read.delete_body'),
-                                  yes: context.tr('common.action.delete.label'),
-                                  danger: true,
-                                )) {
-                                  await _do((s) => s.deleteRead(r.id));
-                                }
-                              }
-                            : null,
                       ),
                     ],
                   ),
@@ -678,41 +743,6 @@ class _ReadsEditorState extends State<_ReadsEditor> {
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DateField extends StatelessWidget {
-  const _DateField({required this.label, required this.value, this.onTap});
-
-  final String label, value;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              letterSpacing: 0.6,
-            ),
-          ),
-          Text(
-            value,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              decoration: onTap == null ? null : TextDecoration.underline,
-              decorationColor: theme.colorScheme.outline,
-            ),
-          ),
         ],
       ),
     );

@@ -8,7 +8,10 @@ import '../api/server_call.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../text/human_date.dart';
 import '../theme/material_surface.dart';
+import '../widgets/fitting_segments.dart';
+import '../widgets/problem_note.dart';
 
 /// The server's own version: what it runs, what is newest on the release line it follows (stable or pre-release),
 /// and, where the server can update itself, a button that does it. Where it cannot, the command to run on the
@@ -86,8 +89,7 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
     } on TimeoutException {
       // carry on: the state below says what really happened
     } on ServerException catch (e) {
-      if (e.message != 'The server could not be reached.' &&
-          e.message != 'The server took too long to answer.') {
+      if (!e.unanswered) {
         if (mounted) {
           setState(() => _applying = null);
           say(context, e.message);
@@ -163,7 +165,7 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
             if (_problem != null)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(_problem!, style: TextStyle(color: scheme.error)),
+                child: ErrorLine(_problem!),
               ),
             if (_applying != null)
               SurfaceCard(
@@ -206,10 +208,10 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
                           },
                         ),
                       ),
-                      if (i.publishedAt.isNotEmpty)
+                      if (humanStamp(i.publishedAt) case final day?)
                         Text(
                           context.tr('app.admin_update.published_first', {
-                            'first': i.publishedAt.split('T').first,
+                            'first': day,
                           }),
                         ),
                       const SizedBox(height: 12),
@@ -277,24 +279,15 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
                         style: text.titleSmall,
                       ),
                       const SizedBox(height: 8),
-                      SegmentedButton<String>(
-                        segments: [
-                          ButtonSegment(
-                            value: 'stable',
-                            label: Text(context.tr('app.admin_update.stable')),
-                          ),
-                          ButtonSegment(
-                            value: 'prerelease',
-                            label: Text(
-                              context.tr('app.admin_update.pre_release'),
-                            ),
-                          ),
-                        ],
-                        selected: {i.channel},
-                        showSelectedIcon: false,
-                        onSelectionChanged: _busy || _applying != null
-                            ? null
-                            : (s) => _channel(s.single),
+                      FittingSegments<String>(
+                        values: const ['stable', 'prerelease'],
+                        label: (v) => context.tr(
+                          v == 'stable'
+                              ? 'app.admin_update.stable'
+                              : 'app.admin_update.pre_release',
+                        ),
+                        selected: i.channel,
+                        onChanged: _busy || _applying != null ? null : _channel,
                       ),
                     ],
                   ),

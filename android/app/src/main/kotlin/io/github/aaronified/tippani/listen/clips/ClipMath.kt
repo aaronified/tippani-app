@@ -369,3 +369,20 @@ object TitleExcerpt {
         return t.substring(0, end).trimEnd(',', ';', ':', '-', ' ') + "…"
     }
 }
+
+/// When a played stretch of a clip is over. The player's position says so, not a timer of the stretch's length set going
+/// with `start()`: sound begins a while after `start()` is called, and such a timer cut the last sound off (#435).
+object ClipStop {
+    /// The longest wait between two looks at the position.
+    private const val LOOK_MS = 50L
+
+    /// How long past its own length a stretch may take before it is stopped anyway, should the position never arrive.
+    const val GRACE_MS = 3000L
+
+    /// How long to wait before looking again, or null to stop now. [positionMs] is where the player is and [endMs] where
+    /// the stretch ends, both in the clip; [waitedMs] has passed since it was started and [lengthMs] is how long it is.
+    fun nextLook(positionMs: Int, endMs: Int, waitedMs: Long, lengthMs: Long): Long? {
+        if (positionMs >= endMs || waitedMs >= lengthMs + GRACE_MS) return null
+        return (endMs - positionMs).toLong().coerceIn(10L, LOOK_MS)
+    }
+}

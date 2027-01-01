@@ -123,7 +123,7 @@ class ListenController extends ChangeNotifier {
   Future<void> transcribeNow(String uuid) =>
       _do('transcribeNow', {'uuid': uuid});
 
-  /// Tells the native side the one-quote file for [uuid] is in Pending imports.
+  /// Tells the native side the quote for [uuid] is in the annotations.
   Future<void> markQueued(String uuid) => _do('markQueued', {'uuid': uuid});
 
   /// Keeps the portion the reader chose (seconds in the whole book) on the row.

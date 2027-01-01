@@ -7,6 +7,7 @@ import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/settings/settings_store.dart';
 
+import '../support/settings_nav.dart';
 import '../support/fake_quiz.dart';
 import '../support/fake_server.dart';
 import '../support/memory_library.dart';
@@ -19,10 +20,9 @@ import '../support/memory_library.dart';
 // Setup pairs the phone through the controller (the pairing form is not under test) and switches the fake server's
 // `unreachable` and `refuseReadsWith`, which is the world, not the journey.
 
-const _unreachable =
-    'This phone cannot reach the server. What you see is what is on this phone.';
+const _unreachable = 'Offline. Showing what is saved on this phone.';
 const _failing =
-    'The server is answering with errors. What you see is what is on this phone.';
+    'The server is answering with errors. Showing what is saved on this phone.';
 const _back = 'Back online. The server is answering again.';
 
 void main() {
@@ -128,15 +128,13 @@ void main() {
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
     expect(find.text(_back), findsOneWidget);
-    expect(find.text('Connected (version 3.22.0).'), findsOneWidget);
+    expect(find.text('Connected (version 3.22.0)'), findsOneWidget);
     await tab(t, 'Boards');
     expect(find.text(_unreachable), findsNothing);
 
     // lost again: the note is back, though it was put away last time
     server.unreachable = true;
-    await tab(t, 'Settings');
-    await t.tap(find.text('Check again'));
-    await t.pumpAndSettle();
+    await onServerPage(t, 'Check again');
     await tab(t, 'Boards');
     expect(find.text(_unreachable), findsOneWidget);
   });
@@ -146,27 +144,13 @@ void main() {
     await open(t);
     await tab(t, 'Boards');
     expect(find.text(_unreachable), findsNothing);
-    await tab(t, 'Settings');
-    await t.tap(find.text('Check again'));
-    await t.pumpAndSettle();
+    await onServerPage(t, 'Check again');
     expect(find.text(_back), findsNothing);
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  /// Settings, Servers and sync, Sync with server, Sync now; and back to Settings.
-  Future<void> syncByHand(WidgetTester t) async {
-    await tab(t, 'Settings');
-    await t.tap(find.text('Servers and sync'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Sync with server'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Sync now'));
-    await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Back'));
-    await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Back'));
-    await t.pumpAndSettle();
-  }
+  /// Settings, Connections, Server and sync, Sync now; and back to Settings.
+  Future<void> syncByHand(WidgetTester t) => onServerPage(t, 'Sync now');
 
   testWidgets('a server whose reads all fail is not "Connected": the card says '
       'so in the danger colour, with Try again, and the boards say it too', (
@@ -186,7 +170,7 @@ void main() {
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
     expect(find.text(_back), findsOneWidget);
-    expect(find.text('Connected (version 3.22.0).'), findsOneWidget);
+    expect(find.text('Connected (version 3.22.0)'), findsOneWidget);
     expect(find.text(_failing), findsNothing);
   });
 }

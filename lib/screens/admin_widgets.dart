@@ -4,12 +4,32 @@ import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../l10n/l10n.dart';
 
+export '../widgets/dialogs.dart' show confirmDialog;
+
+import '../widgets/section_heading.dart';
+import '../widgets/problem_note.dart';
+
 /// Reads something from the server and draws it: a bar while it loads, the server's own words and a Try again
 /// when it cannot be read, and [builder] with the data and a way to read it again when it can.
 class Loader<T> extends StatefulWidget {
-  const Loader({super.key, required this.load, required this.builder});
+  const Loader({
+    super.key,
+    required this.load,
+    required this.builder,
+    this.frame,
+  });
 
   final Future<T> Function() load;
+
+  /// What stands round the page, for a page whose top bar acts on what was read: [body] is the page or what is shown
+  /// until then, and [data] is null until it has been read.
+  final Widget Function(
+    BuildContext context,
+    Widget body,
+    T? data,
+    Future<void> Function() reload,
+  )?
+  frame;
   final Widget Function(
     BuildContext context,
     T data,
@@ -52,57 +72,47 @@ class _LoaderState<T> extends State<Loader<T>> {
     ),
   );
 
+  Future<void> _again() => _read(live: true);
+
   @override
   Widget build(BuildContext context) {
+    final body = _body(context);
+    return widget.frame?.call(context, body, _have ? _data : null, _again) ??
+        body;
+  }
+
+  Widget _body(BuildContext context) {
     if (_have) {
       return Column(
         children: [
-          Expanded(
-            child: widget.builder(context, _data as T, () => _read(live: true)),
-          ),
+          Expanded(child: widget.builder(context, _data as T, _again)),
         ],
       );
     }
     if (_problem != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_problem!, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () {
-                  setState(() => _problem = null);
-                  _read();
-                },
-                child: Text(context.tr('common.source.retry')),
-              ),
-            ],
-          ),
-        ),
+      return ProblemState(
+        cause: _problem!,
+        onRetry: () {
+          setState(() => _problem = null);
+          _read();
+        },
+        retryLabel: context.tr('common.source.retry'),
       );
     }
     return const Center(child: CircularProgressIndicator());
   }
 }
 
-/// A heading above a group of cards.
+/// A heading above a group of cards, as [PrefGroup] draws its own: one heading style on every settings page. For a list
+/// whose cards are 16 in from the sides.
 class AdminHeading extends StatelessWidget {
   const AdminHeading(this.text, {super.key});
   final String text;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
+    padding: const EdgeInsets.fromLTRB(28, 16, 16, 8),
+    child: Text(text.toUpperCase(), style: headingStyle(context)),
   );
 }
 
@@ -125,74 +135,4 @@ Future<bool> attempt(
     if (context.mounted) say(context, e.message);
     return false;
   }
-}
-
-/// Asks "are you sure" with a [title] and [body]; true when the reader pressed [yes].
-Future<bool> confirmDialog(
-  BuildContext context, {
-  required String title,
-  required String body,
-  String? yes,
-  bool danger = false,
-}) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
-          style: danger
-              ? FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.error,
-                  foregroundColor: Theme.of(context).colorScheme.onError,
-                )
-              : null,
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(yes ?? context.tr('vocab.yes.label')),
-        ),
-      ],
-    ),
-  );
-  return ok == true;
-}
-
-/// Asks for one line of text; null when cancelled.
-Future<String?> askText(
-  BuildContext context, {
-  required String title,
-  String label = '',
-  String initial = '',
-  bool secret = false,
-  String? yes,
-}) {
-  final c = TextEditingController(text: initial);
-  return showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: TextField(
-        textCapitalization: TextCapitalization.none,
-        controller: c,
-        autofocus: true,
-        obscureText: secret,
-        decoration: InputDecoration(labelText: label),
-        onSubmitted: (v) => Navigator.pop(context, v),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, c.text),
-          child: Text(yes ?? context.tr('app.admin.ok')),
-        ),
-      ],
-    ),
-  );
 }

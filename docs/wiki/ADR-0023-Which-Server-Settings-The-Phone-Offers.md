@@ -11,6 +11,7 @@ phone does not draw is never lost when one is saved.
 |---|---|---|
 | Language, text size, quote shape, colours, sections, bin keep time, daily review size and scope, context rules | Offered (0.8.2) | the phone applies them or the server's answers change |
 | **Which questions each review deck asks** (`srQuestions`) | Offered (0.9.0), on Daily review | the server builds the deck from it, so it changes the phone's quiz; the phone keeps the server's three rules (flip never daily, no unknown kind, a deck keeps one kind that suits every card) so a bad combination is never sent |
+| **Confirm each answer** (`srSubmit`, off unless turned on) | Offered, on Daily review | the quiz reads the phone's copy, so it holds offline: off, a tap on a choice is the answer; on, the tap only selects and Submit records it. A typed blank and a flip card take their own presses either way, as the web's quiz did |
 | Theme, accent, contrast, material sets, grounds, tile looks, saved themes, texture tweak, true glass, fonts and their styles, mono and hand sizes | Web only | they describe how the web draws; the phone keeps its own look (Settings, App colours) |
 | Interface fallback, read languages, text order, language marks, voices per language | Web only | each drives a display the phone does not have; offering a switch that changes nothing is worse than none |
 | Dock order (`sectionOrder`), and the tour's progress (`tour`, `tourStep`) | Web only | the phone's tabs are not the web's dock |

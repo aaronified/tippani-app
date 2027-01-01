@@ -36,6 +36,7 @@ class DictResult {
     this.entries = const [],
     this.offer,
     this.noPack = false,
+    this.unreachable = false,
   });
 
   final String word;
@@ -47,6 +48,9 @@ class DictResult {
 
   /// Nothing was found, and the phone has no pack for the language to say it is not in there.
   final bool noPack;
+
+  /// Wiktionary was to be asked and could not be reached, so "not found" is not known.
+  final bool unreachable;
 
   bool get found => entries.isNotEmpty;
 }
@@ -112,10 +116,8 @@ class DictionaryService extends ChangeNotifier {
         return DictResult(word: w, language: lang, entries: entries);
       }
     }
-    var entries = const <DictEntry>[];
-    if (allowLive) {
-      entries = await _live.lookup(w, lang);
-    }
+    final live = allowLive ? await _live.lookup(w, lang) : const <DictEntry>[];
+    final entries = live ?? const <DictEntry>[];
     PackOffer? offer;
     if (pack == null) {
       offer = (await downloads.catalogue())
@@ -128,6 +130,7 @@ class DictionaryService extends ChangeNotifier {
       entries: entries,
       offer: offer,
       noPack: entries.isEmpty && pack == null,
+      unreachable: live == null,
     );
   }
 }

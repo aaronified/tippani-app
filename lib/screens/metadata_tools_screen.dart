@@ -1,24 +1,38 @@
 import 'package:flutter/material.dart';
 
-import '../detail/year_dialog.dart' show yearText;
+import '../people/choices.dart';
+import '../text/human_date.dart';
 import '../widgets/floating_button.dart';
 
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
+import '../library/models.dart' show Work;
+import '../metadata/date_sweep.dart';
 import '../metadata/metadata_service.dart';
+import 'date_sweep_card.dart';
 import '../people/picture.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
+import '../l10n/server_words.dart';
+import '../lookup/doors.dart' show FallbackMetadataService;
+import '../lookup/notes.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/page_foot.dart';
+import '../widgets/chip_wrap.dart';
+import '../widgets/bar_search.dart';
+import '../widgets/row_card.dart';
+import '../widgets/sharing_tabs.dart';
+import 'admin_sources_screen.dart' show sourceName;
+import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/problem_note.dart';
+import 'library_widgets.dart';
 
-void _say(BuildContext context, String text) {
-  ScaffoldMessenger.of(context)
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(text)));
-}
+void _say(BuildContext context, String text, [SnackBarAction? action]) =>
+    sayOutcome(ScaffoldMessenger.of(context), text, action: action);
 
 /// What a field of a work is called in words.
 String fieldName(String f) =>
@@ -30,8 +44,11 @@ String fieldName(String f) =>
       'editor': tx('common.field.editor.label'),
       'isbn': 'ISBN',
       'description': tx('common.field.description.label'),
+      'year': tx('common.field.year.label'),
       'published_year': tx('common.field.year.label'),
       'release_year': tx('common.field.year.label'),
+      'published_md': tx('app.date.month_day'),
+      'release_md': tx('app.date.month_day'),
       'genres': tx('common.field.genres.label'),
       'series': tx('common.field.series.label'),
       'series_index': tx('app.metadata_tools.place_in_the_series'),
@@ -47,13 +64,30 @@ String fieldName(String f) =>
       'language': tx('common.field.language.label'),
       'publisher': tx('common.field.publisher.label'),
       'pages': tx('common.field.pages.label'),
+      'tmdb_id': tx('common.field.tmdb-id.label'),
+      'tvdb_id': tx('common.field.tvdb-id.label'),
+      'igdb_id': tx('common.field.igdb-id.label'),
     }[f] ??
     f.replaceAll('_', ' ');
 
 /// A field's value in words: a list joined, nothing as "(empty)", a list of records as a count.
-String valueText(Object? v) {
+String valueText(Object? v, {String field = ''}) {
   final empty = tx('app.metadata_tools.empty');
   if (v == null) return empty;
+  // dates and years read as they do everywhere else
+  if (const {'born', 'died'}.contains(field) && v is String && v.isNotEmpty) {
+    return humanPartialDate(v);
+  }
+  if (const {'year', 'published_year', 'release_year'}.contains(field) &&
+      v is num &&
+      v != 0) {
+    return yearText(v.toInt());
+  }
+  if (const {'published_md', 'release_md'}.contains(field) &&
+      v is String &&
+      v.isNotEmpty) {
+    return humanPartialDate(v);
+  }
   if (v is String) return v.trim().isEmpty ? empty : v.trim();
   if (v is num) return v == 0 ? empty : '$v';
   if (v is List) {
@@ -64,7 +98,8 @@ String valueText(Object? v) {
   return '$v';
 }
 
-bool _isEmpty(Object? v) => valueText(v) == '(empty)';
+// against the words for nothing in the app's language, not the English ones
+bool _isEmpty(Object? v) => valueText(v) == valueText(null);
 
 /// Looking after the library's details: the works that still lack something (a cover, an author, a year, a
 /// synopsis) with the server's checks against the web for their changes to approve, and the works saved twice, to
@@ -75,6 +110,9 @@ class MetadataToolsScreen extends StatefulWidget {
     required this.service,
     this.admin = false,
     this.onChanged,
+    this.sweep,
+    this.onSwept,
+    this.onOpenWork,
   });
 
   final MetadataService service;
@@ -84,6 +122,15 @@ class MetadataToolsScreen extends StatefulWidget {
 
   /// Called after the server's copy of a work changed, so the phone can pull it.
   final VoidCallback? onChanged;
+
+  /// The server's date sweep; its card is drawn only where [DateSweepService.available].
+  final DateSweepService? sweep;
+
+  /// Brings the phone's copy up to date at once after a sweep, rather than at the next change.
+  final Future<void> Function()? onSwept;
+
+  /// Opens the phone's copy of a work a sweep's line names.
+  final void Function(BuildContext context, Work work)? onOpenWork;
 
   @override
   State<MetadataToolsScreen> createState() => _MetadataToolsScreenState();
@@ -99,20 +146,35 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
   String _query = '';
   final _picked = <String>{};
   bool _checking = false;
+  DateSweepRun? _sweep;
 
   @override
   void initState() {
     super.initState();
     _read();
+    final sweep = widget.sweep;
+    if (sweep != null && sweep.available) {
+      _sweep = DateSweepRun(
+        sweep,
+        onDone: widget.onSwept ?? () async => widget.onChanged?.call(),
+      )..load();
+    }
   }
 
   @override
   void dispose() {
+    _sweep?.dispose();
     _tabs.dispose();
     super.dispose();
   }
 
   String _key(GapWork w) => '${w.kind}:${w.id}';
+
+  /// Whether the works listed are this phone's own, with no server to ask about them (ADR-0156).
+  bool get _phoneListed {
+    final s = widget.service;
+    return s is FallbackMetadataService && s.listedByPhone;
+  }
 
   final _reads = CachedRead();
 
@@ -136,12 +198,36 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
         fail: (e) => setState(() => _problem = problemText(e)),
       );
 
-  Future<void> _job(Future<void> Function() start, String said) async {
+  /// Starts a job over the whole library: [said] where the server takes it, [mine] while this phone does it itself,
+  /// and then what it fetched, counted with the words [got].
+  Future<void> _job(
+    Future<void> Function() start,
+    String said,
+    String mine,
+    String got,
+  ) async {
+    final service = widget.service;
     try {
+      if (_phoneListed) {
+        setState(() => _checking = true);
+        _say(context, mine);
+      }
       await start();
-      if (mounted) _say(context, said);
+      if (!mounted) return;
+      if (service is FallbackMetadataService && service.foundByPhone) {
+        widget.onChanged?.call();
+        await _read(live: true);
+        final n = service.changed;
+        if (mounted) {
+          _say(context, fetchedWords([if (n > 0) trn(got, n)]));
+        }
+      } else {
+        _say(context, said);
+      }
     } on ServerException catch (e) {
-      if (mounted) _say(context, e.message);
+      if (mounted) _say(context, notFetchedWords(e));
+    } finally {
+      if (mounted && _checking) setState(() => _checking = false);
     }
   }
 
@@ -154,7 +240,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     } on ServerException catch (e) {
       if (mounted) {
         setState(() => _checking = false);
-        _say(context, e.message);
+        _say(context, notFetchedWords(e));
       }
       return;
     }
@@ -166,24 +252,49 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     ];
     final upToDate = items.where((i) => i.checked && i.diffs.isEmpty).length;
     final unpinned = items.where((i) => i.status == 'unpinned').length;
+    // a name several people share is a question for the reader, not a source that failed (ADR-0164)
+    final choose = items.where((i) => i.status == 'choose').length;
     final failed = items
-        .where((i) => i.status != 'ok' && i.status != 'unpinned')
+        .where((i) => !const {'ok', 'unpinned', 'choose'}.contains(i.status))
         .length;
     final summary = [
       if (upToDate > 0)
         context.tr('app.metadata_tools.n_up_to_date', {'n': upToDate}),
       if (unpinned > 0) trn('app.metadata_tools.no_id', unpinned),
+      if (choose > 0) trn('app.choices.need', choose),
       if (failed > 0)
         context.tr('app.metadata_tools.n_unreachable', {'n': failed}),
     ].join(', ');
+    // listed under the changes with why, so the count of what could not be reached names its works
+    final unchecked = [
+      for (final i in items)
+        if (!i.checked && i.status != 'unpinned') i,
+    ];
     if (withChanges.isEmpty) {
-      _say(
-        context,
-        summary.isEmpty
-            ? context.tr('app.metadata_tools.the_web_had_nothing_new')
-            : context.tr('app.metadata_tools.nothing_to_change_summary', {
-                'summary': summary,
-              }),
+      // nothing was fetched where not one of them could be asked about
+      final asked = items.isEmpty || choose > 0 || items.any((i) => i.checked);
+      // what this phone could not ask for want of a key is said, with the way to type one
+      final keyless = items.where((i) => i.needsKey).firstOrNull;
+      final open = choose > 0 ? PeopleChoicesScope.listOf(context) : null;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      sayOutcome(
+        ScaffoldMessenger.of(context),
+        asked ? fetchedWords(const []) : notFetchedWords(summary),
+        notes: [
+          if (asked && unpinned + failed + choose > 0) summary,
+          if (keyless != null) serverWords(keyless.error),
+          if (byPhone(widget.service)) context.tr('app.lookup.by_phone'),
+        ],
+        action: open != null
+            ? SnackBarAction(
+                label: context.tr('people.choice.go'),
+                onPressed: () {
+                  if (navigator.mounted) open(navigator.context);
+                },
+              )
+            : keyless == null
+            ? null
+            : keysAction(context),
       );
       return;
     }
@@ -191,7 +302,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
       MaterialPageRoute(
         builder: (_) => ReverifyReviewScreen(
           service: widget.service,
-          items: withChanges,
+          items: [...withChanges, ...unchecked],
           note: summary,
         ),
       ),
@@ -224,13 +335,13 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                 child: Column(
                   children: [
                     for (final w in group)
-                      RadioListTile<int>(
+                      AppRadioRow<int>(
                         value: w.id,
                         title: Text(w.title),
                         subtitle: Text(
                           [
                             if (w.creator.isNotEmpty) w.creator,
-                            if (w.year != 0) yearText(context, w.year),
+                            if (w.year != 0) yearText(w.year),
                             countWords('quote', w.quotes),
                             if (w.hasCover)
                               tx('app.metadata_tools.has_a_cover'),
@@ -292,6 +403,11 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     final shown = _shown();
     final gaps = {for (final w in all) ...w.gaps}.toList()..sort();
     final scheme = Theme.of(context).colorScheme;
+    final sweep = _sweep;
+    // at the head of the list and scrolling with it: a work can lack its day and nothing this list counts
+    final dates = sweep == null
+        ? null
+        : DateSweepCard(run: sweep, onOpenWork: widget.onOpenWork);
     return Column(
       children: [
         if (gaps.isNotEmpty)
@@ -304,10 +420,11 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                   for (final g in gaps)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
+                      child: AppChip.filter(
                         label: Text(
                           context.tr('app.metadata_tools.no_g_n', {
-                            'g': g,
+                            // "No author", not "No Author": the gap's name is inside a sentence here
+                            'g': g.toLowerCase(),
                             'n': all.where((w) => w.gaps.contains(g)).length,
                           }),
                         ),
@@ -326,84 +443,77 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
             child: shown.isEmpty
                 ? ListView(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(48),
-                        child: Text(
-                          all.every((w) => w.gaps.isEmpty)
-                              ? context.tr(
-                                  'app.metadata_tools.every_work_has_all_its_details',
-                                )
-                              : context.tr(
-                                  'app.metadata_tools.no_work_matches',
-                                ),
-                          textAlign: TextAlign.center,
-                        ),
+                      ?dates,
+                      EmptyState(
+                        icon: all.every((w) => w.gaps.isEmpty)
+                            ? Ti.circleCheck
+                            : Ti.search,
+                        title: all.every((w) => w.gaps.isEmpty)
+                            ? context.tr(
+                                'app.metadata_tools.every_work_has_all_its_details',
+                              )
+                            : context.tr('app.metadata_tools.no_work_matches'),
                       ),
                     ],
                   )
                 : ListView(
                     padding: const EdgeInsets.only(bottom: 24),
                     children: [
+                      ?dates,
                       for (final w in shown)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          child: SurfaceCard(
-                            color: _picked.contains(_key(w))
-                                ? scheme.secondaryContainer
-                                : null,
-                            child: ListTile(
-                              leading: ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: StoredPicture(
-                                  name: w.cover,
+                        RowCard(
+                          color: _picked.contains(_key(w))
+                              ? scheme.secondaryContainer
+                              : null,
+                          child: NamedTile(
+                            name: w.title,
+                            pictureWidth: 40,
+                            picture: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: StoredPicture(
+                                name: w.cover,
+                                width: 40,
+                                height: 56,
+                                fallback: Container(
                                   width: 40,
                                   height: 56,
-                                  fallback: Container(
-                                    width: 40,
-                                    height: 56,
-                                    color: scheme.surfaceContainerHighest,
-                                    alignment: Alignment.center,
-                                    child: Icon(
-                                      w.isBook ? Ti.book2 : Ti.movie,
-                                      size: IconSizes.dense,
-                                    ),
+                                  color: scheme.surfaceContainerHighest,
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    w.isBook ? Ti.book2 : Ti.movie,
+                                    size: IconSizes.dense,
                                   ),
                                 ),
                               ),
-                              title: Text(w.title),
-                              isThreeLine: true,
-                              subtitle: Text(
-                                [
-                                  if (w.creator.isNotEmpty) w.creator,
-                                  context.tr('app.metadata_tools.missing_x_x2', {
-                                    'x': w.gaps.join(', '),
-                                    'x2': w.lowRes
-                                        ? ' · ${context.tr('app.metadata_tools.small_cover')}'
-                                        : '',
-                                  }),
-                                ].join('\n'),
-                              ),
-                              selected: _picked.contains(_key(w)),
-                              onTap: () {
-                                if (_picked.isNotEmpty) {
-                                  setState(
-                                    () => _picked.contains(_key(w))
-                                        ? _picked.remove(_key(w))
-                                        : _picked.add(_key(w)),
-                                  );
-                                } else {
-                                  _check([w]);
-                                }
-                              },
-                              onLongPress: () =>
-                                  setState(() => _picked.add(_key(w))),
-                              trailing: _picked.isNotEmpty
-                                  ? null
-                                  : const Icon(Ti.worldSearch),
                             ),
+                            subtitle: Text(
+                              [
+                                if (w.creator.isNotEmpty) w.creator,
+                                context.tr('app.metadata_tools.missing_x_x2', {
+                                  'x': w.gaps.join(', '),
+                                  'x2': w.lowRes
+                                      ? ' · ${context.tr('app.metadata_tools.small_cover')}'
+                                      : '',
+                                }),
+                              ].join('\n'),
+                            ),
+                            selected: _picked.contains(_key(w)),
+                            onTap: () {
+                              if (_picked.isNotEmpty) {
+                                setState(
+                                  () => _picked.contains(_key(w))
+                                      ? _picked.remove(_key(w))
+                                      : _picked.add(_key(w)),
+                                );
+                              } else {
+                                _check([w]);
+                              }
+                            },
+                            onLongPress: () =>
+                                setState(() => _picked.add(_key(w))),
+                            end: _picked.isNotEmpty
+                                ? null
+                                : const Icon(Ti.worldSearch),
                           ),
                         ),
                     ],
@@ -416,15 +526,28 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
 
   Widget _dupsTab() {
     final groups = _dups!;
+    final service = widget.service;
+    // nothing was compared: only the server looks for works saved twice
+    if (_phoneListed) {
+      return ListView(
+        children: [
+          EmptyState(
+            icon: Ti.cloudOff,
+            hint: context.tr(
+              service is FallbackMetadataService && service.phoneOnly
+                  ? 'app.settings.needs_pairing'
+                  : 'app.admin_service.the_server_could_not_be_reached',
+            ),
+          ),
+        ],
+      );
+    }
     if (groups.isEmpty) {
       return ListView(
         children: [
-          Padding(
-            padding: EdgeInsets.all(48),
-            child: Text(
-              context.tr('app.metadata_tools.no_work_looks_saved_twice'),
-              textAlign: TextAlign.center,
-            ),
+          EmptyState(
+            icon: Ti.copy,
+            title: context.tr('app.metadata_tools.no_work_looks_saved_twice'),
           ),
         ],
       );
@@ -450,7 +573,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                             [
                               w.title,
                               if (w.creator.isNotEmpty) w.creator,
-                              if (w.year != 0) yearText(context, w.year),
+                              if (w.year != 0) yearText(w.year),
                               countWords('quote', w.quotes),
                             ].join(' · '),
                           ),
@@ -514,11 +637,14 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
             PopupMenuButton<String>(
               icon: const Icon(Ti.dotsVertical),
               tooltip: context.tr('settings.appearance.contrast.more.label'),
+              enabled: !_checking,
               onSelected: (v) {
                 if (v == 'fill') {
                   _job(
                     widget.service.fillAll,
                     tx('app.metadata_tools.filling_in'),
+                    tx('app.lookup.filling'),
+                    'app.outcome.details',
                   );
                 } else if (v == 'covers') {
                   _job(
@@ -526,6 +652,8 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                     context.tr(
                       'app.metadata_tools.the_server_is_fetching_the_missing',
                     ),
+                    tx('app.lookup.fetching_covers'),
+                    'app.outcome.covers',
                   );
                 }
               },
@@ -536,7 +664,8 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                     context.tr('app.metadata_tools.fill_every_work_s_gaps'),
                   ),
                 ),
-                if (widget.admin)
+                // on a server this is an admin's job; a phone's own library is its reader's
+                if (widget.admin || _phoneListed)
                   PopupMenuItem(
                     value: 'covers',
                     child: Text(
@@ -547,39 +676,37 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
             ),
         ],
         bottom: PreferredSize(
-          // the search, its room, and the tabs: what the bar's surface holds under the title
-          preferredSize: const Size.fromHeight(56 + 4 + kTextTabBarHeight),
+          // the search and the tabs: what the bar's surface holds under the title
+          preferredSize: Size.fromHeight(
+            BarSearch.heightFor(
+                  context,
+                  context.tr('app.metadata_tools.search_titles_and_creators'),
+                ) +
+                kTextTabBarHeight,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                child: SearchBar(
-                  hintText: context.tr(
-                    'app.metadata_tools.search_titles_and_creators',
-                  ),
-                  leading: const Icon(Ti.search),
-                  onChanged: (v) => setState(() => _query = v.trim()),
+              BarSearch(
+                hintText: context.tr(
+                  'app.metadata_tools.search_titles_and_creators',
                 ),
+                onChanged: (v) => setState(() => _query = v.trim()),
               ),
               // the tabs under the search, on the bar's one surface (ADR-0121)
-              TabBar(
+              SharingTabs(
                 controller: _tabs,
-                tabs: [
-                  Tab(
-                    text: works == null
-                        ? context.tr('app.metadata_tools.gaps')
-                        : context.tr('app.metadata_tools.gaps_n', {
-                            'n': works.where((w) => w.gaps.isNotEmpty).length,
-                          }),
-                  ),
-                  Tab(
-                    text: _dups == null
-                        ? context.tr('app.metadata_tools.saved_twice')
-                        : context.tr('app.metadata_tools.saved_twice_n', {
-                            'n': _dups!.length,
-                          }),
-                  ),
+                labels: [
+                  works == null
+                      ? context.tr('app.metadata_tools.gaps')
+                      : context.tr('app.metadata_tools.gaps_n', {
+                          'n': works.where((w) => w.gaps.isNotEmpty).length,
+                        }),
+                  _dups == null || _phoneListed
+                      ? context.tr('app.metadata_tools.saved_twice')
+                      : context.tr('app.metadata_tools.saved_twice_n', {
+                          'n': _dups!.length,
+                        }),
                 ],
               ),
             ],
@@ -590,21 +717,10 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
         children: [
           Expanded(
             child: _problem != null && works == null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(_problem!, textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: _read,
-                            child: Text(context.tr('common.source.retry')),
-                          ),
-                        ],
-                      ),
-                    ),
+                ? ProblemState(
+                    cause: _problem!,
+                    onRetry: _read,
+                    retryLabel: context.tr('common.source.retry'),
                   )
                 : works == null || _dups == null
                 ? const Center(child: CircularProgressIndicator())
@@ -654,7 +770,19 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
     for (final i in widget.items) {
       for (final d in i.diffs) {
         // fill what is empty by default; replacing something the reader has is theirs to tick
-        _on[_k(i, d)] = _isEmpty(d.stored) && d.field != 'identity';
+        // nor a month and day the reader set or cleared, nor one whose year would replace theirs
+        final yearTaken =
+            d.field.endsWith('_md') &&
+            i.diffs.any(
+              (y) =>
+                  y.field == d.field.replaceFirst('_md', '_year') &&
+                  !_isEmpty(y.stored),
+            );
+        _on[_k(i, d)] =
+            _isEmpty(d.stored) &&
+            d.field != 'identity' &&
+            !d.yours &&
+            !yearTaken;
       }
     }
   }
@@ -702,17 +830,30 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
       final ok = results.where((r) => r.ok).length;
       final bad = results.where((r) => !r.ok).toList();
       final notes = results.where((r) => r.note.isNotEmpty).toList();
-      _say(
-        context,
-        [
-          trn('app.metadata_tools.works_updated', ok),
+      final written = {
+        for (final r in results)
+          if (r.ok) '${r.type}:${r.id}',
+      };
+      final filled = <String>{
+        for (final a in out)
+          if (written.contains('${a.type}:${a.id}'))
+            for (final f in a.set.keys) fieldName(f),
+      };
+      sayOutcome(
+        ScaffoldMessenger.of(context),
+        ok > 0
+            ? fetchedWords(filled)
+            : trn('app.metadata_tools.works_updated', ok),
+        notes: [
+          // one work's fields say enough; for more, how many works too
+          if (ok > 1) trn('app.metadata_tools.works_updated', ok),
           if (bad.isNotEmpty)
             context.tr('app.metadata_tools.n_could_not_be', {
               'n': bad.length,
-              'why': bad.first.error,
+              'why': serverWords(bad.first.error),
             }),
-          if (notes.isNotEmpty) notes.first.note,
-        ].join(' '),
+          if (notes.isNotEmpty) serverNote(notes.first.note, fieldName),
+        ],
       );
       Navigator.of(context).pop(ok);
     } on ServerException catch (e) {
@@ -736,9 +877,13 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
         builder: (context) => ListView(
           padding: PageHead.under(
             context,
-            EdgeInsets.only(bottom: PageFoot.of(context, withButton: true)),
+            EdgeInsets.only(bottom: PageFoot.of(context)),
           ),
           children: [
+            PhoneNote(
+              widget.service,
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            ),
             if (widget.note.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
@@ -752,6 +897,17 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                   style: theme.textTheme.titleMedium,
                 ),
               ),
+              if (!i.checked)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                  child: ErrorLine(
+                    context.tr('app.metadata_tools.not_checked_x', {
+                      'x': i.error.isEmpty
+                          ? context.tr('app.work.sources_unreachable')
+                          : serverWords(i.error),
+                    }),
+                  ),
+                ),
               for (final d in i.diffs)
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -759,18 +915,17 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                     vertical: 4,
                   ),
                   child: SurfaceCard(
-                    child: CheckboxListTile(
+                    child: AppCheckRow(
                       value: _on[_k(i, d)] ?? false,
                       onChanged: (v) =>
                           setState(() => _on[_k(i, d)] = v ?? false),
-                      controlAffinity: ListTileControlAffinity.leading,
                       title: Text(fieldName(d.field)),
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             context.tr('app.checks_tabs.now_x', {
-                              'x': valueText(d.stored),
+                              'x': valueText(d.stored, field: d.field),
                             }),
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
@@ -778,20 +933,20 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                           ),
                           Text(
                             context.tr('app.metadata_tools.web_x', {
-                              'x': valueText(_pick(i, d).value),
+                              'x': valueText(_pick(i, d).value, field: d.field),
                             }),
                             maxLines: 6,
                             overflow: TextOverflow.ellipsis,
                           ),
                           if (d.alts.length > 1)
-                            Wrap(
-                              spacing: 6,
+                            ChipWrap(
+                              compact: true,
                               children: [
                                 for (var n = 0; n < d.alts.length; n++)
-                                  ChoiceChip(
-                                    label: Text(d.alts[n].source),
+                                  AppChip.choice(
+                                    label: Text(sourceName(d.alts[n].source)),
                                     selected: (_alt[_k(i, d)] ?? 0) == n,
-                                    visualDensity: VisualDensity.compact,
+                                    compact: true,
                                     onSelected: (_) =>
                                         setState(() => _alt[_k(i, d)] = n),
                                   ),
@@ -800,7 +955,7 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                           else if (_pick(i, d).source.isNotEmpty)
                             Text(
                               context.tr('app.metadata_tools.from_source', {
-                                'source': _pick(i, d).source,
+                                'source': sourceName(_pick(i, d).source),
                               }),
                               style: theme.textTheme.labelSmall,
                             ),
@@ -813,20 +968,32 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingButton(
-        heroTag: 'apply-checks',
-        onPressed: _count == 0 || _saving ? null : _apply,
-        icon: _saving
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              )
-            : const Icon(Ti.check),
-        label: Text(
-          _count == 0
-              ? context.tr('app.metadata_tools.nothing_ticked')
-              : context.tr('app.metadata_tools.apply_n', {'n': _count}),
+      // Apply has a bar of its own at the foot, so it never lies over a value the web offers
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              FloatingButton.worded(
+                heroTag: 'apply-checks',
+                onPressed: _count == 0 || _saving ? null : _apply,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      )
+                    : const Icon(Ti.check),
+                words: Text(
+                  _count == 0
+                      ? context.tr('app.metadata_tools.nothing_ticked')
+                      : context.tr('app.metadata_tools.apply_n', {'n': _count}),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

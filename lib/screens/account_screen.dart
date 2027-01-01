@@ -2,11 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../theme/danger.dart';
-import 'admin_widgets.dart' show confirmDialog;
-
-import 'package:flutter/services.dart';
-
 import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
@@ -14,8 +9,13 @@ import '../library/cover_cache.dart';
 import 'prefs_widgets.dart';
 import '../theme/tabler.dart';
 import '../text/soft_breaks.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
+import '../widgets/text_prompt.dart';
 
-/// The reader's account on the server: picture and name, password, notifications and the widget key.
+/// The reader's account on the server: picture and name, password and notifications. The widget key is with the screen's
+/// other choices, under Look & language ([WidgetKeyCard]).
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key, required this.account, this.photos});
 
@@ -31,8 +31,6 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   AccountInfo? _me;
   NotifySettings? _notify;
-  String? _widgetKey; // the date it was made, or null
-  bool _hasWidgetKey = false;
   String? _problem;
   bool _busy = false;
   bool _loading = true;
@@ -56,16 +54,11 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Future<void> _load() async {
     if (mounted) setState(() => _loading = true);
-    // the three questions go out together: a server that cannot be reached makes each wait out its own timeout,
-    // and one after another that was a blank page for as long as all three together
-    final asked = (
-      widget.account.me(),
-      widget.account.notifications(),
-      widget.account.widgetKey(),
-    );
+    // the two questions go out together: a server that cannot be reached makes each wait out its own timeout,
+    // and one after another that was a blank page for as long as both together
+    final asked = (widget.account.me(), widget.account.notifications());
     final me = await asked.$1;
     final n = await asked.$2;
-    final k = await asked.$3;
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -80,8 +73,6 @@ class _AccountScreenState extends State<AccountScreen> {
         _onFetch = s.onFetch;
         _onBackup = s.onBackup;
       }
-      _hasWidgetKey = k.ok && k.value != null;
-      _widgetKey = k.value;
     });
   }
 
@@ -119,6 +110,9 @@ class _AccountScreenState extends State<AccountScreen> {
       context,
       title: context.tr('app.account.your_name'),
       initial: _me?.username ?? '',
+      action: context.tr('app.admin.ok'),
+      needed: false,
+      trim: false,
     );
     if (name == null || name.isEmpty || !mounted) return;
     await _run(
@@ -153,54 +147,12 @@ class _AccountScreenState extends State<AccountScreen> {
     _appToken.clear();
   }
 
-  Future<void> _makeKey() async {
-    setState(() => _busy = true);
-    final r = await widget.account.makeWidgetKey();
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (!r.ok) {
-      _say(r.error!);
-      return;
-    }
-    final key = r.value ?? '';
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.tr('app.account.your_widget_key')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(ctx.tr('app.account.this_is_shown_once_copy_it')),
-            const SizedBox(height: 12),
-            SelectableText(
-              key,
-              key: const ValueKey('widget-key'),
-              style: const TextStyle(fontFamily: 'IBMPlexMono'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Clipboard.setData(ClipboardData(text: key)),
-            child: Text(ctx.tr('common.action.copy.label')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(ctx.tr('common.action.done.label')),
-          ),
-        ],
-      ),
-    );
-    if (mounted) await _load();
-  }
-
   @override
   Widget build(BuildContext context) {
     final me = _me;
     final theme = Theme.of(context);
     return PrefPage(
-      title: context.tr('bin.kind.account.label'),
+      title: context.tr('app.hub.account'),
       children: [
         if (_busy || _loading) const LinearProgressIndicator(),
         if (_problem != null) ...[
@@ -253,6 +205,7 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
           PrefGroup(
+            title: context.tr('app.hub.you'),
             children: [
               ListTile(
                 leading: const Icon(Ti.idBadge),
@@ -277,65 +230,69 @@ class _AccountScreenState extends State<AccountScreen> {
         ],
         if (_notify != null)
           PrefGroup(
-            title: context.tr('account.notify.label'),
+            title: context.tr('app.hub.tell_me'),
             footer: context.tr('app.account.pushover_sends_a_note_to_your'),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: TextField(
-                  textCapitalization: TextCapitalization.none,
-                  controller: _pushUser,
-                  decoration: InputDecoration(
-                    labelText: context.tr('account.notify.user.label'),
-                  ),
-                ),
-              ),
-              if (!_notify!.serverAppToken)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  child: TextField(
-                    textCapitalization: TextCapitalization.none,
-                    controller: _appToken,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: context.tr('app.account.pushover_app_token'),
-                      helperText: _notify!.hasAppToken
-                          ? context.tr('app.account.one_is_saved_type_a_new')
-                          : null,
-                    ),
-                  ),
-                ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(context.tr('app.account.daily_review_is_ready')),
                 value: _onDaily,
                 onChanged: (v) => setState(() => _onDaily = v),
               ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(context.tr('app.account.an_import_is_waiting')),
                 value: _onImport,
                 onChanged: (v) => setState(() => _onImport = v),
               ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(
                   context.tr('app.account.a_metadata_fetch_finished'),
                 ),
                 value: _onFetch,
                 onChanged: (v) => setState(() => _onFetch = v),
               ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(context.tr('app.account.a_backup_finished')),
                 value: _onBackup,
                 onChanged: (v) => setState(() => _onBackup = v),
               ),
               Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
+                padding: const EdgeInsets.fromLTRB(prefInset, 12, prefInset, 4),
+                child: AppTextField(
+                  textCapitalization: TextCapitalization.none,
+                  controller: _pushUser,
+                  label: context.tr('account.notify.user.label'),
+                ),
+              ),
+              if (!_notify!.serverAppToken)
+                Padding(
+                  // 16 below the user key: the token's label stands on its border
+                  padding: const EdgeInsets.fromLTRB(
+                    prefInset,
+                    12,
+                    prefInset,
+                    4,
+                  ),
+                  child: PasswordField(
+                    controller: _appToken,
+                    label: context.tr('app.account.pushover_app_token'),
+                    helperText: _notify!.hasAppToken
+                        ? context.tr('app.account.one_is_saved_type_a_new')
+                        : null,
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: prefInset,
+                  vertical: 16,
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     FilledButton(
                       onPressed: _busy ? null : _saveNotify,
                       child: Text(context.tr('common.action.save.label')),
                     ),
-                    const SizedBox(width: 8),
                     OutlinedButton(
                       onPressed: _busy
                           ? null
@@ -345,67 +302,6 @@ class _AccountScreenState extends State<AccountScreen> {
                             ),
                       child: Text(context.tr('account.notify.test.action')),
                     ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        if (me != null)
-          PrefGroup(
-            title: context.tr('app.account.widget_key'),
-            footer: context.tr('app.account.a_key_lets_a_home_screen'),
-            children: [
-              ListTile(
-                leading: const Icon(Ti.key),
-                title: Text(
-                  _hasWidgetKey
-                      ? context.tr('app.account.made_when', {
-                          'when': _widgetKey ?? '',
-                        })
-                      : context.tr('app.account.no_key_yet'),
-                ),
-                trailing: Wrap(
-                  spacing: 4,
-                  children: [
-                    OutlinedButton(
-                      onPressed: _busy ? null : _makeKey,
-                      child: Text(
-                        _hasWidgetKey
-                            ? context.tr('app.account.replace')
-                            : context.tr('account.widget.make.action'),
-                      ),
-                    ),
-                    if (_hasWidgetKey)
-                      IconButton(
-                        tooltip: context.tr('common.action.remove.label'),
-                        icon: Icon(Ti.trash, color: dangerColor(context)),
-                        onPressed: _busy
-                            ? null
-                            : () async {
-                                final done = context.tr(
-                                  'app.account.key_removed',
-                                );
-                                if (await confirmDialog(
-                                      context,
-                                      title: context.tr(
-                                        'app.account.remove_key',
-                                      ),
-                                      body: context.tr(
-                                        'app.account.remove_key_body',
-                                      ),
-                                      yes: context.tr(
-                                        'common.action.remove.label',
-                                      ),
-                                      danger: true,
-                                    ) &&
-                                    mounted) {
-                                  await _run(
-                                    widget.account.removeWidgetKey,
-                                    done,
-                                  );
-                                }
-                              },
-                      ),
                   ],
                 ),
               ),
@@ -507,42 +403,26 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(context.tr('account.password.label')),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            textCapitalization: TextCapitalization.none,
-            key: const ValueKey('password-current'),
-            controller: _current,
-            obscureText: true,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: context.tr('app.account.current_password'),
-            ),
-          ),
-          TextField(
-            textCapitalization: TextCapitalization.none,
-            key: const ValueKey('password-new'),
-            controller: _next,
-            obscureText: true,
-            decoration: InputDecoration(
-              labelText: context.tr('app.account.new_password'),
-            ),
-          ),
-          TextField(
-            textCapitalization: TextCapitalization.none,
-            key: const ValueKey('password-again'),
-            controller: _again,
-            obscureText: true,
-            decoration: InputDecoration(
-              labelText: context.tr('app.account.new_password_again'),
-              errorText: _error,
-              errorMaxLines: 3,
-            ),
-          ),
-        ],
-      ),
+    content: DialogFields(
+      children: [
+        PasswordField(
+          key: const ValueKey('password-current'),
+          controller: _current,
+          autofocus: true,
+          label: context.tr('app.account.current_password'),
+        ),
+        PasswordField(
+          key: const ValueKey('password-new'),
+          controller: _next,
+          label: context.tr('app.account.new_password'),
+        ),
+        PasswordField(
+          key: const ValueKey('password-again'),
+          controller: _again,
+          label: context.tr('app.account.new_password_again'),
+          errorText: _error,
+        ),
+      ],
     ),
     actions: [
       TextButton(

@@ -11,6 +11,7 @@ import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/library_screen.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/widgets/problem_note.dart';
 
 import '../support/work_page_rig.dart' show WorkPageRig;
 import '../support/fake_sharer.dart';
@@ -100,16 +101,24 @@ Future<void> tapText(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+/// Presses a page's add button, which is a glyph whose words are its tooltip.
+Future<void> tapAdd(WidgetTester tester, String words) async {
+  await tester.tap(find.byTooltip(words));
+  await tester.pumpAndSettle();
+}
+
 Future<void> addQuote(
   WidgetTester tester,
   String words, {
   String? speaker,
   String? tags,
 }) async {
-  await tapText(tester, 'Add a quote');
+  await tapAdd(tester, 'Add a quote');
   await tester.enterText(field('The words'), words);
-  if (speaker != null) await tester.enterText(field('Who said it'), speaker);
+  if (speaker != null) await tester.enterText(field('Speaker'), speaker);
   if (tags != null) await tester.enterText(field('Tags'), tags);
+  // Save lights on the frame after the typing
+  await tester.pump();
   await tapText(tester, 'Save');
 }
 
@@ -197,21 +206,24 @@ void main() {
       expect((await lib.quotes()).single.tags, ['life', 'nature']);
     });
 
-    testWidgets(
-      'a quote with no words is refused with a sentence, and nothing is saved',
-      (tester) async {
-        await open(tester);
-        await addQuote(tester, '   ');
-        expect(find.text('A quote needs its words.'), findsOneWidget);
-        expect(await lib.quotes(), isEmpty);
-      },
-    );
+    testWidgets('a quote with no words cannot be saved', (tester) async {
+      await open(tester);
+      await addQuote(tester, '   ');
+      // still on the form, with Save off
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+      expect(await lib.quotes(), isEmpty);
+    });
 
     testWidgets('a quote can be given to a work made on the spot', (
       tester,
     ) async {
       await open(tester);
-      await tapText(tester, 'Add a quote');
+      await tapAdd(tester, 'Add a quote');
       await tester.enterText(field('The words'), 'Call me Ishmael.');
       await tapText(tester, 'New work');
       await tester.enterText(field('Title'), 'Moby-Dick');
@@ -241,7 +253,7 @@ void main() {
           const Duration(milliseconds: 300),
         ); // the box searches once the reader pauses
         await tester.pumpAndSettle();
-        expect(find.text('Nothing matches.'), findsOneWidget);
+        expect(find.text('Nothing matches “gamma”.'), findsOneWidget);
         await tester.tap(find.byTooltip('Clear'));
         await tester.pumpAndSettle();
         expect(find.text('alpha words'), findsOneWidget);
@@ -460,7 +472,7 @@ void main() {
     ) async {
       await open(tester);
       await tapText(tester, 'Works 0');
-      await tapText(tester, 'Add a work');
+      await tapAdd(tester, 'Add a work');
       await tester.enterText(field('Title'), 'Walden');
       await tester.enterText(field('Author'), 'Thoreau');
       await tester.enterText(field('Year'), '1854');
@@ -472,6 +484,7 @@ void main() {
       expect(find.text('No quotes saved'), findsOneWidget);
       await tapText(tester, 'Add a quote');
       await tester.enterText(field('The words'), 'Simplify.');
+      await tester.pump();
       await tapText(tester, 'Save');
       expect(find.text('Simplify.'), findsOneWidget);
       expect((await lib.quotes()).single.workId, isNotNull);
@@ -480,11 +493,20 @@ void main() {
     testWidgets('a year that is not a number is refused', (tester) async {
       await open(tester);
       await tapText(tester, 'Works 0');
-      await tapText(tester, 'Add a work');
+      await tapAdd(tester, 'Add a work');
       await tester.enterText(field('Title'), 'X');
       await tester.enterText(field('Year'), 'nineteen');
+      expect(
+        tester.widget<TextField>(field('Year')).controller!.text,
+        isEmpty,
+        reason: 'words cannot be typed',
+      );
+      await tester.enterText(field('Year'), '13/1854');
       await tapText(tester, 'Save');
-      expect(find.text('The year must be a number.'), findsOneWidget);
+      expect(
+        find.widgetWithText(ProblemNote, 'There is no month 13.'),
+        findsOneWidget,
+      );
       expect(await lib.works(), isEmpty);
     });
 
@@ -493,7 +515,7 @@ void main() {
     ) async {
       await open(tester);
       await tapText(tester, 'Works 0');
-      await tapText(tester, 'Add a work');
+      await tapAdd(tester, 'Add a work');
       expect(field('Author'), findsOneWidget);
       await tapText(tester, 'Film');
       expect(field('Director'), findsOneWidget);

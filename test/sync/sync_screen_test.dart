@@ -108,7 +108,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await openSettingsGroup(tester, 'Servers and sync');
+      await openSettingsGroup(tester, 'Server and sync');
     }
 
     testWidgets(
@@ -127,14 +127,14 @@ void main() {
 
     testWidgets('an unpaired phone is not offered the push', (tester) async {
       await open(tester, pair: false);
-      expect(find.text('Send library to server'), findsNothing);
+      expect(find.text('Send what is only on this phone'), findsNothing);
     });
 
     testWidgets(
       'it says what is waiting, sends it, says what went, and then has nothing waiting',
       (tester) async {
         await open(tester);
-        await tester.tap(find.text('Send library to server'));
+        await tester.tap(find.text('Send what is only on this phone'));
         await tester.pumpAndSettle();
         expect(
           find.text('Waiting to be sent: 1 work and 2 quotes.'),
@@ -161,7 +161,7 @@ void main() {
       'a server that cannot be reached is said so, and what is left stays waiting',
       (tester) async {
         await open(tester);
-        await tester.tap(find.text('Send library to server'));
+        await tester.tap(find.text('Send what is only on this phone'));
         await tester.pumpAndSettle();
         server.dropAfter = 1;
         await tester.tap(find.text('Send to server'));

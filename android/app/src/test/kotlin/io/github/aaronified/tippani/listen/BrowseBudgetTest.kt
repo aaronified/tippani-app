@@ -21,6 +21,9 @@ import java.util.concurrent.atomic.AtomicInteger
 /// The time budget for a folder in Android Auto (ADR-0084). Real time, with short limits, so nothing here is fake: a budget of 150 ms
 /// stands for the 2.5 seconds of the service.
 class BrowseBudgetTest {
+    /// Stands here for any folder that needs the network: the tab of this name left the tree (ADR-0161).
+    private val BrowseIds.CONTINUE: String get() = BrowseIds.LIBRARY
+
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @After
@@ -154,6 +157,93 @@ class BrowseBudgetTest {
         delay(200)
         assertTrue(told.calls.isEmpty())
         assertFalse("the next open is still answered", b.children(BrowseIds.CONTINUE).isEmpty())
+    }
+
+    private val reason = Node(BrowseIds.UNREACHABLE, "Can't reach", kind = NodeKind.INFO)
+
+    @Test
+    fun aSlowFailureIsNotTriedAgainByTheAskThatTheAnnouncementBrings() = runBlocking {
+        val told = Told()
+        val calls = AtomicInteger()
+        var clock = 1_000L
+        val b = BrowseBudget(
+            scope = background,
+            full = { calls.incrementAndGet(); delay(300); listOf(reason) },
+            quick = { null }, local = { false }, placeholder = { listOf(loadingRow) }, changed = told::record,
+            budgetMs = 100, now = { clock },
+        )
+        assertEquals(listOf(loadingRow), b.children(BrowseIds.LIBRARY))
+        assertTrue(told.first.await(3, TimeUnit.SECONDS))
+        // The car asks again because it was told: it gets the reason, and the server is not asked.
+        assertEquals(listOf(reason), b.children(BrowseIds.LIBRARY))
+        assertEquals(1, calls.get())
+        // Opened again later: a new attempt.
+        clock += BrowseBudget.TOLD_MS + 1
+        b.children(BrowseIds.LIBRARY)
+        assertEquals(2, calls.get())
+    }
+
+    @Test
+    fun aFailedCallTakesTheCopyWithIt() = runBlocking {
+        val told = Told()
+        val calls = AtomicInteger()
+        var clock = 1_000L
+        val b = BrowseBudget(
+            scope = background,
+            full = { if (calls.incrementAndGet() == 1) listOf(book("a")) else { delay(20); listOf(reason) } },
+            quick = { null }, local = { false }, placeholder = { listOf(loadingRow) }, changed = told::record,
+            budgetMs = 150, now = { clock },
+        )
+        assertEquals(listOf(book("a")), b.children(BrowseIds.LIBRARY))
+        // The copy is shown while the server is asked, and the car is told why it cannot be had.
+        assertEquals(listOf(book("a")), b.children(BrowseIds.LIBRARY))
+        assertTrue(told.first.await(3, TimeUnit.SECONDS))
+        // Long after, when the reason no longer answers by itself: the old books are not shown again.
+        clock += BrowseBudget.TOLD_MS + 1
+        val later = b.children(BrowseIds.LIBRARY)
+        assertEquals(listOf(reason), later)
+    }
+
+    @Test
+    fun whatCanBeSaidAtOnceWinsOverTheCopy() = runBlocking {
+        val told = Told()
+        var noSignal = false
+        val b = budget(told, quick = { if (noSignal) listOf(reason) else null }) { if (noSignal) listOf(reason) else listOf(book("a")) }
+        assertEquals(listOf(book("a")), b.children(BrowseIds.LIBRARY))
+        noSignal = true
+        assertEquals(listOf(reason), b.children(BrowseIds.LIBRARY))
+    }
+
+    @Test
+    fun afterARestartTheCopyIsGoneAndAnAnswerFromTheOldNetworkIsNotAnnounced() = runBlocking {
+        val told = Told()
+        val calls = AtomicInteger()
+        val b = budget(told) {
+            when (calls.incrementAndGet()) {
+                1 -> listOf(book("old"))
+                // The refresh behind the second open hangs on the network being left.
+                2 -> { delay(400); listOf(reason) }
+                else -> listOf(book("new"))
+            }
+        }
+        assertEquals(listOf(book("old")), b.children(BrowseIds.LIBRARY))
+        assertEquals(listOf(book("old")), b.children(BrowseIds.LIBRARY))
+        // The refresh runs on another thread: restarting before it has asked would hand its answer to the next call.
+        while (calls.get() < 2) delay(5)
+        b.restart()
+        assertEquals("a new call, not the copy", listOf(book("new")), b.children(BrowseIds.LIBRARY))
+        delay(600)
+        assertTrue(told.calls.isEmpty())
+    }
+
+    @Test
+    fun aSlowCallFromBeforeARestartIsNotAnnouncedWhenItEnds() = runBlocking {
+        val told = Told()
+        val b = budget(told) { delay(400); listOf(reason) }
+        assertEquals(listOf(loadingRow), b.children(BrowseIds.LIBRARY))
+        b.restart()
+        delay(600)
+        assertTrue(told.calls.isEmpty())
     }
 
     @Test

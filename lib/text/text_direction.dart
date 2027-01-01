@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../translate/translate_service.dart' show languageCode;
+import 'language_names.dart';
 
 /// Languages written right to left, by ISO 639 code.
 const _rtlLanguages = {
@@ -264,7 +265,11 @@ class TypedDirection extends StatelessWidget {
           : Listenable.merge([controller, field]),
       builder: (context, _) => builder(
         context,
-        textDirectionOf(controller.text, language: field?.text ?? language),
+        // a form's box holds the language by name, in the app's language
+        textDirectionOf(
+          controller.text,
+          language: field == null ? language : languageStored(field.text),
+        ),
       ),
     );
   }

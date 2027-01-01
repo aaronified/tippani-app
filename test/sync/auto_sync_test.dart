@@ -752,8 +752,8 @@ void main() {
       'Settings has a Sync conflicts entry that says there is nothing to settle',
       (tester) async {
         await open(tester);
-        await openSettingsGroup(tester, 'Servers and sync');
-        expect(find.text('Sync conflicts'), findsOneWidget);
+        await openSettingsGroup(tester, 'Server and sync');
+        expect(find.text('Conflicts'), findsOneWidget);
         expect(find.text('Nothing to settle'), findsOneWidget);
       },
     );
@@ -766,8 +766,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byTooltip('2 sync conflicts'), findsOneWidget);
-        await openSettingsGroup(tester, 'Servers and sync');
-        expect(find.text('2 waiting for you'), findsOneWidget);
+        await openSettingsGroup(tester, 'Server and sync');
+        // the row says it once: the words, and the count in its badge (#335)
+        expect(find.text('Waiting for you'), findsOneWidget);
+        expect(find.widgetWithText(Badge, '2'), findsOneWidget);
       },
     );
 
@@ -805,23 +807,21 @@ void main() {
       'the Sync screen shows the switch and Sync now, and points to the conflicts',
       (tester) async {
         await open(tester, seed: withClash);
-        await openSettingsGroup(tester, 'Servers and sync');
-        await tester.tap(find.text('Sync with server'));
-        await tester.pumpAndSettle();
+        await openSettingsGroup(tester, 'Server and sync');
         expect(find.text('Sync automatically'), findsOneWidget);
         await tester.tap(find.text('Sync now'));
         await tester.pumpAndSettle();
-        expect(find.text('2 conflicts waiting: settle them'), findsOneWidget);
+        expect(find.text('Waiting for you'), findsOneWidget);
         expect(find.textContaining('Last synced'), findsOneWidget);
       },
     );
 
     testWidgets('the switch turns automatic sync off', (tester) async {
       await open(tester);
-      await openSettingsGroup(tester, 'Servers and sync');
-      await tester.tap(find.text('Sync with server'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byType(Switch));
+      await openSettingsGroup(tester, 'Server and sync');
+      await tester.tap(
+        find.widgetWithText(SwitchListTile, 'Sync automatically'),
+      );
       await tester.pumpAndSettle();
       expect(harness.auto!.enabled, isFalse);
     });

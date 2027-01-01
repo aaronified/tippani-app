@@ -141,7 +141,10 @@ class _VerticalEdgeFadeState extends State<VerticalEdgeFade> {
 
   bool _measure(ScrollMetrics m) {
     if (m.axis != Axis.vertical) return false;
-    final top = m.extentBefore > 1, bottom = m.extentAfter > 1;
+    // a list that starts at its foot counts "before" from the bottom
+    final fromFoot = m.axisDirection == AxisDirection.up;
+    final top = (fromFoot ? m.extentAfter : m.extentBefore) > 1;
+    final bottom = (fromFoot ? m.extentBefore : m.extentAfter) > 1;
     if (top != _top || bottom != _bottom) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {

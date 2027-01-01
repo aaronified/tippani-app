@@ -279,6 +279,193 @@ class FakeServer {
   /// How many times `GET /people` was asked.
   int peopleReads = 0;
 
+  // ---- which person a shared name means (`person-choices`, the server's ADR-0995) --------------------------------
+
+  /// The questions the server holds, by id, each as `GET /people/choices/{id}` answers it. One whose `person_id` is a
+  /// person's stands on that record until it is answered.
+  final choices = <int, Map<String, Object?>>{};
+
+  /// What `POST /people/id/{id}/choices` asks afresh, by person id.
+  final askable = <int, Map<String, Object?>>{};
+
+  /// Every answer taken: the question, what was sent, and its `Idempotency-Key`.
+  final choiceAnswers = <(int, Map<String, Object?>, String)>[];
+
+  /// What the last people fetch job says it left for the reader to choose.
+  int peopleToChoose = 0;
+
+  /// A server that keeps these questions.
+  void keepsChoices() {
+    revision = 35;
+    if (!features.contains('person-choices')) features.add('person-choices');
+  }
+
+  /// Questions asked about somebody already identified: answerable by id, listed nowhere and on no record.
+  final quietChoices = <int>{};
+
+  Map<String, Object?>? _standing(int personId) {
+    if (!features.contains('person-choices')) return null;
+    for (final q in choices.values) {
+      if (q['person_id'] == personId && !quietChoices.contains(q['id'])) {
+        return {
+          'id': q['id'],
+          'state': q['state'],
+          'options': (q['options'] as List).length,
+        };
+      }
+    }
+    return null;
+  }
+
+  /// A question as the server says it: with whether its record holds anything (`filled`) and whether choosing writes
+  /// over a biography or years (`replaces`).
+  Map<String, Object?> _said(Map<String, Object?> q) {
+    final record = personDetails[q['person_id']];
+    bool has(String f) => '${record?[f] ?? ''}'.isNotEmpty;
+    final facts = has('bio') || has('born') || has('died');
+    final identified = has('source') && has('source_id');
+    return {
+      ...q,
+      // set aside: answered by id, and on no list
+      if (quietChoices.contains(q['id'])) 'state': 'asked',
+      'filled':
+          facts ||
+          identified ||
+          has('image_path') ||
+          has('signature_path') ||
+          has('links'),
+      'replaces': facts && identified,
+    };
+  }
+
+  http.Response? _choiceRoutes(http.Request r, String path) {
+    final known = features.contains('person-choices');
+    final job = RegExp(r'^/jobs/(\d+)$').firstMatch(path);
+    if (r.method == 'POST' && path == '/jobs') {
+      final body = jsonDecode(r.body) as Map;
+      if (body['kind'] != 'people') return null;
+      return _json({
+        'job': {'id': 900, 'kind': 'people', 'state': 'queued'},
+      }, 202);
+    }
+    if (r.method == 'GET' && job != null && job[1] == '900') {
+      return _json({
+        'job': {
+          'id': 900,
+          'kind': 'people',
+          'state': 'succeeded',
+          'counts': {if (peopleToChoose > 0) 'choose': peopleToChoose},
+        },
+      });
+    }
+    final ask = RegExp(r'^/people/id/(\d+)/choices$').firstMatch(path);
+    final one = RegExp(r'^/people/choices/(\d+)(/answer)?$').firstMatch(path);
+    if (ask == null && one == null && path != '/people/choices') return null;
+    if (!known) return _json({'error': 'not found'}, 404);
+    if (ask != null && r.method == 'POST') {
+      final personId = int.parse(ask[1]!);
+      final q = askable[personId];
+      if (q == null) {
+        return _json({
+          'error': 'lookup failed \u2014 try again in a moment',
+        }, 502);
+      }
+      final waiting = choices.values.any(
+        (x) =>
+            x['person_id'] == personId &&
+            x['state'] == 'waiting' &&
+            !quietChoices.contains(x['id']),
+      );
+      choices.removeWhere((_, x) => x['person_id'] == personId);
+      choices[q['id'] as int] = q;
+      if (!waiting && '${personDetails[personId]?['source_id'] ?? ''}' != '') {
+        quietChoices.add(q['id'] as int);
+      }
+      return _json(_said(q));
+    }
+    if (path == '/people/choices') {
+      final rows = [
+        for (final q in choices.values)
+          if (q['state'] == 'waiting' &&
+              (q['options'] as List).isNotEmpty &&
+              !quietChoices.contains(q['id']))
+            {
+              'id': q['id'],
+              'name': q['name'],
+              'kind': q['kind'],
+              'person_id': q['person_id'],
+              'options': (q['options'] as List).length,
+              'work': (q['works'] as List).firstOrNull,
+              'updated_at': '2026-12-20 10:00:00',
+            },
+      ];
+      return _json({'choices': rows, 'count': rows.length});
+    }
+    final id = int.parse(one![1]!);
+    final q = choices[id];
+    if (q == null) return _json({'error': 'not found'}, 404);
+    if (one[2] == null) return _json(_said(q));
+    final body = Map<String, Object?>.from(jsonDecode(r.body) as Map);
+    final said = [
+      body['option'] != null,
+      body['none'] == true,
+      '${body['link'] ?? ''}'.isNotEmpty,
+    ].where((x) => x).length;
+    if (said != 1) {
+      return _json({
+        'error': 'answer with exactly one of option, none or link',
+      }, 400);
+    }
+    final personId = q['person_id'];
+    final record = personId is int ? personDetails[personId] : null;
+    if (body['none'] == true) {
+      choiceAnswers.add((id, body, r.headers['Idempotency-Key'] ?? ''));
+      quietChoices.remove(id);
+      choices[id] = {...q, 'state': 'none', 'options': <Object?>[]};
+      return _json({'answered': 'none', 'person': record, 'changed': false});
+    }
+    Map<String, Object?> taken = const {};
+    if (body['link'] != null) {
+      final link = '${body['link']}';
+      if (!RegExp(r'wikipedia\.org|wikidata\.org|openlibrary\.org|themoviedb')
+          .hasMatch(link)) {
+        return _json({
+          'error': 'paste a Wikipedia, Wikidata, Open Library or TMDB link',
+        }, 400);
+      }
+      if (link.contains('Nobody')) {
+        return _json({'error': 'that link does not lead to a person'}, 400);
+      }
+    } else {
+      final option = (q['options'] as List).cast<Map>().where(
+        (o) => o['id'] == body['option'],
+      );
+      if (option.isEmpty) {
+        return _json({
+          'error': 'answer with exactly one of option, none or link',
+        }, 400);
+      }
+      taken = Map<String, Object?>.from(option.first);
+    }
+    choiceAnswers.add((id, body, r.headers['Idempotency-Key'] ?? ''));
+    choices.remove(id);
+    if (record != null) {
+      personDetails[personId as int] = {
+        ...record,
+        for (final f in const ['born', 'died'])
+          if (taken[f] != null) f: taken[f],
+        if (taken['about'] != null) 'bio': taken['about'],
+        'source': 'wikidata',
+        'source_id': 'Q${taken['id'] ?? 1}',
+      };
+    }
+    return _json({
+      'answered': body['link'] != null ? 'linked' : 'picked',
+      'person': personId is int ? personDetails[personId] : null,
+      'changed': true,
+    });
+  }
+
   /// The languages the server has starter proverbs in, and how many in each. `GET /quotes/starters` lists them.
   final starterLanguages = <String, int>{'Bengali': 12, 'English': 10};
 
@@ -998,6 +1185,104 @@ class FakeServer {
     return null;
   }
 
+  // ---- moving a standalone quote onto a work (`POST /quotes/{id}/attach`, Tippani ADR-0996) ---------------
+
+  /// The `Idempotency-Key` of every attach asked, in order.
+  final attachKeys = <String>[];
+
+  /// The answer of each key that moved a quote, so the same request sent twice is answered twice and done once.
+  final _attached = <String, Map<String, Object?>>{};
+
+  /// This many moves are made and their answers never arrive: the connection drops after the server has done it.
+  int loseAttachAnswers = 0;
+
+  /// As a day passing: the real server no longer remembers the keys it was sent.
+  void forgetAttachKeys() => _attached.clear();
+
+  /// The move the real server makes, with only as much of its mapping as tells a test whose note it is reading: the
+  /// occasion and the place go to the note. Null when [path] is not the route, or the server is too old to have it.
+  http.Response? _attachRoute(http.Request r, String path) {
+    final m = RegExp(r'^/quotes/(\d+)/attach$').firstMatch(path);
+    if (m == null || r.method != 'POST' || !features.contains('quote-attach')) {
+      return null;
+    }
+    final key = r.headers['Idempotency-Key'] ?? '';
+    attachKeys.add(key);
+    final before = _attached[key];
+    if (before != null) return _json(before);
+    final id = int.parse(m[1]!);
+    final loose = created['/quotes'] ?? [];
+    final q = loose.where((x) => x['id'] == id).firstOrNull;
+    if (q == null) return _json({'error': 'quote not found'}, 404);
+    final body = jsonDecode(r.body) as Map;
+    final book = body['book_id'] != null;
+    final workId = body[book ? 'book_id' : 'movie_id'];
+    final work = (created[book ? '/books' : '/movies'] ?? [])
+        .where((x) => x['id'] == workId)
+        .firstOrNull;
+    if (work == null) {
+      return _json({'error': '${book ? 'book' : 'movie'} not found'}, 404);
+    }
+    final said = {
+      'kind': book ? 'book' : 'movie',
+      'id': workId,
+      'title': work['title'],
+    };
+    final route = book ? '/annotations' : '/dialogues';
+    final same = (created[route] ?? [])
+        .where(
+          (x) =>
+              x[book ? 'book_id' : 'movie_id'] == workId &&
+              '${x['quote']}'.toLowerCase() == '${q['quote']}'.toLowerCase(),
+        )
+        .firstOrNull;
+    if (same != null) {
+      return _json({
+        'error': '${work['title']} already has this quote',
+        'work': said,
+        'existing': same,
+      }, 409);
+    }
+    final note = [
+      q['note'],
+      q['occasion'],
+      q['place'],
+      q['medium'],
+    ].where((v) => v != null && '$v'.isNotEmpty).join(' ');
+    final row = <String, Object?>{
+      for (final k in const [
+        'quote',
+        'translation',
+        'language',
+        'color',
+        'favorite',
+        'tags',
+        'noted_at',
+        'source',
+      ])
+        k: ?q[k],
+      book ? 'book_id' : 'movie_id': workId,
+      'character': '',
+      'note': note,
+      'id': _nextId++,
+    };
+    loose.remove(q);
+    created.putIfAbsent(route, () => []).add(row);
+    final kind = book ? 'annotation' : 'dialogue';
+    final answer = <String, Object?>{
+      'kind': kind,
+      'id': row['id'],
+      'work': said,
+      kind: row,
+    };
+    if (key.isNotEmpty) _attached[key] = answer;
+    if (loseAttachAnswers > 0) {
+      loseAttachAnswers--;
+      throw const SocketException('the answer was lost');
+    }
+    return _json(answer);
+  }
+
   http.Response _json(Object body, [int status = 200]) => http.Response(
     jsonEncode(body),
     status,
@@ -1037,10 +1322,15 @@ class FakeServer {
   /// answers, and answers an error.
   int? refuseReadsWith;
 
+  /// The route asked for: what follows the last `api` segment. The reader's own address comes before it and may have
+  /// "api" in it (`/apps/api-gateway`).
+  static String _route(Uri url) =>
+      url.path.replaceFirst(RegExp(r'^.*/api(?=/|$)'), '');
+
   Future<http.Response> handle(http.Request r) async {
     requests.add(r);
     if (unreachable) throw const SocketException('the network went away');
-    final path = r.url.path.replaceFirst(RegExp(r'^.*?/api'), '');
+    final path = _route(r.url);
     // slow, silent or refusing, whatever answers: before a test's own routes, so they are slow too
     if (_authed(r) && path != '/capabilities' && path != '/auth/me') {
       if (r.method != 'GET') await writesWait;
@@ -1081,6 +1371,10 @@ class FakeServer {
       return _json({'token': claimedToken, 'username': username}, 201);
     }
     if (!_authed(r)) return _json({'error': 'not logged in'}, 401);
+    final asked = _choiceRoutes(r, path);
+    if (asked != null) return asked;
+    final attach = _attachRoute(r, path);
+    if (attach != null) return attach;
     if (r.method == 'POST' && path == '/import/auto') {
       final form = utf8.decode(r.bodyBytes, allowMalformed: true);
       String? field(String name) => RegExp(
@@ -1361,7 +1655,20 @@ class FakeServer {
       final id = int.parse(person[1]!);
       final row = personDetails[id];
       if (row == null) return _json({'error': 'not found'}, 404);
+      final standing = _standing(id);
+      if (r.method == 'GET' && person[2] == null && standing != null) {
+        return _json({...row, 'choice': standing});
+      }
       if (r.method == 'GET' && person[2] == null) return _json(row);
+      // a name that is being asked about is filled from nowhere until it is answered
+      if (r.method == 'POST' && person[2] == '/fetch' && standing != null) {
+        personWrites.add(('POST $path', 0));
+        return _json({
+          'person': row,
+          'links': <String, Object?>{},
+          'choice': standing,
+        });
+      }
       if (r.method == 'PUT' && person[2] == null) {
         final body = Map<String, Object?>.from(jsonDecode(r.body) as Map);
         personWrites.add(('PUT $path', body));
@@ -1391,6 +1698,9 @@ class FakeServer {
       }
       if (r.method == 'POST' && person[2] == '/signature/fetch') {
         personWrites.add(('POST $path', 0));
+        if (standing != null) {
+          return _json({'found': false, 'choice': standing});
+        }
         return _json(
           signatureLookup == null
               ? {'found': false}
@@ -1971,9 +2281,7 @@ class FakeServer {
     final answer = await handle(r);
     served.add((
       method: r.method,
-      path:
-          r.url.path.replaceFirst(RegExp(r'^.*?/api'), '') +
-          (r.url.hasQuery ? '?${r.url.query}' : ''),
+      path: _route(r.url) + (r.url.hasQuery ? '?${r.url.query}' : ''),
       bytes: answer.bodyBytes.length,
     ));
     return answer;
@@ -1983,7 +2291,6 @@ class FakeServer {
       (base, token) => ApiClient(base: base, token: token, client: client);
 
   List<String> get paths => [
-    for (final r in requests)
-      '${r.method} ${r.url.path.replaceFirst(RegExp(r'^.*?/api'), '')}',
+    for (final r in requests) '${r.method} ${_route(r.url)}',
   ];
 }

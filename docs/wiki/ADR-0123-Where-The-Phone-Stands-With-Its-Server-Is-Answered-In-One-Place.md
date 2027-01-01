@@ -1,6 +1,6 @@
 # ADR-0123: Where the phone stands with its server is answered in one place
 
-- **Status:** Accepted and built. Builds on [ADR-0122](ADR-0122-A-Lost-Server-Is-A-Strip-At-The-Top-And-Its-Return-Is-One-Toast.md)
+- **Status:** Accepted and built; amended by [ADR-0138](ADR-0138-Pairing-Offline-And-An-Old-Server-Are-Each-Said-Once-With-What-To-Do.md) (decisions 4 and 6: a greyed row names the card's version, and the words for an unpaired phone). Builds on [ADR-0122](ADR-0122-A-Lost-Server-Is-A-Strip-At-The-Top-And-Its-Return-Is-One-Toast.md)
   (the link lost or failing, whose words it keeps) and the server's `min_app_version` (Tippani ADR-0979, server PR 148). Review finding
   F-020 (issue #253): an unpaired phone's card said "Connected (version 3.6.2)" beside "Pair this phone"; on a server too old for most of the
   app the card said "Connected" with no warning while the Servers rows said "Update your Tippani server to 3.12 or newer", "… 3.13 …", or

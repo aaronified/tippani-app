@@ -24,7 +24,7 @@ class ListenKit {
   /// Mirrors the chosen libraries into the library; null where there is no library to mirror into (a test).
   final MirrorController? mirror;
 
-  /// Queues finished bookmark clips in Pending imports; null where the app has no import service (a test).
+  /// Makes quotes of finished bookmark clips; null where the app has none (a test).
   final BookmarkPipeline? bookmarks;
 
   /// Tippani's own speech model: its download and its test. Null where there is none (a test).

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../widgets/problem_note.dart';
@@ -8,11 +10,21 @@ import '../api/capabilities.dart';
 import '../api/grimmory_gateway.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
+import '../l10n/server_words.dart';
 import '../theme/material_surface.dart';
 import '../widgets/address_fields.dart';
+import '../widgets/account_line.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/group_card.dart';
+import '../widgets/outcome.dart';
+import '../widgets/page_foot.dart';
 import 'background_queue.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
+import '../widgets/above_keyboard.dart';
+import '../widgets/busy_button.dart';
 
 /// Runs one call on the Tippani server's Grimmory routes. The screen asks through this so a test can answer without a
 /// network.
@@ -87,7 +99,13 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   Set<String> _chosen = {};
   bool _loading = true;
   bool _connecting = false;
+
+  /// A press of Sync now that the server has not answered yet.
+  bool _starting = false;
   bool _disconnecting = false;
+
+  /// A request to turn the database reading off is running.
+  bool _turningOff = false;
 
   /// A setup request is running: the screen says so and stays usable.
   bool _dbBusy = false;
@@ -108,9 +126,15 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   /// Under the password: why the server turned the sign-in down.
   String? _formProblem;
 
-  /// One line under the buttons that stays until the next action: "Sync started", or why an action failed.
+  /// One line under the buttons that stays until the next action: how a sync went, or why an action failed.
   String? _message;
   bool _messageIsProblem = false;
+
+  /// The press of Sync now being followed, so only the latest says how it went.
+  int _press = 0;
+
+  /// How a followed run failed, as said under the buttons: the card's line about the last run says nothing twice.
+  String? _runSaid;
 
   bool get _supported => serverHasGrimmory(widget.capabilities);
 
@@ -140,7 +164,9 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   }
 
   String _words(Object e) {
-    if (e is ApiException && e.detail.trim().isNotEmpty) return e.detail.trim();
+    if (e is ApiException && e.detail.trim().isNotEmpty) {
+      return serverWords(e.detail.trim());
+    }
     return context.tr('app.grimmory_gateway.refused');
   }
 
@@ -163,7 +189,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       setState(() {
         _loading = false;
         // a plain sentence; the server's raw words wait behind Details
-        _loadProblem = context.tr('app.grimmory_gateway.cannot_read');
+        _loadProblem = causeWords(context, e);
         _loadDetail = serverWordsOf(e);
       });
     }
@@ -235,7 +261,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       );
       return;
     }
-    _connecting = true;
+    setState(() => _connecting = true);
     final user = _user.text.trim();
     final password = _password.text;
     setState(() {
@@ -256,13 +282,13 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       _password.clear();
       setState(() => _formProblem = _words(e));
     } finally {
-      _connecting = false;
+      if (mounted) setState(() => _connecting = false);
     }
   }
 
   Future<void> _disconnect() async {
     if (_disconnecting) return;
-    _disconnecting = true;
+    setState(() => _disconnecting = true);
     final was = _status;
     setState(() => _message = null);
     try {
@@ -279,7 +305,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         _chosen = {};
         _dbNote = null;
         if (left.isNotEmpty) {
-          _message = left;
+          _message = serverWords(left);
           _messageIsProblem = false;
         }
       });
@@ -287,7 +313,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       if (!mounted) return;
       setState(() => _flag(_words(e)));
     } finally {
-      _disconnecting = false;
+      if (mounted) setState(() => _disconnecting = false);
     }
   }
 
@@ -341,7 +367,9 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     String? adminUser,
     String? adminPassword,
   }) async {
+    if (_turningOff) return;
     setState(() {
+      _turningOff = true;
       _dbProblem = null;
       _dbNote = null;
     });
@@ -355,12 +383,14 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       if (!mounted) return;
       setState(() {
         if (s != null) _status = s;
-        if (s != null && s.words.isNotEmpty) _dbNote = s.words;
+        if (s != null && s.words.isNotEmpty) _dbNote = serverWords(s.words);
       });
       if (s == null) await _refresh();
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _dbProblem = _words(e));
+    } finally {
+      if (mounted) setState(() => _turningOff = false);
     }
   }
 
@@ -371,6 +401,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     final r = await showModalBottomSheet<_TurnOffResult>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) =>
           _TurnOffSheet(dbUser: s.dbUser, adminUser: _dbAdminUser.text),
     );
@@ -400,8 +431,19 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   }
 
   void _syncNow() {
-    setState(() => _message = null);
+    setState(() {
+      _message = null;
+      _starting = true;
+    });
+    final press = ++_press;
     _queue.add(() async {
+      var before = _status?.lastRunAt ?? '';
+      try {
+        // a run since this one is what the press asked for
+        before = (await widget.call((a) => a.status())).lastRunAt;
+      } on Object {
+        // the one on the screen will do
+      }
       try {
         await widget.call((a) => a.syncNow());
         if (!mounted) return;
@@ -409,9 +451,41 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
           _message = context.tr('app.grimmory_gateway.sync_started');
           _messageIsProblem = false;
         });
+        unawaited(_follow(press, before));
       } on Object catch (e) {
-        if (mounted) setState(() => _flag(_words(e)));
+        if (mounted) setState(() => _flag(syncedWords(why: _words(e))));
+      } finally {
+        if (mounted && press == _press) setState(() => _starting = false);
       }
+    });
+  }
+
+  /// Says how the sync just asked for went, once the server has run it.
+  Future<void> _follow(int press, String before) async {
+    bool wanted() => mounted && press == _press;
+    final end = await syncOutcome(
+      before: before,
+      alive: wanted,
+      read: () async {
+        final s = await widget.call((a) => a.status());
+        // a change still going out is drawn from the screen's own state until it lands
+        if (!s.syncing && wanted() && !_queue.working) {
+          setState(() => _status = s);
+        }
+        return (
+          running: s.syncing,
+          ranAt: s.lastRunAt,
+          failed: s.lastOutcome.isNotEmpty && s.lastOutcome != 'ok',
+          why: s.lastMessage,
+        );
+      },
+    );
+    // nothing else has been done on the screen in the meantime
+    if (end == null || !wanted()) return;
+    setState(() {
+      _message = end.words;
+      _messageIsProblem = end.failed;
+      _runSaid = end.failed ? end.words : null;
     });
   }
 
@@ -463,34 +537,35 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         title: Text(context.tr('app.grimmory_gateway.title')),
       ),
       body: UnderTheBar(
-        builder: (context) => ListView(
-          padding: PageHead.under(context, const EdgeInsets.all(16)),
-          children: [
-            if (!_supported) ..._tooOld(context) else ..._body(context),
-          ],
-        ),
+        builder: (context) => _supported && !_loading && _loadProblem != null
+            ? ProblemState(
+                title: context.tr('app.grimmory_gateway.cannot_read'),
+                cause: _loadProblem!,
+                detail: _loadDetail,
+                onRetry: _load,
+                retryLabel: context.tr('app.grimmory_gateway.try_again'),
+              )
+            : ListView(
+                padding: PageHead.under(
+                  context,
+                  // the last card ends clear of the gesture bar
+                  EdgeInsets.fromLTRB(16, 16, 16, PageFoot.of(context)),
+                ),
+                children: [
+                  if (!_supported) ..._tooOld(context) else ..._body(context),
+                ],
+              ),
       ),
     );
   }
 
   List<Widget> _tooOld(BuildContext context) => [
-    Text(serverNeedsWords(ServerFeature.grimmory)),
+    Text(serverNeedsWords(ServerFeature.grimmory, widget.capabilities)),
   ];
 
   List<Widget> _body(BuildContext context) {
     final s = _status;
-    if (_loading) return const [LinearProgressIndicator()];
-    if (_loadProblem != null || s == null) {
-      return [
-        ProblemNote(
-          message:
-              _loadProblem ?? context.tr('app.grimmory_gateway.cannot_read'),
-          detail: _loadDetail,
-          onRetry: _load,
-          retryLabel: context.tr('app.grimmory_gateway.try_again'),
-        ),
-      ];
-    }
+    if (_loading || s == null) return const [LinearProgressIndicator()];
     return [
       if (s.offline) ...[
         Text(context.tr('app.grimmory_gateway.offline')),
@@ -504,60 +579,47 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   }
 
   List<Widget> _form(BuildContext context, GrimmoryConnection s) {
-    final scheme = Theme.of(context).colorScheme;
     return [
-      Text(
+      ErrorLine(
         s.needsLogin
             ? context.tr('app.grimmory_gateway.needs_login')
             : context.tr('app.grimmory_gateway.intro'),
-        style: s.needsLogin ? TextStyle(color: scheme.error) : null,
+        failed: s.needsLogin,
       ),
       const SizedBox(height: 16),
       AddressFields(controller: _address),
       const SizedBox(height: 8),
-      TextField(
+      AppTextField(
         controller: _user,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
-        decoration: InputDecoration(
-          labelText: context.tr('app.grimmory_gateway.username'),
-        ),
+        label: context.tr('app.grimmory_gateway.username'),
       ),
-      const SizedBox(height: 8),
-      TextField(
+      const SizedBox(height: 16),
+      PasswordField(
         controller: _password,
-        obscureText: true,
-        textCapitalization: TextCapitalization.none,
-        autocorrect: false,
-        enableSuggestions: false,
+        label: context.tr('app.grimmory_gateway.password'),
+        errorText: _formProblem,
         onSubmitted: (_) => _connect(),
-        decoration: InputDecoration(
-          labelText: context.tr('app.grimmory_gateway.password'),
-          errorText: _formProblem,
-          errorMaxLines: 6,
-        ),
       ),
       const SizedBox(height: 16),
       Align(
         alignment: Alignment.centerLeft,
-        child: FilledButton(
+        child: BusyButton(
+          busy: _connecting,
           onPressed: _connect,
-          child: Text(
-            context.tr(
-              s.needsLogin
-                  ? 'app.grimmory_gateway.sign_in'
-                  : 'app.grimmory_gateway.connect',
-            ),
+          label: context.tr(
+            s.needsLogin
+                ? 'app.grimmory_gateway.sign_in'
+                : 'app.grimmory_gateway.connect',
           ),
+          busyLabel: context.tr('app.gateway.connecting'),
         ),
       ),
       // what a disconnect left behind in Grimmory's database, in the server's words
       if (_message != null) ...[
         const SizedBox(height: 12),
-        Text(
-          _message!,
-          style: _messageIsProblem ? TextStyle(color: scheme.error) : null,
-        ),
+        ErrorLine(_message!, failed: _messageIsProblem),
       ],
     ];
   }
@@ -569,119 +631,125 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         ? context.tr('app.grimmory_gateway.never_synced')
         : context.tr('app.grimmory_gateway.last_sync', {
             'when': _when(s.lastRunAt),
-            'linked': s.linked,
-            'missing': s.missing,
+            'linked': countText(s.linked),
+            'missing': countText(s.missing),
           });
     final failed = s.lastOutcome.isNotEmpty && s.lastOutcome != 'ok';
     return [
-      SurfaceCard(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(16),
+      GroupCard(
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Text(
+                context.tr('app.grimmory_gateway.connected'),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.onPrimaryContainer,
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    context.tr('app.grimmory_gateway.connected'),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.onPrimaryContainer,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          AccountLine(
+            together: context.tr('app.grimmory_gateway.account_on', {
+              'user': s.username,
+              'host': _host(s.address),
+            }),
+            account: s.username,
+            server: _host(s.address),
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(last),
+          if (s.syncing) Text(context.tr('app.grimmory_gateway.syncing')),
+          // the last sync's own words, in the reader's language: what it did, or why it stopped or stopped sending
+          if (s.lastMessage.isNotEmpty &&
+              (_message == null || _message != _runSaid))
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: failed
+                  ? ErrorLine(
+                      context.tr('app.grimmory_gateway.last_failed', {
+                        'why': serverWords(s.lastMessage),
+                      }),
+                    )
+                  // how many are missing is in the line above, so the server's summary does not say it again
+                  : Text(
+                      serverRunSummary(
+                        s.lastMessage.replaceFirst(
+                          RegExp(r', \d+ missing from Grimmory'),
+                          '',
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              BusyButton(
+                busy: _starting,
+                onPressed: _syncNow,
+                label: context.tr('app.grimmory_gateway.sync_now'),
+                busyLabel: context.tr('app.gateway.starting_sync'),
               ),
-              const SizedBox(height: 8),
-              Text(
-                context.tr('app.grimmory_gateway.account_on', {
-                  'user': s.username,
-                  'host': _host(s.address),
-                }),
-                style: theme.textTheme.titleMedium,
+              BusyButton(
+                outlined: true,
+                busy: _disconnecting,
+                onPressed: _disconnect,
+                label: context.tr('app.grimmory_gateway.disconnect'),
+                busyLabel: context.tr('app.gateway.disconnecting'),
               ),
-              const SizedBox(height: 4),
-              Text(last),
-              if (s.syncing) Text(context.tr('app.grimmory_gateway.syncing')),
-              // the last sync's own words: what it did, or why it stopped, or why sending was switched off
-              if (s.lastMessage.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: failed
-                      ? Text(
-                          context.tr('app.grimmory_gateway.last_failed', {
-                            'why': s.lastMessage,
-                          }),
-                          style: TextStyle(color: scheme.error),
-                        )
-                      : Text(s.lastMessage),
-                ),
             ],
           ),
-        ),
-      ),
-      const SizedBox(height: 16),
-      Text(
-        context.tr('app.grimmory_gateway.libraries'),
-        style: theme.textTheme.titleSmall,
-      ),
-      if (_libraries.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(context.tr('app.grimmory_gateway.no_libraries')),
-        ),
-      for (final l in _libraries)
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text(l.name),
-          value: _chosen.contains(l.id),
-          onChanged: (v) => _toggle(l, v ?? false),
-        ),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          FilledButton(
-            onPressed: _syncNow,
-            child: Text(context.tr('app.grimmory_gateway.sync_now')),
-          ),
-          OutlinedButton(
-            onPressed: _disconnect,
-            child: Text(context.tr('app.grimmory_gateway.disconnect')),
-          ),
+          const SizedBox(height: 8),
+          Text(context.tr('app.grimmory_gateway.disconnect_note')),
+          if (s.dbState == grimmoryDbReady && s.dbUser.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                context.tr('app.grimmory_gateway.disconnect_db_note', {
+                  'user': s.dbUser,
+                }),
+              ),
+            ),
+          if (_message != null) ...[
+            const SizedBox(height: 12),
+            ErrorLine(_message!, failed: _messageIsProblem),
+          ],
         ],
       ),
-      const SizedBox(height: 8),
-      Text(context.tr('app.grimmory_gateway.disconnect_note')),
-      if (s.dbState == grimmoryDbReady && s.dbUser.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(
-            context.tr('app.grimmory_gateway.disconnect_db_note', {
-              'user': s.dbUser,
-            }),
+      const SizedBox(height: GroupCard.gap),
+      GroupCard(
+        children: [
+          Text(
+            context.tr('app.grimmory_gateway.libraries'),
+            style: theme.textTheme.titleSmall,
           ),
-        ),
-      if (_message != null) ...[
-        const SizedBox(height: 12),
-        Text(
-          _message!,
-          style: _messageIsProblem ? TextStyle(color: scheme.error) : null,
-        ),
-      ],
-      const SizedBox(height: 24),
-      ..._ratings(context, s),
+          if (_libraries.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(context.tr('app.grimmory_gateway.no_libraries')),
+            ),
+          for (final l in _libraries)
+            AppCheckRow(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.name),
+              value: _chosen.contains(l.id),
+              onChanged: (v) => _toggle(l, v ?? false),
+            ),
+        ],
+      ),
+      const SizedBox(height: GroupCard.gap),
+      GroupCard(children: _ratings(context, s)),
       if (serverHasGrimmoryDatabase(widget.capabilities)) ...[
-        const SizedBox(height: 24),
-        ..._database(context, s),
+        const SizedBox(height: GroupCard.gap),
+        GroupCard(children: _database(context, s)),
       ],
     ];
   }
@@ -690,7 +758,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   List<Widget> _ratings(BuildContext context, GrimmoryConnection s) {
     final theme = Theme.of(context);
     return [
-      SwitchListTile(
+      AppSwitchRow(
         contentPadding: EdgeInsets.zero,
         title: Text(context.tr('app.grimmory_gateway.push')),
         value: s.push,
@@ -707,14 +775,12 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   /// used once, with the Set up button (ADR-0077).
   List<Widget> _dbForm(BuildContext context, {required String button}) {
     return [
-      TextField(
+      AppTextField(
         controller: _dbHost,
         keyboardType: TextInputType.url,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
-        decoration: InputDecoration(
-          labelText: context.tr('app.grimmory_gateway.db_host'),
-        ),
+        label: context.tr('app.grimmory_gateway.db_host'),
       ),
       const SizedBox(height: 8),
       Row(
@@ -722,50 +788,37 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         children: [
           SizedBox(
             width: 110,
-            child: TextField(
+            child: AppTextField(
               controller: _dbPort,
               keyboardType: TextInputType.number,
               textCapitalization: TextCapitalization.none,
-              decoration: InputDecoration(
-                labelText: context.tr('app.grimmory_gateway.db_port'),
-              ),
+              label: context.tr('app.grimmory_gateway.db_port'),
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: TextField(
+            child: AppTextField(
               controller: _dbName,
               textCapitalization: TextCapitalization.none,
               autocorrect: false,
-              decoration: InputDecoration(
-                labelText: context.tr('app.grimmory_gateway.db_name'),
-              ),
+              label: context.tr('app.grimmory_gateway.db_name'),
             ),
           ),
         ],
       ),
       const SizedBox(height: 8),
-      TextField(
+      AppTextField(
         controller: _dbAdminUser,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
-        decoration: InputDecoration(
-          labelText: context.tr('app.grimmory_gateway.db_admin_user'),
-        ),
+        label: context.tr('app.grimmory_gateway.db_admin_user'),
       ),
-      const SizedBox(height: 8),
-      TextField(
+      const SizedBox(height: 16),
+      PasswordField(
         controller: _dbAdminPassword,
-        obscureText: true,
-        textCapitalization: TextCapitalization.none,
-        autocorrect: false,
-        enableSuggestions: false,
+        label: context.tr('app.grimmory_gateway.db_admin_password'),
+        errorText: _dbProblem,
         onSubmitted: (_) => _setUpDatabase(),
-        decoration: InputDecoration(
-          labelText: context.tr('app.grimmory_gateway.db_admin_password'),
-          errorText: _dbProblem,
-          errorMaxLines: 6,
-        ),
       ),
       const SizedBox(height: 12),
       Wrap(
@@ -774,9 +827,12 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         children: [
           FilledButton(onPressed: _setUpDatabase, child: Text(button)),
           if (_status?.dbState == grimmoryDbFailed)
-            OutlinedButton(
+            BusyButton(
+              outlined: true,
+              busy: _turningOff,
               onPressed: _dismissDatabase,
-              child: Text(context.tr('app.grimmory_gateway.db_dismiss')),
+              label: context.tr('app.grimmory_gateway.db_dismiss'),
+              busyLabel: context.tr('app.gateway.dismissing'),
             ),
         ],
       ),
@@ -799,63 +855,50 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       if (_dbBusy) ...[
         Text(context.tr('app.grimmory_gateway.db_setting_up')),
       ] else if (ready) ...[
-        SurfaceCard(
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer,
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    child: Text(
-                      context.tr('app.grimmory_gateway.db_ready'),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: scheme.onPrimaryContainer,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  context.tr('app.grimmory_gateway.db_ready_title'),
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  context.tr('app.grimmory_gateway.db_as', {
-                    'user': s.dbUser,
-                    'where': '${s.dbHost}:${s.dbPort}/${s.dbName}',
-                  }),
-                ),
-                if (s.dbWords.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(s.dbWords),
-                ],
-              ],
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Text(
+              context.tr('app.grimmory_gateway.db_ready'),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onPrimaryContainer,
+              ),
             ),
           ),
         ),
         const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton(
-            onPressed: () => _askTurnOff(s),
-            child: Text(context.tr('app.grimmory_gateway.db_turn_off')),
-          ),
+        Text(
+          context.tr('app.grimmory_gateway.db_ready_title'),
+          style: theme.textTheme.titleMedium,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          context.tr('app.grimmory_gateway.db_as', {
+            'user': s.dbUser,
+            'where': '${s.dbHost}:${s.dbPort}/${s.dbName}',
+          }),
+        ),
+        if (s.dbWords.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(serverWords(s.dbWords)),
+        ],
+        const SizedBox(height: 12),
+        BusyButton(
+          outlined: true,
+          busy: _turningOff,
+          onPressed: () => _askTurnOff(s),
+          label: context.tr('app.grimmory_gateway.db_turn_off'),
+          busyLabel: context.tr('app.gateway.turning_off'),
         ),
       ] else ...[
         if (failed && s.dbWords.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text(s.dbWords, style: TextStyle(color: scheme.error)),
+            child: ErrorLine(serverWords(s.dbWords)),
           )
         else
           Padding(
@@ -874,7 +917,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       if (_dbNote != null) ...[const SizedBox(height: 12), Text(_dbNote!)],
       if (_dbProblem != null && (ready || _dbBusy)) ...[
         const SizedBox(height: 12),
-        Text(_dbProblem!, style: TextStyle(color: scheme.error)),
+        ErrorLine(_dbProblem!),
       ],
     ];
   }
@@ -916,94 +959,89 @@ class _TurnOffSheetState extends State<_TurnOffSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        16 + MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.tr('app.grimmory_gateway.db_off_title'),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            RadioGroup<bool>(
-              groupValue: _remove,
-              onChanged: (v) => setState(() => _remove = v ?? true),
-              child: Column(
-                children: [
-                  RadioListTile<bool>(
-                    contentPadding: EdgeInsets.zero,
-                    value: true,
-                    title: Text(
-                      context.tr('app.grimmory_gateway.db_off_remove'),
+    return AboveKeyboard(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.tr('app.grimmory_gateway.db_off_title'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              RadioGroup<bool>(
+                groupValue: _remove,
+                onChanged: (v) => setState(() => _remove = v ?? true),
+                child: Column(
+                  children: [
+                    AppRadioRow<bool>(
+                      contentPadding: EdgeInsets.zero,
+                      value: true,
+                      title: Text(
+                        context.tr('app.grimmory_gateway.db_off_remove'),
+                      ),
+                      subtitle: Text(
+                        context.tr('app.grimmory_gateway.db_off_remove_note', {
+                          'user': widget.dbUser,
+                        }),
+                      ),
                     ),
-                    subtitle: Text(
-                      context.tr('app.grimmory_gateway.db_off_remove_note', {
-                        'user': widget.dbUser,
-                      }),
+                    AppRadioRow<bool>(
+                      contentPadding: EdgeInsets.zero,
+                      value: false,
+                      title: Text(
+                        context.tr('app.grimmory_gateway.db_off_only'),
+                      ),
+                      subtitle: Text(
+                        context.tr('app.grimmory_gateway.db_off_only_note', {
+                          'user': widget.dbUser,
+                        }),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_remove) ...[
+                AppTextField(
+                  controller: _user,
+                  textCapitalization: TextCapitalization.none,
+                  autocorrect: false,
+                  label: context.tr('app.grimmory_gateway.db_admin_user'),
+                ),
+                const SizedBox(height: 16),
+                PasswordField(
+                  controller: _password,
+                  label: context.tr('app.grimmory_gateway.db_admin_password'),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 12,
+                children: [
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pop(
+                      _TurnOffResult(
+                        _remove,
+                        _user.text.trim(),
+                        _password.text,
+                      ),
+                    ),
+                    child: Text(
+                      context.tr('app.grimmory_gateway.db_off_confirm'),
                     ),
                   ),
-                  RadioListTile<bool>(
-                    contentPadding: EdgeInsets.zero,
-                    value: false,
-                    title: Text(context.tr('app.grimmory_gateway.db_off_only')),
-                    subtitle: Text(
-                      context.tr('app.grimmory_gateway.db_off_only_note', {
-                        'user': widget.dbUser,
-                      }),
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(
+                      context.tr('app.grimmory_gateway.db_off_cancel'),
                     ),
                   ),
                 ],
               ),
-            ),
-            if (_remove) ...[
-              TextField(
-                controller: _user,
-                textCapitalization: TextCapitalization.none,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: context.tr('app.grimmory_gateway.db_admin_user'),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _password,
-                obscureText: true,
-                textCapitalization: TextCapitalization.none,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: InputDecoration(
-                  labelText: context.tr(
-                    'app.grimmory_gateway.db_admin_password',
-                  ),
-                ),
-              ),
             ],
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              children: [
-                FilledButton(
-                  onPressed: () => Navigator.of(context).pop(
-                    _TurnOffResult(_remove, _user.text.trim(), _password.text),
-                  ),
-                  child: Text(
-                    context.tr('app.grimmory_gateway.db_off_confirm'),
-                  ),
-                ),
-                OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(context.tr('app.grimmory_gateway.db_off_cancel')),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );

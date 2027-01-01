@@ -169,7 +169,7 @@ void main() {
 
     testWidgets('makes a board; Save needs a name', (tester) async {
       await open(tester);
-      await tester.tap(find.text('New board'));
+      await tester.tap(find.byTooltip('New board'));
       await tester.pumpAndSettle();
       expect(
         tester
@@ -179,7 +179,7 @@ void main() {
       );
       await tester.enterText(find.byType(TextField), 'Proverbs');
       await tester.pump();
-      await tester.tap(find.byTooltip('green'));
+      await tester.tap(find.byTooltip('Funny'));
       await tester.pump();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -190,7 +190,7 @@ void main() {
     testWidgets('a name already used is said, not thrown', (tester) async {
       await open(tester);
       await lib.addBoard('Proverbs');
-      await tester.tap(find.text('New board'));
+      await tester.tap(find.byTooltip('New board'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'proverbs');
       await tester.pump();

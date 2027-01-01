@@ -1,3 +1,6 @@
+import 'package:tippani/theme/material_surface.dart';
+import 'package:tippani/harness/changelog_screen.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -183,7 +186,7 @@ void main() {
       final r = await rig();
       r.log.warn('something went a bit wrong');
       await open(tester, r);
-      await goSettings(tester, 'App log');
+      await goSettings(tester, 'This phone’s log');
       expect(find.textContaining('something went a bit wrong'), findsOneWidget);
     });
 
@@ -237,7 +240,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: LogScreen(log: AppLog())));
       expect(find.text('The log is empty.'), findsOneWidget);
       final share = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Ti.share),
+        find.widgetWithIcon(IconButton, Ti.share2),
       );
       expect(share.onPressed, isNull);
     });
@@ -249,7 +252,7 @@ void main() {
       (tester) async {
         final r = await rig(saved: {'server_url': 'https://q.example.org'});
         await open(tester, r);
-        await goSettings(tester, 'Backup and restore');
+        await goSettings(tester, 'This phone');
         expect(find.text('None yet.'), findsOneWidget);
         await tester.tap(find.text('Back up now'));
         await tester.pumpAndSettle();
@@ -276,7 +279,7 @@ void main() {
         r.files.backups.addAll(other.files.backups);
 
         await open(tester, r);
-        await goSettings(tester, 'Backup and restore');
+        await goSettings(tester, 'This phone');
         await tester.tap(find.text('Restore').first);
         await tester.pumpAndSettle();
         expect(find.text('Restore this backup?'), findsOneWidget);
@@ -311,7 +314,7 @@ void main() {
           picker: picker,
         );
         await open(tester, r);
-        await goSettings(tester, 'Backup and restore');
+        await goSettings(tester, 'This phone');
         await tester.tap(find.text('Restore from a file…'));
         await tester.pumpAndSettle();
         expect(
@@ -329,7 +332,7 @@ void main() {
         ..throws = const BackupException(BackupProblem.tooBig);
       final r = await rig(picker: picker);
       await open(tester, r);
-      await goSettings(tester, 'Backup and restore');
+      await goSettings(tester, 'This phone');
       await tester.tap(find.text('Restore from a file…'));
       await tester.pumpAndSettle();
       expect(
@@ -349,7 +352,7 @@ void main() {
       );
       final r = await rig(picker: picker);
       await open(tester, r);
-      await goSettings(tester, 'Backup and restore');
+      await goSettings(tester, 'This phone');
       await tester.tap(find.text('Restore from a file…'));
       await tester.pumpAndSettle();
       expect(find.textContaining('newer version of the app'), findsOneWidget);
@@ -364,7 +367,7 @@ void main() {
         picker: picker,
       );
       await open(tester, r);
-      await goSettings(tester, 'Backup and restore');
+      await goSettings(tester, 'This phone');
       await tester.tap(find.text('Save a copy somewhere…'));
       await tester.pumpAndSettle();
       expect(picker.saved, hasLength(1));
@@ -380,7 +383,7 @@ void main() {
       final r = await rig();
       r.files.writable = false;
       await open(tester, r);
-      await goSettings(tester, 'Backup and restore');
+      await goSettings(tester, 'This phone');
       await tester.tap(find.text('Back up now'));
       await tester.pumpAndSettle();
       expect(find.text('The backup could not be written.'), findsOneWidget);
@@ -391,5 +394,124 @@ void main() {
     for (final p in BackupProblem.values) {
       expect(backupProblemText(p), isNotEmpty);
     }
+  });
+
+  group('the phone\'s own pages read plainly (#338)', () {
+    testWidgets('a copy is listed by its date and size, and an outcome leaves '
+        'the list where it was', (tester) async {
+      final r = await rig(picker: _Picker());
+      r.files.backups['tippani-app-backup-20261222-1906.json'] = Uint8List(
+        2048,
+      );
+      await open(tester, r);
+      await goSettings(tester, 'This phone');
+      final copy = find.text('22 December 2026, 19:06');
+      expect(copy, findsOneWidget);
+      expect(find.text('2.0 KB'), findsOneWidget);
+      expect(find.textContaining('tippani-app-backup-'), findsNothing);
+      expect(find.textContaining('works, quotes and boards'), findsOneWidget);
+      final before = tester.getTopLeft(copy);
+      await tester.tap(find.text('Save a copy somewhere…'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(SnackBar, 'Backup saved.'), findsOneWidget);
+      expect(tester.getTopLeft(copy), before);
+    });
+
+    testWidgets('What\'s new: a card for each version, its arrow turned when '
+        'open, the date in words, and a long change under its own words', (
+      tester,
+    ) async {
+      final long = 'A change with a title long enough to wrap ' * 3;
+      SharedPreferences.setMockInitialValues({});
+      final store = SettingsStore(
+        await SharedPreferences.getInstance(),
+        MemoryTokenVault(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangelogScreen(
+            harness: Harness.fake(
+              store,
+              changelog: parseChangelog('''
+## [Unreleased]
+
+## [$appVersion] - 2026-12-17
+
+### Added
+
+- ${long.trim()}: and more.
+
+## [0.0.1] - 2026-10-01
+
+### Added
+
+- Short.
+'''),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Not released yet'),
+        findsNothing,
+        reason: 'there is nothing under it',
+      );
+      expect(find.text('17 December 2026'), findsOneWidget);
+      expect(find.text('1 October 2026'), findsOneWidget);
+      expect(find.byIcon(Ti.chevronUp), findsOneWidget);
+      expect(find.byIcon(Ti.chevronDown), findsOneWidget);
+      await tester.tap(find.text('0.0.1'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Ti.chevronUp), findsNWidgets(2));
+      expect(find.byIcon(Ti.chevronDown), findsNothing);
+      final headings = find.text('Added');
+      expect(
+        tester.getTopLeft(headings.first).dx,
+        tester.getTopLeft(headings.last).dx,
+        reason: 'one indent, however short the entry',
+      );
+      expect(
+        tester.getTopLeft(find.textContaining('A change with a title')).dx,
+        greaterThan(tester.getTopRight(find.text('•').first).dx - 1),
+        reason: 'a wrapped line stays clear of the bullet',
+      );
+      final version = tester.widget<RichText>(
+        find.descendant(
+          of: find.text('0.0.1'),
+          matching: find.byType(RichText),
+        ),
+      );
+      final scheme = Theme.of(tester.element(find.byType(ChangelogScreen)))
+          .colorScheme;
+      expect(version.text.style?.color, scheme.onSurface);
+    });
+
+    testWidgets('the App log keeps its name and one margin, and Clear stands '
+        'apart from Share, in words', (tester) async {
+      final r = await rig();
+      r.log.info('a line in the log');
+      await open(tester, r);
+      await goSettings(tester, 'This phone’s log');
+      expect(
+        find.descendant(
+          of: find.byType(ShellAppBar),
+          matching: find.text('App log'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(find.textContaining('a line in the log')).dx,
+        tester.getTopLeft(find.text('Include earlier runs')).dx,
+      );
+      expect(find.text('Clear the log'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ShellAppBar),
+          matching: find.byIcon(Ti.trash),
+        ),
+        findsNothing,
+      );
+    });
   });
 }

@@ -71,4 +71,38 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets(
+    'the pencil stands beside six authors, not on a line of its own',
+    (tester) async {
+      const six = [
+        'Ada Lovelace',
+        'Charles Babbage',
+        'Grace Hopper',
+        'Alan Turing',
+        'Katherine Johnson',
+        'Edsger Dijkstra',
+      ];
+      for (final scale in [1.0, 1.5]) {
+        await open(tester, six.join(', '), textScale: scale);
+        final chips = [
+          for (final name in six)
+            tester.getRect(find.widgetWithText(PersonChip, name)),
+        ];
+        final top = chips.map((c) => c.top).reduce((a, b) => a < b ? a : b);
+        final bottom = chips
+            .map((c) => c.bottom)
+            .reduce((a, b) => a > b ? a : b);
+        final pencil = tester.getRect(
+          find.byTooltip(
+            'The author comes from the work. Change it on the work.',
+          ),
+        );
+        expect(pencil.center.dy, inInclusiveRange(top, bottom));
+        for (final c in chips) {
+          expect(pencil.left, greaterThanOrEqualTo(c.right - 0.5));
+        }
+      }
+    },
+  );
 }

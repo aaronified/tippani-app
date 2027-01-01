@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../api/offline_writes.dart';
 import '../api/server_call.dart';
 import '../app_controller.dart';
@@ -366,6 +368,7 @@ class PairedServerTools implements ServerTools {
       'POST',
       '/trash/$id/restore',
       const {},
+      name: _binned(id),
       local: () => w.patchKept('/trash', (j) {
         final m = Map<String, Object?>.from(asMap(j));
         m['trash'] = [
@@ -376,6 +379,21 @@ class PairedServerTools implements ServerTools {
       }),
     );
   });
+
+  /// The words of what lies in the bin under [id], as the phone's copy of the bin has them.
+  String _binned(int id) {
+    try {
+      final kept = _controller.offline.read('/trash');
+      if (kept == null) return '';
+      for (final e in asMap(jsonDecode(kept.body))['trash'] as List) {
+        final entry = BinEntry.fromJson(asMap(e));
+        if (entry.id == id) return entry.label;
+      }
+    } on Object {
+      // the change is made all the same, and said without its words
+    }
+    return '';
+  }
 
   @override
   Future<void> deleteForever(int id) => serverCall(_controller, (c) async {

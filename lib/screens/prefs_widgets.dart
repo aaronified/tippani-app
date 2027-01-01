@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../account/preferences.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/section_heading.dart';
+import '../widgets/toggles.dart';
 
 /// Saves [patch] to the account's preferences and tells the reader when the server refused it, in its words.
 Future<void> savePrefs(BuildContext context, Map<String, Object?> patch) async {
@@ -25,6 +28,48 @@ TextStyle? settingTitleStyle(BuildContext context) =>
     Theme.of(context).listTileTheme.titleTextStyle ??
     Theme.of(context).textTheme.titleMedium;
 
+/// The inner margin of a settings card: a list tile's own (the theme's `listTileTheme`), which every row built by hand
+/// keeps too, so the words, fields, chips and slider tracks of a card start on one line.
+const prefInset = 20.0;
+
+/// The room above and below the words of a row on a settings card.
+const prefRowPadding = 16.0;
+
+/// The rows of a settings card: each keeps the same room above and below, however many lines it runs to, where a
+/// list tile left to itself crowds a long row against the card's edges and floats a short one (#335).
+class CardRows extends StatelessWidget {
+  const CardRows({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      ListTileTheme.merge(minVerticalPadding: prefRowPadding, child: child);
+}
+
+/// Sliders on a settings card: the track ends [prefInset] in from the card's edges, under the words above it, where
+/// Material's own stops 24 in. The row keeps its 48 of height for the finger.
+class CardSliders extends StatelessWidget {
+  const CardSliders({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SliderTheme(
+    data: SliderTheme.of(context).copyWith(overlayShape: const _CardOverlay()),
+    child: child,
+  );
+}
+
+/// Material insets a slider's track by half the width it says its halo takes: said here as the card's margin.
+class _CardOverlay extends RoundSliderOverlayShape {
+  const _CardOverlay() : super(overlayRadius: prefInset + 2);
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
+      const Size(prefInset * 2, 48);
+}
+
 /// A titled group of settings in a rounded card, the way Settings draws its own.
 class PrefGroup extends StatelessWidget {
   const PrefGroup({super.key, this.title, this.footer, required this.children});
@@ -44,21 +89,18 @@ class PrefGroup extends StatelessWidget {
           if (title != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(28, 16, 16, 8),
-              child: Text(
-                title!,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              // spaced capitals, as the headings on Home are: one heading style (#332)
+              child: Text(title!.toUpperCase(), style: headingStyle(context)),
             ),
           SurfaceCard(
             margin: const EdgeInsets.symmetric(horizontal: 16),
             clipBehavior: Clip.antiAlias,
             // every row starts at the card's edge, a row that is not a list tile too
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+            child: CardRows(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
             ),
           ),
           if (footer != null)
@@ -111,13 +153,31 @@ class ChoiceTile<T> extends StatelessWidget {
     return ListTile(
       leading: icon == null ? null : Icon(icon),
       title: Text(title),
-      subtitle: Text([?current?.label, ?subtitle].join(' · ')),
+      // the value in force first, on a line of its own; what helps choose stands apart under it, smaller
+      subtitle: current == null || subtitle == null
+          ? Text(current?.label ?? subtitle ?? '')
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(current.label),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    subtitle!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
       trailing: const Icon(Ti.chevronDown),
       onTap: () async {
         final picked = await showModalBottomSheet<T>(
           context: context,
           showDragHandle: true,
           isScrollControlled: true,
+          useSafeArea: true,
           builder: (ctx) => SafeArea(
             child: SingleChildScrollView(
               child: Column(
@@ -141,7 +201,7 @@ class ChoiceTile<T> extends StatelessWidget {
                     child: Column(
                       children: [
                         for (final c in choices)
-                          RadioListTile<T>(
+                          AppRadioRow<T>(
                             value: c.value,
                             title: Text(c.label),
                             subtitle: c.hint == null ? null : Text(c.hint!),
@@ -160,7 +220,7 @@ class ChoiceTile<T> extends StatelessWidget {
   }
 }
 
-/// A percentage dial that moves through fixed steps (75, 100, 125...).
+/// A dial that moves through fixed steps: percentages (75, 100, 125...), or values named by [words].
 class StepTile extends StatelessWidget {
   const StepTile({
     super.key,
@@ -169,6 +229,7 @@ class StepTile extends StatelessWidget {
     required this.steps,
     required this.value,
     required this.onChanged,
+    this.words,
   });
 
   final String title;
@@ -177,35 +238,44 @@ class StepTile extends StatelessWidget {
   final int value;
   final ValueChanged<int> onChanged;
 
+  /// What a step is called; null draws it as a percentage.
+  final String Function(int step)? words;
+
   @override
   Widget build(BuildContext context) {
     final i = steps.contains(value) ? steps.indexOf(value) : steps.indexOf(100);
+    String named(int step) => words?.call(step) ?? '$step%';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              if (icon != null) ...[Icon(icon), const SizedBox(width: 16)],
-              Expanded(child: Text(title, style: settingTitleStyle(context))),
-              Text(
-                '${steps[i]}%',
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: prefInset),
+            child: Row(
+              children: [
+                if (icon != null) ...[Icon(icon), const SizedBox(width: 16)],
+                Expanded(child: Text(title, style: settingTitleStyle(context))),
+                Text(
+                  named(steps[i]),
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+              ],
+            ),
           ),
-          Slider(
-            value: i.toDouble(),
-            min: 0,
-            max: (steps.length - 1).toDouble(),
-            divisions: steps.length - 1,
-            label: '${steps[i]}%',
-            semanticFormatterCallback: (_) => '${steps[i]}%',
-            onChanged: (v) {
-              final next = steps[v.round()];
-              if (next != steps[i]) onChanged(next);
-            },
+          CardSliders(
+            child: Slider(
+              value: i.toDouble(),
+              min: 0,
+              max: (steps.length - 1).toDouble(),
+              divisions: steps.length - 1,
+              label: named(steps[i]),
+              semanticFormatterCallback: (_) => named(steps[i]),
+              onChanged: (v) {
+                final next = steps[v.round()];
+                if (next != steps[i]) onChanged(next);
+              },
+            ),
           ),
         ],
       ),
@@ -232,10 +302,18 @@ class PrefNote extends StatelessWidget {
 
 /// A page of settings: the title, and the children in a list that keeps clear of the system bars.
 class PrefPage extends StatelessWidget {
-  const PrefPage({super.key, required this.title, required this.children});
+  const PrefPage({
+    super.key,
+    required this.title,
+    required this.children,
+    this.buildAll = false,
+  });
 
   final String title;
   final List<Widget> children;
+
+  /// Lays out the whole page at once, so a group far down can be brought into view as the page opens ([Revealed]).
+  final bool buildAll;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -247,10 +325,37 @@ class PrefPage extends StatelessWidget {
           context,
           const EdgeInsets.only(top: 4, bottom: 32),
         ),
+        scrollCacheExtent: buildAll
+            ? const ScrollCacheExtent.pixels(10000)
+            : null,
         children: children,
       ),
     ),
   );
+}
+
+/// [child] scrolled into view as its page opens: where a link leads to one group of a long page.
+class Revealed extends StatefulWidget {
+  const Revealed({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<Revealed> createState() => _RevealedState();
+}
+
+class _RevealedState extends State<Revealed> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // a little down from the top, clear of the bar over the page
+      if (mounted) Scrollable.ensureVisible(context, alignment: 0.2);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// How a language switch reads in the pickers ("English", "বাংলা").
@@ -259,76 +364,4 @@ String languageLabel(BuildContext context, String code) {
   if (code.isEmpty) return context.tr('app.prefs.the_phone_s_own_language');
   final hit = l?.choices.where((c) => c.code == code).firstOrNull;
   return hit?.name ?? code;
-}
-
-/// Asks for one line of text. The dialog owns its field, so it can close without the field being used after.
-Future<String?> askText(
-  BuildContext context, {
-  required String title,
-  String initial = '',
-  String? hint,
-  String? helper,
-  int? maxLength,
-}) => showDialog<String>(
-  context: context,
-  builder: (_) => _TextDialog(
-    title: title,
-    initial: initial,
-    hint: hint,
-    helper: helper,
-    maxLength: maxLength,
-  ),
-);
-
-class _TextDialog extends StatefulWidget {
-  const _TextDialog({
-    required this.title,
-    required this.initial,
-    this.hint,
-    this.helper,
-    this.maxLength,
-  });
-
-  final String title, initial;
-  final String? hint, helper;
-  final int? maxLength;
-
-  @override
-  State<_TextDialog> createState() => _TextDialogState();
-}
-
-class _TextDialogState extends State<_TextDialog> {
-  late final _c = TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: TextField(
-      textCapitalization: TextCapitalization.words,
-      controller: _c,
-      autofocus: true,
-      maxLength: widget.maxLength,
-      decoration: InputDecoration(
-        hintText: widget.hint,
-        helperText: widget.helper,
-      ),
-      onSubmitted: (v) => Navigator.pop(context, v.trim()),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(context.tr('common.action.cancel.label')),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(context, _c.text.trim()),
-        child: Text(context.tr('common.action.save.label')),
-      ),
-    ],
-  );
 }

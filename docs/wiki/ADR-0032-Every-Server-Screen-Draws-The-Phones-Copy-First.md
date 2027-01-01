@@ -34,7 +34,7 @@
 | People and Characters console | Three reads in turn, each up to 15 s | `CachedRead`; the mark; live after a merge, a delete or a new character |
 | Checks (stray marks, corrections, times and places) | Server first per tab | `CachedRead` in the shared tab loader; the mark; live after accept, ignore or fix |
 | Administration lists (users, library folders) | Server first | `CachedRead` in the shared admin loader; the mark; live after a change |
-| Backup and restore, metadata sources and keys | Server first | `CachedRead`; the mark; live after a backup, a restore or a key change |
+| Backup and restore, metadata sources and keys | Server first | `CachedRead`; the mark; live after a backup, a restore or a key change. The keys' values are never kept here ([ADR-0155](ADR-0155-The-Suppliers-Keys-Are-Kept-On-The-Phone-And-An-Admins-Are-Kept-In-Step-With-The-Servers.md)) |
 | The bin | Server first | `CachedRead`; the mark; live after restore or delete |
 | Paired devices | Server first | `CachedRead`; the mark; live after unpairing one |
 | Metadata console (gaps and duplicates) | Two reads in turn | `CachedRead`; the mark; live after a check is applied or two works are merged |

@@ -8,7 +8,7 @@ import 'models.dart';
 /// headings; a film, show or game says `type: movie|show|game` and has no headings; quotes that belong to no
 /// work are one `type: quotes` block. A binding is written only when it has a value, and the default colour
 /// (yellow) is left out, so a file mentions a colour only when one was chosen. A year that is a guess adds
-/// `year_circa: true` after `year:`.
+/// `year_circa: true` after `year:`, and a known month and day `month_day: 11-10`.
 ///
 /// One file holds every work, one after another: the importer takes a multi-work file apart at each
 /// frontmatter block.
@@ -49,6 +49,8 @@ String _work(Work w, List<Quote> quotes) {
     // A guessed year is its own key on the line after it, as the server writes it (its ADR-0980): a "c." inside
     // `year:` would be no year at all to an importer that reads the number. An exact year writes no line.
     ('year_circa', w.year != null && w.yearCirca ? 'true' : ''),
+    // the month and day beside the year; no line when only the year is known
+    ('month_day', w.year != null ? w.monthDay : ''),
     (
       'type',
       isBook ? 'book' : (w.kind == WorkKind.film ? 'movie' : w.kind.name),

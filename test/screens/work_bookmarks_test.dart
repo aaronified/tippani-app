@@ -151,6 +151,43 @@ void main() {
       },
     );
 
+    for (final (what, bounds, error) in [
+      ('still being recorded', false, null),
+      ('with no audio to make a clip from', false, 'no_audio'),
+      ('whose words failed', true, 'no_speech'),
+    ]) {
+      testWidgets('a clip $what opens, takes words and shows them', (t) async {
+        final r = {
+          ...clip(state: bounds ? 'clipped' : 'pending', words: ''),
+          'transcript': null,
+          'transcribeError': ?error,
+          'hasClip': bounds,
+          if (!bounds) 'clipStartSeconds': null,
+          if (!bounds) 'clipSeconds': null,
+        };
+        await open(t, [r]);
+        await t.tap(find.text('Waiting for words'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Type them yourself'));
+        await t.pump();
+        await t.enterText(find.byKey(const Key('edit-words')), 'My own words.');
+        await t.tap(find.byKey(const Key('save-words')));
+        await t.pump();
+        final typed = backend.calls.lastWhere((c) => c.$1 == 'setTranscript');
+        // the phone answers with the row as it now is
+        backend.pushBookmarks([
+          {...r, 'transcript': typed.$2!['transcript']},
+        ]);
+        await t.pumpAndSettle();
+        await t.pageBack();
+        await t.pumpAndSettle();
+        expect(find.byType(WorkScreen), findsOneWidget);
+        expect(find.text('My own words.'), findsOneWidget);
+        expect(find.text('Ready'), findsOneWidget);
+        expect(find.text('Waiting for words'), findsNothing);
+      });
+    }
+
     testWidgets('a clip of another book is not here', (t) async {
       await open(t, [clip(itemId: 'someone-else')]);
       expect(find.text('Ready'), findsNothing);
@@ -192,6 +229,23 @@ void main() {
         expect(find.text('Ready'), findsNothing);
       },
     );
+
+    // #402: what the phone leaves for a book synced to Audiobookshelf once it has written the words
+    testWidgets('a clip the phone has titled is here, and is added once', (
+      t,
+    ) async {
+      await open(t, [clip(state: 'titled')]);
+      expect(find.text('Ready'), findsOneWidget);
+      await t.tap(find.text('Fiction has enabled us.'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Add to annotations'));
+      await t.pumpAndSettle();
+      expect(backend.methods, contains('markQueued'));
+      backend.pushBookmarks([clip(state: 'queued')]);
+      await t.pumpAndSettle();
+      expect((await library.quotes(workId: work.id)), hasLength(1));
+      expect(find.text('Ready'), findsNothing);
+    });
 
     testWidgets('a quote made from a clip has Tune in its menu, and it saves', (
       t,

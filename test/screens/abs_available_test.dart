@@ -116,7 +116,9 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  Widget tab(ListenKit kit) => Scaffold(body: AbsTab(kit: kit));
+  Widget tab(ListenKit kit) => Scaffold(
+    body: ListView(children: [AbsEntries(kit: kit)]),
+  );
   Widget formats() => Scaffold(body: WorkFormats(work: work, quotes: 2));
   Widget play() => Scaffold(
     body: const SizedBox.shrink(),
@@ -142,49 +144,15 @@ void main() {
     testWidgets('connected through the server, with Browse', (t) async {
       final kit = await makeKit(gateway: true);
       await show(t, kit, tab(kit));
-      expect(find.byKey(const ValueKey('abs-via-server')), findsOneWidget);
-      expect(
-        find.text('Connected through your Tippani server'),
-        findsOneWidget,
-      );
       expect(find.text('Browse audiobooks'), findsOneWidget);
       expect(find.text('Listening history'), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('abs-open-server-settings')));
-      expect(opened, 1);
+      // the connection is set up under Settings, so a connected tab says nothing about it
+      expect(find.byKey(const ValueKey('abs-connect-prompt')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('abs-open-server-settings')),
+        findsNothing,
+      );
     });
-
-    testWidgets(
-      'on a Settings page, Audiobookshelf settings is a row of the card, lined up with the rows under it',
-      (t) async {
-        final kit = await makeKit(gateway: true);
-        await show(
-          t,
-          kit,
-          Scaffold(
-            body: AbsEntries(
-              kit: kit,
-              more: const [ListTile(title: Text('Read aloud'))],
-            ),
-          ),
-        );
-        final settings = find.text('Audiobookshelf settings');
-        expect(settings, findsOneWidget);
-        expect(
-          t.getTopLeft(settings).dx,
-          t.getTopLeft(find.text('Browse audiobooks')).dx,
-        );
-        expect(
-          t.getTopLeft(settings).dy,
-          lessThan(t.getTopLeft(find.text('Browse audiobooks')).dy),
-        );
-        expect(
-          find.textContaining('Connected through your Tippani server'),
-          findsOneWidget,
-        );
-        await t.tap(settings);
-        expect(opened, 1);
-      },
-    );
 
     testWidgets(
       'not connected: asks to connect, pointing to the server settings',

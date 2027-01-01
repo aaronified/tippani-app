@@ -22,7 +22,7 @@ SpeechVoice v(
 class _Speaker implements Speaker {
   _Speaker(this.all, {this.cannotList = false});
   final List<SpeechVoice> all;
-  final bool cannotList;
+  bool cannotList;
   final said = <(String, String)>[];
   int stops = 0;
 
@@ -193,6 +193,33 @@ void main() {
       expect(find.text('The phone lists no voices.'), findsNothing);
     });
 
+    testWidgets('a list the phone would not give can be asked for again', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final phone = _Speaker([v('en-local', 'en-US')], cannotList: true);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ReadAloudSettingsScreen(
+            speaker: phone,
+            settings: SpeechSettings(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // and the greyed button says why
+      expect(find.text('There is no voice to try'), findsOneWidget);
+      phone.cannotList = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('en-local'), findsOneWidget);
+      expect(find.text('The phone would not list its voices.'), findsNothing);
+      expect(find.text('There is no voice to try'), findsNothing);
+    });
+
     testWidgets('with no voice to try, Try this voice cannot be pressed', (
       tester,
     ) async {
@@ -233,7 +260,8 @@ void main() {
             .firstWhere((d) => d != label)!;
       }
 
-      expect(valueBeside('Speed'), settings.prefs.rate.toStringAsFixed(1));
+      // the plugin's 0.5 is normal speed, written as the player writes it
+      expect(valueBeside('Speed'), '1x');
       expect(valueBeside('Pitch'), settings.prefs.pitch.toStringAsFixed(1));
     });
 

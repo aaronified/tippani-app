@@ -148,8 +148,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'H. D. Thoreau');
     await tester.pump();
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Save Author'));
     await tester.pumpAndSettle();
     expect((await rig.library.work(rig.workId))!.creator, 'H. D. Thoreau');
@@ -157,12 +155,12 @@ void main() {
 
   testWidgets('the year is typed in a box that takes any era', (tester) async {
     final rig = await WorkPageRig.open(tester, record: book);
+    await WorkPageRig.showEmptyFields(tester);
     await tester.tap(find.byTooltip('Edit Year'));
     await tester.pumpAndSettle();
     expect(find.byType(DatePickerDialog), findsNothing);
-    await tester.enterText(find.byKey(const ValueKey('year-digits')), '2024');
-    await tester.tap(find.byTooltip('Save'));
-    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '2024');
+    await tester.pump();
     await tester.tap(find.byTooltip('Save Year'));
     await tester.pumpAndSettle();
     expect((await rig.library.work(rig.workId))!.year, 2024);

@@ -81,7 +81,7 @@ void main() {
   testWidgets('Series order puts a series in its numbered order, not by '
       'title, and books in no series last', (t) async {
     await open(t);
-    await t.tap(find.byTooltip('Sort'));
+    await t.tap(find.byKey(const ValueKey('works-sort')));
     await t.pumpAndSettle();
     await t.tap(find.text('Series order'));
     await t.pumpAndSettle();
@@ -98,7 +98,7 @@ void main() {
   testWidgets('merging a series moves its books into the other, keeping '
       'their numbers', (t) async {
     await open(t);
-    await t.tap(find.byTooltip('Group'));
+    await t.tap(find.byKey(const ValueKey('works-group')));
     await t.pumpAndSettle();
     await t.tap(find.text('Series').last);
     await t.pumpAndSettle();
@@ -106,7 +106,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('series-merge-into-Mythos')));
     await t.pumpAndSettle();
-    expect(find.text('1 books moved into Mythos.'), findsOneWidget);
+    expect(find.text('1 book moved into Mythos.'), findsOneWidget);
     expect(edit.sent, ['Gamma -> Mythos #3']);
     final by = {for (final w in await lib.works()) w.title: w.details.series};
     expect(by['Gamma'], 'Mythos #3');

@@ -59,7 +59,7 @@ void main() {
   testWidgets('the row is in Servers and sync and opens the setup, which shows '
       'the address and the menu path', (t) async {
     await open(t);
-    await openSettingsEntry(t, 'KOReader and Readest');
+    await openSettingsEntry(t, 'E-readers');
     expect(find.text('KOReader and Readest'), findsWidgets);
     expect(find.text('https://q.example.org'), findsOneWidget);
     expect(find.text('Tools > Tippani > Pair with Tippani'), findsOneWidget);
@@ -70,7 +70,7 @@ void main() {
     t,
   ) async {
     final server = await open(t);
-    await openSettingsEntry(t, 'KOReader and Readest');
+    await openSettingsEntry(t, 'E-readers');
     await t.tap(find.text('Make a pairing code'));
     await t.pumpAndSettle();
     expect(find.text('KO-4821'), findsOneWidget);
@@ -86,7 +86,7 @@ void main() {
     );
     server.koreaderNextCode = 'RDST-001';
     server.code = 'RDST-001';
-    await openSettingsEntry(t, 'KOReader and Readest');
+    await openSettingsEntry(t, 'E-readers');
     expect(find.byKey(const ValueKey('readest-password')), findsNothing);
     await t.ensureVisible(find.byKey(const ValueKey('readest-make')));
     await t.tap(find.byKey(const ValueKey('readest-make')));
@@ -99,13 +99,13 @@ void main() {
 
   testWidgets('a server without kosync offers no Readest password', (t) async {
     await open(t);
-    await openSettingsEntry(t, 'KOReader and Readest');
+    await openSettingsEntry(t, 'E-readers');
     expect(find.byKey(const ValueKey('readest-make')), findsNothing);
   });
 
   testWidgets('a code is made only when the button is pressed', (t) async {
     final server = await open(t);
-    await openSettingsEntry(t, 'KOReader and Readest');
+    await openSettingsEntry(t, 'E-readers');
     expect(server.koreaderMinted, 0);
   });
 
@@ -113,7 +113,7 @@ void main() {
       'on a clock, not an empty ring), and lists the devices with when they '
       'were last seen', (t) async {
     final server = await open(t);
-    await openSettingsEntry(t, 'KOReader and Readest');
+    await openSettingsEntry(t, 'E-readers');
     expect(ticked('Paired'), findsNothing);
     // a step not heard yet waits; it is not an empty ring that reads as a choice
     expect(find.byIcon(Ti.circle), findsNothing);
@@ -142,7 +142,7 @@ void main() {
 
   testWidgets('pulling the page down asks again', (t) async {
     final server = await open(t);
-    await openSettingsEntry(t, 'KOReader and Readest');
+    await openSettingsEntry(t, 'E-readers');
     server.koreaderSteps['notes_sent'] = true;
     await t.fling(find.byType(ListView), const Offset(0, 1200), 1000);
     await t.pumpAndSettle();
@@ -152,7 +152,7 @@ void main() {
   testWidgets('nothing asks the server again on its own while the page is '
       'open', (t) async {
     final server = await open(t);
-    await openSettingsEntry(t, 'KOReader and Readest');
+    await openSettingsEntry(t, 'E-readers');
     final before = server.requests.length;
     await t.pump(const Duration(hours: 1));
     await t.pumpAndSettle();
@@ -163,7 +163,7 @@ void main() {
     t,
   ) async {
     final server = await open(t, features: const []);
-    await openSettingsEntry(t, 'KOReader and Readest');
+    await openSettingsEntry(t, 'E-readers');
     expect(
       find.text('Update your Tippani server to 3.19 or newer.'),
       findsWidgets,
@@ -181,5 +181,37 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.text('KOReader and Readest'), findsNothing);
+  });
+
+  testWidgets('the setup is numbered steps in cards, and a step not heard of '
+      'says Not yet', (t) async {
+    final server = await open(
+      t,
+      features: ['koreader-setup', 'koreader-shelf', 'kosync'],
+    );
+    await openSettingsEntry(t, 'E-readers');
+    for (final heading in [
+      'KOREADER SETUP',
+      'WHAT THE SERVER HAS HEARD',
+      'YOUR KOREADER DEVICES',
+      'READEST',
+    ]) {
+      expect(find.text(heading), findsOneWidget, reason: heading);
+    }
+    for (final n in ['1', '2', '3']) {
+      expect(find.text(n), findsOneWidget, reason: 'step $n');
+    }
+    expect(find.text('Not yet'), findsNWidgets(4));
+    expect(find.text('Done'), findsNothing);
+    expect(
+      t.getTopLeft(find.byIcon(Ti.refresh)).dx,
+      t.getTopLeft(find.byIcon(Ti.clock).first).dx,
+      reason: 'Check again starts where the steps do',
+    );
+    server.koreaderSteps['paired'] = true;
+    await t.tap(find.text('Check again'));
+    await t.pumpAndSettle();
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Not yet'), findsNWidgets(3));
   });
 }

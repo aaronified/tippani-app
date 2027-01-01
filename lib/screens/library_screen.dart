@@ -20,10 +20,12 @@ import 'conflicts_screen.dart';
 import 'boards_screen.dart';
 import '../library/quote_chips.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/fitting_segments.dart';
 import 'quote_chips_row.dart' show PersonChip, pressChip;
 import 'board_top.dart';
 import 'bulk_bar.dart';
 import 'quote_menu.dart';
+import 'filtered_quotes_screen.dart';
 import 'library_widgets.dart';
 import '../tags/tag_service.dart';
 import 'quote_form_screen.dart';
@@ -47,6 +49,7 @@ import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
 import '../widgets/page_foot.dart';
 import '../text/soft_breaks.dart';
+import '../widgets/app_chip.dart';
 
 enum _Mode { quotes, works }
 
@@ -81,7 +84,11 @@ class LibraryScreen extends StatefulWidget {
     this.searchTo,
     this.query,
     this.top,
+    this.elsewhere = const {},
   });
+
+  /// The other shelves a search that found nothing here can be taken to, each with what brings it on screen.
+  final Map<LibrarySection, VoidCallback> elsewhere;
 
   /// The box's words, when they are shared with other boards (the Boards tab's one search); null: its own.
   final TextEditingController? query;
@@ -180,6 +187,11 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// The people and the tags the words name, offered as buttons under the box: one box finds them as well as titles
   /// and lines.
   List<QuoteChip> _people = const [];
+
+  /// The words last searched for, and what they found elsewhere where they found nothing here.
+  String _asked = '';
+  int _quotesElsewhere = 0;
+  Map<LibrarySection, int> _worksElsewhere = const {};
   List<String> _tagHits = const [];
 
   /// The text the reader asked to have searched exactly as typed ("Search instead for"); typing more ends it.
@@ -254,10 +266,10 @@ class _LibraryScreenState extends State<LibraryScreen>
     widget.top?.changed();
   }
 
-  /// A key in the search box: search once the reader pauses.
+  /// A key in the search box: search once the reader pauses. An emptied box (its clear button) waits for nothing.
   void _keyTyped() {
     _typing?.cancel();
-    _typing = Timer(_typingPause, () {
+    _typing = Timer(_search.text.isEmpty ? Duration.zero : _typingPause, () {
       _typing = null;
       _load();
     });
@@ -400,11 +412,33 @@ class _LibraryScreenState extends State<LibraryScreen>
         : want == null || quotes.length < want
         ? quotes.length
         : await countQuotes(shown);
+    // words that found nothing here: what they find on the other shelves and among the quotes, to offer as a way on
+    var quotesElsewhere = 0;
+    final worksElsewhere = <LibrarySection, int>{};
+    final nothing = mode == _Mode.quotes ? quotes.isEmpty : works.isEmpty;
+    if (nothing && byWord.isNotEmpty) {
+      quotesElsewhere = await widget.store.countQuotes(query: byWord);
+      if (widget.elsewhere.isNotEmpty) {
+        for (final w in await widget.store.works(query: byWord)) {
+          final screen =
+              w.kind == WorkKind.film ||
+              w.kind == WorkKind.show ||
+              w.kind == WorkKind.game;
+          final at = screen ? LibrarySection.catalogue : LibrarySection.books;
+          if (widget.elsewhere.containsKey(at)) {
+            worksElsewhere[at] = (worksElsewhere[at] ?? 0) + 1;
+          }
+        }
+      }
+    }
     final named = await LocalSearch(widget.store).lookups(byWord);
     // a newer ask is waiting (a key, a change): what this read is already out of date
     if (!mounted || me != _request || reloadPending) return;
     setState(() {
       _people = named.people;
+      _asked = byWord;
+      _quotesElsewhere = quotesElsewhere;
+      _worksElsewhere = worksElsewhere;
       _tagHits = named.tags;
       _shelf = shelf;
       _total = total;
@@ -713,6 +747,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     onSubmitted: (_) => _load(),
     // on a board the share has no bar to sit in: it sits at the end of the box
     trailing: widget.embedded ? _shareButton(context) : null,
+    add: _addInTop && !_selecting ? _topAddButton(context) : null,
     under: [
       if (widget.embedded) ?_selectionRow(context),
       ..._pinned(context, _counts),
@@ -819,9 +854,42 @@ class _LibraryScreenState extends State<LibraryScreen>
             },
           ),
         _shareButton(context),
+        if (_addInTop) _topAddButton(context),
       ],
     );
   }
+
+  /// A list of quote cards has its add button in the top: each card ends in buttons, and one floating at the foot
+  /// lies on them (ADR-0128, ADR-0144). The list with no quote yet keeps it at the foot, where its words point.
+  bool get _addInTop =>
+      _mode == _Mode.quotes &&
+      (!_loaded ||
+          _quotes.isNotEmpty ||
+          _favourites ||
+          _tag != null ||
+          _boardFilter != null ||
+          _search.text.trim().isNotEmpty);
+
+  /// What the add button says: a quote, or the kind of work this shelf holds.
+  String _addLabel(BuildContext context) => _mode == _Mode.quotes
+      ? context.tr(
+          widget.section == LibrarySection.quotes
+              ? 'app.add.standalone_quote'
+              : 'app.work.add_a_quote',
+        )
+      : switch (widget.section) {
+          LibrarySection.books => context.tr('app.library.add_a_book'),
+          LibrarySection.catalogue => context.tr(
+            'app.library.add_a_film_show_or_game',
+          ),
+          _ => context.tr('identity.works.add.label'),
+        };
+
+  Widget _topAddButton(BuildContext context) => IconButton(
+    tooltip: _addLabel(context),
+    icon: const Icon(Ti.plus),
+    onPressed: _addQuote,
+  );
 
   /// Share the library: the one share screen, with every quote.
   Widget _shareButton(BuildContext context) => IconButton(
@@ -835,30 +903,19 @@ class _LibraryScreenState extends State<LibraryScreen>
       // the page runs under its top (ADR-0119), which is one floating surface (ADR-0121): on a board the boards'
       // header, which holds this screen's search; on its own, its bar with the search and the choices under it
       extendBodyBehindAppBar: true,
-      floatingActionButton: _selecting
+      floatingActionButtonLocation: FloatingButton.location,
+      floatingActionButton: _selecting || _addInTop
           ? null
           : FloatingButton(
               heroTag: 'add-${widget.section.name}',
               onPressed: _mode == _Mode.quotes ? _addQuote : _addWork,
               icon: const Icon(Ti.plus),
-              label: Text(
-                _mode == _Mode.quotes
-                    ? context.tr('app.work.add_a_quote')
-                    : switch (widget.section) {
-                        LibrarySection.books => context.tr(
-                          'app.library.add_a_book',
-                        ),
-                        LibrarySection.catalogue => context.tr(
-                          'app.library.add_a_film_show_or_game',
-                        ),
-                        _ => context.tr('identity.works.add.label'),
-                      },
-              ),
+              tooltip: _addLabel(context),
             ),
       body: widget.embedded
           ? UnderTheBar(builder: _list)
           : UnderTopBar(
-              bar: TopBarUnit(
+              bar: SearchTop(
                 children: [
                   _selectionRow(context) ?? _normalRow(context),
                   TopBarSearch(controller: _search, part: _boardPart(context)),
@@ -874,6 +931,15 @@ class _LibraryScreenState extends State<LibraryScreen>
     return UnderAnotherBar(child: scaffold);
   }
 
+  /// What [name] is to the works that credit it: "Author", "Director", both where it is both. Null for a name no work
+  /// credits.
+  String? _creditedAs(String name) {
+    final on = _shelf.byPerson[name.toLowerCase()];
+    return on == null
+        ? null
+        : {for (final w in on) creatorLabel(w.kind)}.join(', ');
+  }
+
   /// What stays put over the shelf while it scrolls, under the search: the people and tags the words found, and the
   /// choices. Rows of the top's one surface, which draw no surface of their own.
   List<Widget> _pinned(BuildContext context, LibraryCounts? counts) {
@@ -887,6 +953,8 @@ class _LibraryScreenState extends State<LibraryScreen>
               for (final c in _people)
                 PersonChip(
                   chip: c,
+                  // every name a search finds is a credit on some work: a screen reader says which, by its kind
+                  what: _creditedAs(c.name),
                   dense: true,
                   onTap: () => pressChip(context, c, (f) async {
                     await _applyChip(f);
@@ -894,9 +962,9 @@ class _LibraryScreenState extends State<LibraryScreen>
                   }),
                 ),
               for (final t in _tagHits)
-                ActionChip(
+                AppChip.action(
                   label: BreakableText('#$t'),
-                  visualDensity: VisualDensity.compact,
+                  compact: true,
                   onPressed: () {
                     setState(() {
                       _mode = _Mode.quotes;
@@ -914,35 +982,29 @@ class _LibraryScreenState extends State<LibraryScreen>
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
           child: Row(
             children: [
-              SegmentedButton<_Mode>(
-                segments: [
-                  ButtonSegment(
-                    value: _Mode.quotes,
-                    label: Text(
+              Flexible(
+                child: FittingSegments<_Mode>(
+                  values: _Mode.values,
+                  label: (m) => switch (m) {
+                    _Mode.quotes =>
                       counts == null
-                          ? context.tr('nav.tab.quotes.label')
+                          ? context.tr('account.widget.field.quotes')
                           : context.tr('app.library.quotes_n', {
                               'n': counts.quotes,
                             }),
-                    ),
-                  ),
-                  ButtonSegment(
-                    value: _Mode.works,
-                    label: Text(
+                    _Mode.works =>
                       counts == null
                           ? context.tr('app.library.works')
                           : context.tr('app.library.works_n', {
                               'n': counts.works,
                             }),
-                    ),
-                  ),
-                ],
-                selected: {_mode},
-                showSelectedIcon: false,
-                onSelectionChanged: (s) {
-                  setState(() => _mode = s.single);
-                  _load();
-                },
+                  },
+                  selected: _mode,
+                  onChanged: (m) {
+                    setState(() => _mode = m);
+                    _load();
+                  },
+                ),
               ),
             ],
           ),
@@ -951,8 +1013,11 @@ class _LibraryScreenState extends State<LibraryScreen>
         EdgeFadeRow(
           // a chip keeps a thumb's height round itself, which is room enough for its shadow
           padding: const EdgeInsets.symmetric(horizontal: 12),
+          // wide enough to reach into the chip before the edge: where the next one starts just past it, the usual
+          // fade lay on the gap and a chip's round end, and nothing said there was more
+          fade: 2 * edgeFadeX,
           children: [
-            FilterChip(
+            AppChip.filter(
               label: Text(context.tr('stats.overview.favourites.label')),
               selected: _favourites,
               onSelected: (v) {
@@ -960,13 +1025,12 @@ class _LibraryScreenState extends State<LibraryScreen>
                 _load();
               },
             ),
-            InputChip(
+            AppChip.input(
               label: Text(
                 _tag == null ? context.tr('common.field.tag.label') : '#$_tag',
               ),
               selected: _tag != null,
               onPressed: _pickTag,
-              deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
               onDeleted: _tag == null
                   ? null
                   : () {
@@ -974,7 +1038,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                       _load();
                     },
             ),
-            InputChip(
+            AppChip.input(
               label: Text(
                 _boardFilter == null
                     ? context.tr('common.field.board.label')
@@ -988,7 +1052,6 @@ class _LibraryScreenState extends State<LibraryScreen>
               ),
               selected: _boardFilter != null,
               onPressed: _pickBoard,
-              deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
               onDeleted: _boardFilter == null
                   ? null
                   : () {
@@ -996,7 +1059,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                       _load();
                     },
             ),
-            FilterChip(
+            AppChip.filter(
               label: Text(context.tr('app.library.group_by_board')),
               selected: _groupByBoard,
               onSelected: (v) {
@@ -1006,7 +1069,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               },
             ),
             if (widget.embedded)
-              ActionChip(
+              AppChip.action(
                 avatar: const Icon(Ti.layoutBoard, size: IconSizes.inline),
                 label: Text(context.tr('app.library.manage_boards')),
                 onPressed: _manageBoards,
@@ -1038,6 +1101,8 @@ class _LibraryScreenState extends State<LibraryScreen>
   Widget _quoteTile(Quote q) => QuoteTile(
     quote: q,
     highlight: _highlight,
+    // the tag being filtered by, from its chip or typed as tag:, comes first as on the tag's own page
+    leadTag: parseSearch(_search.text).tag ?? _tag,
     work: _byId[q.workId],
     onChip: (f) {
       _applyChip(f);
@@ -1098,7 +1163,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     return ListView.builder(
       padding: EdgeInsets.only(
         top: PageHead.of(context),
-        bottom: PageFoot.of(context, withButton: !_selecting),
+        bottom: PageFoot.of(context, withButton: !_selecting && !_addInTop),
       ),
       itemCount: rows.length,
       itemBuilder: (context, i) => switch (rows[i]) {
@@ -1129,15 +1194,13 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   Widget _list(BuildContext context) {
     if (!_loaded) return const Center(child: CircularProgressIndicator());
-    final searching =
-        _search.text.trim().isNotEmpty ||
-        _favourites ||
-        _tag != null ||
-        _boardFilter != null;
+    final filtered = _favourites || _tag != null || _boardFilter != null;
+    final words = _search.text.trim();
+    final searching = words.isNotEmpty || filtered;
     final empty = _mode == _Mode.quotes ? _quotes.isEmpty : _works.isEmpty;
     if (empty) {
       return EmptyState(
-        foot: PageFoot.of(context, withButton: !_selecting),
+        foot: PageFoot.of(context, withButton: !_selecting && !_addInTop),
         icon: searching
             ? Ti.searchOff
             : _mode == _Mode.quotes
@@ -1145,7 +1208,9 @@ class _LibraryScreenState extends State<LibraryScreen>
             : widget.section == LibrarySection.catalogue
             ? Ti.movie
             : Ti.book2,
-        title: searching
+        title: words.isNotEmpty
+            ? context.tr('app.library.nothing_matches_q', {'q': words})
+            : filtered
             ? context.tr('app.search.nothing_matches')
             : _mode == _Mode.quotes
             ? context.tr('app.library.no_quotes_yet')
@@ -1156,19 +1221,79 @@ class _LibraryScreenState extends State<LibraryScreen>
                 ),
                 _ => context.tr('app.library.no_works_yet'),
               },
-        // a filter is offered as a way out only when one is on
+        // where the words were looked for; advice to use fewer only where there is more than one; a filter is offered
+        // as a way out only when one is on
         hint: searching
-            ? context.tr(
-                _favourites || _tag != null || _boardFilter != null
-                    ? 'app.library.try_fewer_words_or_clear_a'
-                    : 'app.library.try_fewer_words',
-              )
-            : _mode == _Mode.quotes
-            ? context.tr('app.library.add_the_first_one_with_the')
+            ? [
+                if (words.isNotEmpty) _searched(context),
+                if (words.contains(RegExp(r'\s')))
+                  context.tr('app.library.try_fewer_words'),
+                if (filtered) context.tr('app.library.clear_a_filter'),
+              ].join(' ')
             : context.tr('app.library.add_one_with_the_button_below'),
+        actions: words.isEmpty ? const [] : _waysOn(context),
       );
     }
     return _resultList(context);
+  }
+
+  /// Which shelf the box searches, in words.
+  String _searched(BuildContext context) => _mode == _Mode.quotes
+      ? widget.section == LibrarySection.quotes
+            ? context.tr('app.library.searched_quotes')
+            : context.tr('app.library.searched_all_quotes')
+      : switch (widget.section) {
+          LibrarySection.books => context.tr('app.library.searched_books'),
+          LibrarySection.catalogue => context.tr(
+            'app.library.searched_catalogue',
+          ),
+          _ => context.tr('app.library.searched_works'),
+        };
+
+  /// Where else the words are found: the quotes that match, the other shelves; where there is nothing, a way back to
+  /// everything.
+  List<Widget> _waysOn(BuildContext context) {
+    final found = [
+      if (_quotesElsewhere > 0)
+        FilledButton.tonal(
+          key: const ValueKey('search-see-quotes'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) => FilteredQuotesScreen(
+                store: widget.store,
+                picker: widget.picker,
+                anthologies: widget.anthologies,
+                title: '“$_asked”',
+                query: _asked,
+              ),
+            ),
+          ),
+          child: Text(
+            trn('app.library.see_quotes', _quotesElsewhere),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      for (final MapEntry(key: at, value: n) in _worksElsewhere.entries)
+        FilledButton.tonal(
+          key: ValueKey('search-see-${at.name}'),
+          onPressed: widget.elsewhere[at],
+          child: Text(
+            at == LibrarySection.catalogue
+                ? trn('app.library.see_titles', n)
+                : trn('app.library.see_books', n),
+            textAlign: TextAlign.center,
+          ),
+        ),
+    ];
+    return [
+      ...found,
+      if (found.isEmpty)
+        OutlinedButton(
+          key: const ValueKey('search-clear'),
+          onPressed: _search.clear,
+          child: Text(context.tr('app.library.clear_the_search')),
+        ),
+    ];
   }
 
   Widget _resultList(BuildContext context) {
@@ -1204,7 +1329,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     return ListView.builder(
       padding: EdgeInsets.only(
         top: PageHead.of(context),
-        bottom: PageFoot.of(context, withButton: !_selecting),
+        bottom: PageFoot.of(context, withButton: !_selecting && !_addInTop),
       ),
       itemCount: _quotes.length + (more ? 1 : 0),
       itemBuilder: (context, i) {

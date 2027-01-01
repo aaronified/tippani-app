@@ -131,7 +131,8 @@ class SharePictureModel {
     translationCut = turned.cut;
 
     // A quote from a work: the author and the work credit the line, and the speaker is the character, who goes in
-    // the small line below. A quote of no work: the speaker credits it, and the chapter is its occasion (italic).
+    // the small line below. A quote of no work: the speaker credits it, then where it was said (its source title,
+    // occasion and date), with the place and page in the small line.
     final attribution = <ShareRun>[];
     final meta = <String>[];
     if (w != null) {
@@ -148,11 +149,17 @@ class SharePictureModel {
         if (v != null) meta.add(v);
       }
     } else {
-      final s = get('speaker');
-      if (s != null) attribution.add(ShareRun(s, ShareStyle.bold));
-      final c = get('chapter');
-      if (c != null) attribution.add(ShareRun(c, ShareStyle.italic));
-      for (final id in ['location', 'noted']) {
+      for (final (id, style) in const [
+        ('speaker', ShareStyle.bold),
+        ('recipient', ShareStyle.plain),
+        ('work', ShareStyle.italic),
+        ('chapter', ShareStyle.italic),
+        ('when', ShareStyle.plain),
+      ]) {
+        final v = get(id);
+        if (v != null) attribution.add(ShareRun(v, style));
+      }
+      for (final id in ['place', 'locator', 'noted']) {
         final v = get(id);
         if (v != null) meta.add(v);
       }
@@ -638,11 +645,18 @@ class _SharePictureState extends State<SharePicture> {
       ),
     );
 
-    return SizedBox(
-      width: shareWidth,
-      child: ColoredBox(
-        color: p.bg,
-        child: Padding(padding: const EdgeInsets.all(_mat), child: card),
+    // the picture is a file, not a screen: it keeps its own type sizes and weights whatever the phone's (or the
+    // app's) text size and bold-text settings are, so the same quote and options make the same picture, and the
+    // preview shows that file. Set here, above every word of it, so any capture of this widget has it.
+    return MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.noScaling, boldText: false),
+      child: SizedBox(
+        width: shareWidth,
+        child: ColoredBox(
+          color: p.bg,
+          child: Padding(padding: const EdgeInsets.all(_mat), child: card),
+        ),
       ),
     );
   }
@@ -963,11 +977,13 @@ class _Footer extends StatelessWidget {
             top: 10,
             child: Container(height: 1, color: ink.withValues(alpha: 0.12)),
           ),
+          // the row has the room under the hairline, as on the web, and ends at the footer's own edge: lower and the
+          // foot of the mark and the wordmark's descenders are clipped
           Positioned(
             left: 0,
-            top: 10 + 7,
+            top: 10,
             right: 0,
-            height: 24,
+            height: _footerH - 10,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [

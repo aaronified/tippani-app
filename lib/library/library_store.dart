@@ -8,6 +8,7 @@ import 'kind_fields.dart';
 import '../search/search_terms.dart';
 import '../sync/fingerprint.dart';
 import 'bulk_ops.dart' show QuoteAsDraft;
+import '../text/partial_date.dart';
 import 'models.dart';
 import 'search_match.dart' show workMatches;
 import 'work_order.dart' show naturalCompare;
@@ -328,7 +329,7 @@ class SqliteLibraryStore implements LibraryStore {
   final bool _indexed;
   final DateTime Function() _clock;
 
-  static const schemaVersion = 14;
+  static const schemaVersion = 15;
 
   /// The longest a quote's text or a title may be. A pasted book is not a quote.
   static const maxText = 20000;
@@ -432,6 +433,20 @@ class SqliteLibraryStore implements LibraryStore {
             );
           }
           // and the server holds the flag too, which the first sync after this should read off every work
+          await db.execute('DELETE FROM sync_cursor');
+        }
+        if (from < 15) {
+          // A work's month and day beside its year (ADR-0158): none yet for any work here
+          final cols = await db.rawQuery('PRAGMA table_info(works)');
+          if (!cols.any((c) => c['name'] == 'month_day')) {
+            await db.execute(
+              "ALTER TABLE works ADD COLUMN month_day TEXT NOT NULL DEFAULT ''",
+            );
+            await db.execute(
+              'ALTER TABLE works ADD COLUMN month_day_mine INTEGER NOT NULL DEFAULT 0',
+            );
+          }
+          // the server may hold them already: the first sync after this reads them off every work
           await db.execute('DELETE FROM sync_cursor');
         }
       },
@@ -810,7 +825,9 @@ class SqliteLibraryStore implements LibraryStore {
         server_id INTEGER,
         synced_hash TEXT,
         cover TEXT NOT NULL DEFAULT '',
-        details TEXT NOT NULL DEFAULT ''
+        details TEXT NOT NULL DEFAULT '',
+        month_day TEXT NOT NULL DEFAULT '',
+        month_day_mine INTEGER NOT NULL DEFAULT 0
       )''');
     await db.execute('''
       CREATE TABLE quotes (
@@ -866,6 +883,8 @@ class SqliteLibraryStore implements LibraryStore {
     creator: r['creator']! as String,
     year: r['year'] as int?,
     yearCirca: r['year_circa'] == 1,
+    monthDay: (r['month_day'] as String?) ?? '',
+    monthDayMine: r['month_day_mine'] == 1,
     language: r['language']! as String,
     createdAt: DateTime.parse(r['created_at']! as String),
     updatedAt: DateTime.parse(r['updated_at']! as String),
@@ -884,6 +903,11 @@ class SqliteLibraryStore implements LibraryStore {
     }
   }
 
+  static Map<String, Object?> _dateRow(WorkDraft d, Work? was) {
+    final at = d.dated(was);
+    return {'month_day': at.monthDay, 'month_day_mine': at.mine ? 1 : 0};
+  }
+
   String _title(String raw) {
     final t = raw.trim();
     if (t.isEmpty) throw const LibraryException('a work needs a title');
@@ -897,6 +921,7 @@ class SqliteLibraryStore implements LibraryStore {
   Future<Work> addWork(WorkDraft d) async {
     final now = _now();
     final id = await _ex.insert('works', {
+      ..._dateRow(d, null),
       'kind': d.kind.name,
       'title': _title(d.title),
       'creator': d.creator.trim(),
@@ -918,9 +943,11 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<Work> updateWork(int id, WorkDraft d) async {
+    final was = await work(id);
     final n = await _ex.update(
       'works',
       {
+        ..._dateRow(d, was),
         'kind': d.kind.name,
         'title': _title(d.title),
         'creator': d.creator.trim(),
@@ -1309,7 +1336,13 @@ class SqliteLibraryStore implements LibraryStore {
   Future<bool> undeleteQuote(Quote gone) async {
     final sid = gone.serverId;
     if (sid == null) {
-      await addQuote(gone.toDraft());
+      // it comes back under its own id: a move still waiting for the server names it by that (ADR-0165)
+      if (await quote(gone.id) != null) {
+        await addQuote(gone.toDraft());
+        return true;
+      }
+      await _txn((tx) => _reinstate(tx, gone));
+      _edited();
       return true;
     }
     final w = gone.workId == null ? null : await work(gone.workId!);
@@ -1324,24 +1357,34 @@ class SqliteLibraryStore implements LibraryStore {
       return false;
     }
     await _txn((tx) async {
-      await _checkWork(tx, gone.workId);
       await tx.delete(
         'deletions',
         where: 'route = ? AND server_id = ?',
         whereArgs: [route, sid],
       );
-      await tx.insert('quotes', {
-        ..._quoteRow(gone.toDraft()),
-        'id': gone.id,
-        'server_id': sid,
-        'synced_hash': gone.syncedHash,
-        'created_at': gone.createdAt.toUtc().toIso8601String(),
-        'updated_at': _now(),
-      });
-      await _writeTags(tx, gone.id, gone.tags);
+      await _reinstate(tx, gone, serverId: sid, syncedHash: gone.syncedHash);
     });
     _edited();
     return true;
+  }
+
+  /// Puts a deleted quote back as it was, under the id it had.
+  Future<void> _reinstate(
+    DatabaseExecutor tx,
+    Quote gone, {
+    int? serverId,
+    String? syncedHash,
+  }) async {
+    await _checkWork(tx, gone.workId);
+    await tx.insert('quotes', {
+      ..._quoteRow(gone.toDraft()),
+      'id': gone.id,
+      'server_id': serverId,
+      'synced_hash': syncedHash,
+      'created_at': gone.createdAt.toUtc().toIso8601String(),
+      'updated_at': _now(),
+    });
+    await _writeTags(tx, gone.id, gone.tags);
   }
 
   @override
@@ -2028,6 +2071,7 @@ class SqliteLibraryStore implements LibraryStore {
   Future<Work> adoptWork(WorkDraft d, int serverId, String hash) async {
     final now = _now();
     final id = await _ex.insert('works', {
+      ..._dateRow(d, null),
       'kind': d.kind.name,
       'title': _title(d.title),
       'creator': d.creator.trim(),
@@ -2157,6 +2201,12 @@ class SqliteLibraryStore implements LibraryStore {
           'creator': _str(m['creator']),
           'year': m['year'] is int ? m['year'] : null,
           'year_circa': m['year'] is int && m['year_circa'] == true ? 1 : 0,
+          'month_day':
+              m['year'] is int &&
+                  PartialDate.isMonthDay(_str(m['month_day']), m['year'] as int)
+              ? _str(m['month_day'])
+              : '',
+          'month_day_mine': m['month_day_mine'] == true ? 1 : 0,
           'language': _str(m['language']),
           'created_at': _time(m['created_at']),
           'updated_at': _time(m['updated_at']),

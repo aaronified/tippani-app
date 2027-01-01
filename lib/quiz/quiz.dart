@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../text/human_date.dart';
 import '../api/api_client.dart';
 import '../app_controller.dart';
 import '../settings/settings_store.dart';
@@ -109,6 +110,7 @@ class QuizCard {
     this.actor = '',
     this.speaker = '',
     this.occasionDate = '',
+    this.occasionCirca = false,
     this.chapter = '',
     this.location = '',
     this.timestamp = '',
@@ -140,6 +142,7 @@ class QuizCard {
   final String actor;
   final String speaker;
   final String occasionDate;
+  final bool occasionCirca;
   final String chapter;
   final String location;
   final String timestamp;
@@ -171,6 +174,7 @@ class QuizCard {
     actor: '${j['actor'] ?? ''}',
     speaker: '${j['speaker'] ?? ''}',
     occasionDate: '${j['occasion_date'] ?? ''}',
+    occasionCirca: j['occasion_circa'] == true,
     chapter: '${j['chapter'] ?? ''}',
     location: '${j['location'] ?? ''}',
     timestamp: '${j['timestamp'] ?? ''}',
@@ -215,7 +219,7 @@ class QuizCard {
   /// The line under the question: who made the work, and when.
   String get creditLine => [
     if (author.isNotEmpty) author else if (director.isNotEmpty) director,
-    if (year != 0) '$year',
+    if (year != 0) yearText(year),
   ].join(' · ');
 }
 

@@ -27,9 +27,10 @@ class SearchFacet {
   final String value;
 
   /// The facets the page offers, with the word each is called.
-  static final fields = {
+  static Map<String, String> get fields => {
     'author': tx('common.field.author.label'),
     'director': tx('common.field.director.label'),
+    'studio': tx('common.field.studio.label'),
     'actor': tx('common.field.actor.label'),
     'character': tx('common.field.character.label'),
     'speaker': tx('common.field.speaker.label'),
@@ -128,7 +129,7 @@ class PersonGroup {
 
   final String name;
 
-  /// 'author', 'director', 'actor' or 'speaker'.
+  /// 'author', 'director', 'studio', 'actor' or 'speaker'.
   final String role;
   final List<WorkHit> works;
   final List<QuoteHit> quotes;

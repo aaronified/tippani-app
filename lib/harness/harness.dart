@@ -37,7 +37,15 @@ import '../imports/import_service.dart';
 import '../account/account_service.dart';
 import '../account/preferences.dart';
 import '../l10n/l10n.dart';
+import '../lookup/check.dart';
+import '../lookup/doors.dart';
+import '../lookup/kept_people.dart';
+import '../lookup/lookups.dart';
+import '../lookup/people_doors.dart';
+import '../lookup/phone_choices.dart';
+import '../people/choices.dart';
 import '../metadata/metadata_service.dart';
+import '../metadata/supplier_keys.dart';
 import '../koreader/koreader_folder.dart';
 import '../koreader/koreader_folder_sync.dart';
 import '../koreader/koreader_opener.dart';
@@ -50,6 +58,7 @@ import '../sources/sources_service.dart';
 import '../people/people_service.dart';
 import '../quiz/quiz.dart';
 import '../share/share_people.dart';
+import '../share/share_seen.dart';
 import '../anthologies/anthologies.dart';
 import '../anthologies/offline_anthologies.dart';
 import '../boards/board_service.dart';
@@ -67,10 +76,12 @@ import '../tools/work_lookup.dart';
 import '../app_controller.dart';
 import '../library/library_backup.dart';
 import '../library/library_store.dart';
+import '../library/models.dart';
 import '../sync/auto_sync.dart';
 import '../sync/fingerprint.dart';
 import '../sync/pull_sync.dart';
 import '../sync/push_sync.dart';
+import '../sync/quote_attach.dart';
 import '../settings/settings_backup.dart';
 import '../settings/settings_store.dart';
 import '../theme/theme_choice.dart';
@@ -156,8 +167,10 @@ class Harness {
     this.account,
     this.contextRules,
     this.peopleService,
+    this.choices,
     this.coverSearch,
     this.metadata,
+    this.keys,
     this.koreader,
     this.koreaderOpener,
     this.koreaderSync,
@@ -174,6 +187,9 @@ class Harness {
     this.anthologies,
     this.tools,
     this.tags,
+    this.tellShared,
+    this.writes,
+    this.attach,
     this.lookup,
     this.boards,
     this.tour,
@@ -261,12 +277,19 @@ class Harness {
   /// The pages of people and characters (and edits to a person) from the paired server.
   final PeopleService? peopleService;
 
+  /// The questions of which person a shared name means: the server's and this phone's.
+  final PeopleChoices? choices;
+
   /// Finds pictures that could be a work's cover or poster, online. Null in a test about something else.
   final CoverSearch? coverSearch;
 
   /// What the server could still find out about the library's works, and the works saved twice. Null in a test
   /// about something else.
   final MetadataService? metadata;
+
+  /// The metadata suppliers' keys kept on this phone, in step with the server's for an admin (ADR-0155). Null in a
+  /// test about something else.
+  final SupplierKeys? keys;
 
   /// The reader's KOReader devices: the plugin's setup and each device's shelf (ADR-0098). Null in a test about
   /// something else.
@@ -319,6 +342,16 @@ class Harness {
 
   /// The server's tags (their colours and styles) for the Tags page. Null in a test about something else.
   final TagService? tags;
+
+  /// Tells the server a quote was shared, so it counts as seen. Null in a test about something else.
+  final TellShared? tellShared;
+
+  /// The small changes that wait for the server, and those it would not take (Home says which). Null in a test about
+  /// something else.
+  final OfflineWrites? writes;
+
+  /// Moves a standalone quote onto a work (ADR-0165); null where there is no library.
+  final QuoteAttach? attach;
 
   /// Finds a work's details through the paired server. Null in a test that is about something else.
   final WorkLookup? lookup;
@@ -381,10 +414,25 @@ class Harness {
             waiting: audioWaiting,
             ratingWaiting: ratingWaiting,
           );
+    final attach = _attaching(
+      library,
+      controller,
+      writes,
+      settings,
+      push,
+      pull,
+    );
     final covers = CoverCache(controller);
     final workDetails = PairedWorkDetails(
       controller,
       ratingWaiting: ratingWaiting,
+      castWaiting: (serverId) => castIsWaiting(writes, serverId),
+      castOnlyHere: (work) async {
+        final id = work.serverId;
+        if (id != null) {
+          await sendFoundCast(writes, id, heldCast(work), name: work.title);
+        }
+      },
     );
     // covers the server could not serve are not asked for again until the app is next opened
     final missedCovers = <String>{};
@@ -398,9 +446,74 @@ class Harness {
     if (library != null) {
       controller.offline.whenCleared.add(library.forgetSyncCursor);
     }
-    final directory = PairedPeopleDirectory(controller, covers);
+    // what this phone looked up about people, shown from here until the server has it (ADR-0157)
+    final keptPeople = KeptPeople(
+      file: () async => File(
+        '${(await getApplicationSupportDirectory()).path}/kept_people.json',
+      ),
+      read: (name) async => (await covers.fileFor(name))?.readAsBytes(),
+    );
+    controller.offline.whenCleared.add(keptPeople.clear);
+    final directory = PairedPeopleDirectory(
+      controller,
+      covers,
+      kept: keptPeople,
+    );
     pull?.onFaces = directory.rememberFaces;
-    final prefs = PairedPreferences(controller, settings);
+    // a setting or an anthology change the server will not take is listed with the other refused changes
+    final prefs = PairedPreferences(
+      controller,
+      settings,
+      dropped: writes.refuse,
+    );
+    final keys = SupplierKeys(
+      controller,
+      SecureKeyVault(),
+      dropped: writes.refuse,
+      log: appLog,
+    );
+    // the lookups this phone makes itself, with no server or one that cannot (ADR-0156)
+    final phone = PhoneLookups(keys, controller: controller);
+    final checks = library == null
+        ? null
+        : PhoneChecks(phone, library, covers, faces: directory.rememberFaces);
+    // a work this phone first sends to the server takes the cast looked up for it along
+    push?.created = (work, serverId) async {
+      if (work.kind != WorkKind.book) {
+        await sendFoundCast(writes, serverId, heldCast(work), name: work.title);
+      }
+    };
+    final pairedPeople = PairedPeopleService(controller);
+    // which person a shared name means: the server's questions, and those this phone's own lookups raise (ADR-0164)
+    final serverChoices = ServerChoices(controller, writes: writes);
+    final phoneChoices = library == null
+        ? null
+        : PhoneChoices(
+            phone,
+            library,
+            kept: keptPeople,
+            covers: covers,
+            discard: covers.discard,
+            file: () async => File(
+              '${(await getApplicationSupportDirectory()).path}/person_choices.json',
+            ),
+          );
+    if (phoneChoices != null) {
+      controller.offline.whenCleared.add(phoneChoices.clear);
+    }
+    Future<void> sendPeople() async {
+      if (!pairedPeople.available) return;
+      // answers given on this phone first: what was found by name is filed only where nothing is being asked
+      await phoneChoices?.sendTo(
+        pairedPeople,
+        serverChoices,
+        dropped: writes.refuse,
+      );
+      final before = keptPeople.unsent;
+      await keptPeople.send(pairedPeople, dropped: writes.refuse);
+      if (keptPeople.unsent != before) await directory.refresh();
+    }
+
     final anthologies = OfflineAnthologies(
       ServerAnthologies(controller),
       controller.offline,
@@ -410,6 +523,7 @@ class Harness {
           : (kind, id) => passageOf(library, kind, id),
       keepPicture: covers.keepLocal,
       discardPicture: covers.discard,
+      dropped: writes.refuse,
     );
     final contextStore = FileContextStore(
       () async => Directory(
@@ -432,6 +546,8 @@ class Harness {
               prefs.flush,
               anthologies.flush,
               writes.flush,
+              keys.sync,
+              sendPeople,
               () async => retryBookmarkMoves?.call(),
               () => flushPendingSeries(
                 library!,
@@ -454,6 +570,9 @@ class Harness {
     void queued() {
       if (anthologies.pending.value > 0 ||
           writes.pending.value > 0 ||
+          keys.pending.value > 0 ||
+          keptPeople.unsent > 0 ||
+          (phoneChoices?.untold ?? 0) > 0 ||
           prefs.hasPending) {
         auto?.queueChanged();
       }
@@ -461,7 +580,11 @@ class Harness {
 
     anthologies.pending.addListener(queued);
     writes.pending.addListener(queued);
+    keys.pending.addListener(queued);
     prefs.addListener(queued);
+    keptPeople.addListener(queued);
+    phoneChoices?.addListener(queued);
+    phoneChoices?.send = sendPeople;
     // a queue left by the last run is sent at this one's start too
     queued();
     // AUDIOBOOKSHELF is reached through the Tippani server only (ADR-0046, ADR-0059); the phone holds no sign-in. The
@@ -480,7 +603,7 @@ class Harness {
         capabilities: () => controller.check?.capabilities,
       ),
     );
-    final listenPrefs = ListenPrefs(player: player);
+    final listenPrefs = ListenPrefs(player: player, words: l10n);
     final mirror = library == null || editions == null
         ? null
         : MirrorController(
@@ -502,12 +625,14 @@ class Harness {
         '${(await getApplicationSupportDirectory()).path}/book_files',
       ),
       workOf: library == null ? null : (id) => library.work(id),
+      capabilities: () => controller.check?.capabilities,
     );
     final bookmarkPipeline = BookmarkPipeline(
       player: player,
       library: library,
       absClient: abs.client,
       moves: moveQueue,
+      waiting: audioWaiting,
       workIdOf: editions == null
           ? null
           : (itemId) async => (await editions.byRemote('abs', itemId))?.workId,
@@ -562,7 +687,13 @@ class Harness {
         '${(await getApplicationSupportDirectory()).path}/saved_words.json',
       ),
     );
-    WikiLookup.instance = WikiLookup(controller.authedClient);
+    WikiLookup.instance = WikiLookup(
+      controller.authedClient,
+      offered: () => WikiLookup.serverOffers(
+        paired: controller.paired,
+        server: controller.check?.capabilities,
+      ),
+    );
     return Harness(
       abs: abs,
       listen: ListenKit(
@@ -612,9 +743,27 @@ class Harness {
           controller.withClient<Object?>((c) => c.getJson('/locales')),
       account: PairedAccount(controller),
       contextRules: PairedContextRules(controller, writes: writes),
-      peopleService: PairedPeopleService(controller),
-      coverSearch: PairedCoverSearch(controller),
-      metadata: PairedMetadataService(controller),
+      peopleService: library == null
+          ? pairedPeople
+          : FallbackPeopleService(
+              pairedPeople,
+              phone,
+              keptPeople,
+              library: library,
+              covers: covers,
+              send: sendPeople,
+              choices: phoneChoices,
+            ),
+      choices: AppChoices(serverChoices, phoneChoices),
+      coverSearch: FallbackCoverSearch(PairedCoverSearch(controller), phone),
+      metadata: checks == null
+          ? PairedMetadataService(controller)
+          : FallbackMetadataService(
+              PairedMetadataService(controller),
+              checks,
+              writes: writes,
+            ),
+      keys: keys,
       koreader: PairedKoreader(controller),
       koreaderOpener: ChannelKoreaderOpener(SharedPreferences.getInstance),
       koreaderSync: KoreaderFolderSync(
@@ -626,16 +775,25 @@ class Harness {
       ),
       sources: PairedSourcesService(controller),
       peopleConsole: PairedPeopleConsole(controller),
-      admin: PairedAdminService(controller),
+      admin: PairedAdminService(controller, keySaved: keys.savedOnServer),
       quiz: ServerQuiz(controller, settings),
       details: workDetails,
-      workEdit: PairedWorkEdit(controller, writes: writes),
+      workEdit: checks == null
+          ? PairedWorkEdit(controller, writes: writes)
+          : FallbackWorkEdit(
+              PairedWorkEdit(controller, writes: writes),
+              checks,
+              writes: writes,
+            ),
       bookFiles: bookFiles,
       contexts: contexts,
       anthologies: anthologies,
       tools: PairedServerTools(controller, writes: writes),
       tags: PairedTagService(controller, writes: writes),
-      lookup: PairedWorkLookup(controller),
+      tellShared: tellSharedThrough(writes),
+      writes: writes,
+      attach: attach,
+      lookup: FallbackWorkLookup(PairedWorkLookup(controller), phone),
       boards: library == null ? null : ServerBoards(controller, library),
     );
   }
@@ -662,8 +820,10 @@ class Harness {
     AccountService? account,
     ContextRules? contextRules,
     PeopleService? peopleService,
+    PeopleChoices? choices,
     CoverSearch? coverSearch,
     MetadataService? metadata,
+    SupplierKeys? keys,
     KoreaderService? koreader,
     KoreaderOpener? koreaderOpener,
     KoreaderFolderSync? koreaderSync,
@@ -680,6 +840,7 @@ class Harness {
     AnthologyService? anthologies,
     ServerTools? tools,
     TagService? tags,
+    OfflineWrites? writes,
     WorkLookup? lookup,
     BoardService? boards,
     TourStore? tour,
@@ -696,6 +857,14 @@ class Harness {
     final pull = library == null || controller == null
         ? null
         : PullSync(library, controller, log: l);
+    final attach = _attaching(
+      library,
+      controller,
+      writes,
+      settings,
+      push,
+      pull,
+    );
     return Harness(
       files: f,
       log: l,
@@ -734,8 +903,10 @@ class Harness {
       account: account,
       contextRules: contextRules,
       peopleService: peopleService,
+      choices: choices,
       coverSearch: coverSearch,
       metadata: metadata,
+      keys: keys,
       koreader: koreader,
       koreaderOpener: koreaderOpener,
       koreaderSync: koreaderSync,
@@ -752,6 +923,8 @@ class Harness {
       anthologies: anthologies,
       tools: tools,
       tags: tags,
+      writes: writes,
+      attach: attach,
       lookup: lookup,
       boards: boards,
       tour: tour,
@@ -778,6 +951,29 @@ class Harness {
       }
     }
   }
+}
+
+/// The one [QuoteAttach], with the sync told to leave alone what it is moving.
+QuoteAttach? _attaching(
+  LibraryStore? library,
+  AppController? controller,
+  OfflineWrites? writes,
+  SettingsStore settings,
+  PushSync? push,
+  PullSync? pull,
+) {
+  if (library == null) return null;
+  final attach = QuoteAttach(
+    library,
+    controller: controller,
+    writes: writes,
+    settings: settings,
+  );
+  push?.moving = attach.moving;
+  pull
+    ?..moving = attach.moving
+    ..movingRow = attach.movingRow;
+  return attach;
 }
 
 class _NoPicker implements BackupPicker {

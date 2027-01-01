@@ -51,16 +51,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await _type(tester, 'Who said it', 'ri');
+      await _type(tester, 'Speaker', 'ri');
       expect(find.widgetWithText(ListTile, 'Rick Blaine'), findsOneWidget);
       await tester.tap(find.widgetWithText(ListTile, 'Rick Blaine'));
       await tester.pumpAndSettle();
-      await _type(tester, 'Who said it', 'Rick Blaine, cap');
+      await _type(tester, 'Speaker', 'Rick Blaine, cap');
       expect(find.widgetWithText(ListTile, 'Captain Renault'), findsOneWidget);
       await tester.tap(find.widgetWithText(ListTile, 'Captain Renault'));
       await tester.pumpAndSettle();
       final who = tester.widget<TextField>(
-        find.widgetWithText(TextField, 'Who said it'),
+        find.widgetWithText(TextField, 'Speaker'),
       );
       expect(who.controller!.text, 'Rick Blaine, Captain Renault');
     },
@@ -103,12 +103,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await _type(tester, 'Who said it', 'do');
+    await _type(tester, 'Speaker', 'do');
     expect(find.widgetWithText(ListTile, 'Dobby'), findsOneWidget);
-    await _type(tester, 'Who said it', 'si');
+    await _type(tester, 'Speaker', 'si');
     expect(find.widgetWithText(ListTile, 'Sirius Black'), findsOneWidget);
     // a character of another work stays out
-    await _type(tester, 'Who said it', 'pa');
+    await _type(tester, 'Speaker', 'pa');
     expect(find.widgetWithText(ListTile, 'Paul Atreides'), findsNothing);
   });
 
