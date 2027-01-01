@@ -75,23 +75,39 @@ class Work {
   /// when the server is out of reach.
   final WorkDetails details;
 
-  Work withDetails(WorkDetails d) => Work(
+  /// This work with some fields changed: the one place that lists them all, so a new field is carried by every copy.
+  /// [serverId] and [syncedHash] can be set to null, so they are told apart from "not given" by [_keep].
+  Work _copy({
+    String? title,
+    String? creator,
+    Object? year = WorkDetails._keep,
+    Object? serverId = WorkDetails._keep,
+    Object? syncedHash = WorkDetails._keep,
+    String? cover,
+    WorkDetails? details,
+  }) => Work(
     id: id,
     kind: kind,
-    title: title,
-    creator: creator,
-    year: year,
+    title: title ?? this.title,
+    creator: creator ?? this.creator,
+    year: identical(year, WorkDetails._keep) ? this.year : year as int?,
     yearCirca: yearCirca,
     monthDay: monthDay,
     monthDayMine: monthDayMine,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
-    serverId: serverId,
-    syncedHash: syncedHash,
-    cover: cover,
-    details: d,
+    serverId: identical(serverId, WorkDetails._keep)
+        ? this.serverId
+        : serverId as int?,
+    syncedHash: identical(syncedHash, WorkDetails._keep)
+        ? this.syncedHash
+        : syncedHash as String?,
+    cover: cover ?? this.cover,
+    details: details ?? this.details,
   );
+
+  Work withDetails(WorkDetails d) => _copy(details: d);
 
   /// This work as a catalogue is to be asked about it: other words and year to search by, nothing of them saved.
   Work askingAs({
@@ -99,77 +115,18 @@ class Work {
     required String creator,
     required String isbn,
     required int? year,
-  }) => Work(
-    id: id,
-    kind: kind,
+  }) => _copy(
     title: title,
     creator: creator,
     year: year,
-    yearCirca: yearCirca,
-    monthDay: monthDay,
-    monthDayMine: monthDayMine,
-    language: language,
-    createdAt: createdAt,
-    updatedAt: updatedAt,
-    serverId: serverId,
-    syncedHash: syncedHash,
-    cover: cover,
     details: details.copyWith(isbn: isbn),
   );
 
-  Work withCover(String name) => Work(
-    id: id,
-    kind: kind,
-    title: title,
-    creator: creator,
-    year: year,
-    yearCirca: yearCirca,
-    monthDay: monthDay,
-    monthDayMine: monthDayMine,
-    language: language,
-    createdAt: createdAt,
-    updatedAt: updatedAt,
-    serverId: serverId,
-    syncedHash: syncedHash,
-    cover: name,
-    details: details,
-  );
+  Work withCover(String name) => _copy(cover: name);
 
-  Work withServerId(int? id) => Work(
-    id: this.id,
-    kind: kind,
-    title: title,
-    creator: creator,
-    year: year,
-    yearCirca: yearCirca,
-    monthDay: monthDay,
-    monthDayMine: monthDayMine,
-    language: language,
-    createdAt: createdAt,
-    updatedAt: updatedAt,
-    serverId: id,
-    syncedHash: syncedHash,
-    cover: cover,
-    details: details,
-  );
+  Work withServerId(int? id) => _copy(serverId: id);
 
-  Work withSyncedHash(String? hash) => Work(
-    id: id,
-    kind: kind,
-    title: title,
-    creator: creator,
-    year: year,
-    yearCirca: yearCirca,
-    monthDay: monthDay,
-    monthDayMine: monthDayMine,
-    language: language,
-    createdAt: createdAt,
-    updatedAt: updatedAt,
-    serverId: serverId,
-    syncedHash: hash,
-    cover: cover,
-    details: details,
-  );
+  Work withSyncedHash(String? hash) => _copy(syncedHash: hash);
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -870,31 +827,13 @@ class Quote {
   /// whole and never compared in the sync fingerprint, so a quote made before it existed does not change.
   final QuoteAudio? audio;
 
-  Quote withServerId(int? id) => Quote(
-    id: this.id,
-    workId: workId,
-    text: text,
-    translation: translation,
-    language: language,
-    speaker: speaker,
-    chapter: chapter,
-    location: location,
-    note: note,
-    color: color,
-    favorite: favorite,
-    notedAt: notedAt,
-    source: source,
-    createdAt: createdAt,
-    updatedAt: updatedAt,
-    tags: tags,
-    serverId: id,
-    syncedHash: syncedHash,
-    boardId: boardId,
-    audio: audio,
-    kindFields: kindFields,
-  );
-
-  Quote withBoard(int? board) => Quote(
+  /// This quote with some fields changed: the one place that lists them all. Each of the three can be set to null, so
+  /// "not given" is [_keep].
+  Quote _copy({
+    Object? serverId = WorkDetails._keep,
+    Object? syncedHash = WorkDetails._keep,
+    Object? boardId = WorkDetails._keep,
+  }) => Quote(
     id: id,
     workId: workId,
     text: text,
@@ -911,36 +850,24 @@ class Quote {
     createdAt: createdAt,
     updatedAt: updatedAt,
     tags: tags,
-    serverId: serverId,
-    syncedHash: syncedHash,
-    boardId: board,
+    serverId: identical(serverId, WorkDetails._keep)
+        ? this.serverId
+        : serverId as int?,
+    syncedHash: identical(syncedHash, WorkDetails._keep)
+        ? this.syncedHash
+        : syncedHash as String?,
+    boardId: identical(boardId, WorkDetails._keep)
+        ? this.boardId
+        : boardId as int?,
     audio: audio,
     kindFields: kindFields,
   );
 
-  Quote withSyncedHash(String? hash) => Quote(
-    id: id,
-    workId: workId,
-    text: text,
-    translation: translation,
-    language: language,
-    speaker: speaker,
-    chapter: chapter,
-    location: location,
-    note: note,
-    color: color,
-    favorite: favorite,
-    notedAt: notedAt,
-    source: source,
-    createdAt: createdAt,
-    updatedAt: updatedAt,
-    tags: tags,
-    serverId: serverId,
-    syncedHash: hash,
-    boardId: boardId,
-    audio: audio,
-    kindFields: kindFields,
-  );
+  Quote withServerId(int? id) => _copy(serverId: id);
+
+  Quote withBoard(int? board) => _copy(boardId: board);
+
+  Quote withSyncedHash(String? hash) => _copy(syncedHash: hash);
 
   Map<String, Object?> toJson() => {
     'id': id,
